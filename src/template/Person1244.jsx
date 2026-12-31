@@ -20,6 +20,7 @@ import { PersonOwn } from './Own1245'
 import { Part } from './Part1234'
 import { EternaCalls } from './Eterna1237'
 import { InEterna } from './EternaPeople1289'
+import { SeePay } from './SeePay1286'
 import { PersonSaving } from './Saving1240'
 import { PersonForms } from './Forms1239'
 import { dayList } from './days1244.js'
@@ -35,8 +36,8 @@ const STATE_LINK = { exam_booked: examLink, fingerprints_booked: printsLink }
 const stateLink = (p, j) => { const x = STATE_LINK[j.key](stateCode(p)); return { ...x, hint: x.hint || j.hint } }
 
 // who = one of teamPeople()'s. d = the steps' data (rules, leaders, imports) or null. act = { change, same, waLink, waName,
-// remove, lead }, each saves and reads again. listen = the page's Listen. extra = { keeps(who), account(who) }: what only Brayden's page
-// has (P1285): how they're keeping their policies, and their Ohvara account with their pay behind a reason. Null for a leader.
+// remove, lead }, each saves and reads again. listen = the page's Listen. extra = { keeps(who), account(who), pay(who) }: what only Brayden's page
+// has (P1285): how they're keeping their policies, their Ohvara account, and their whole Pay page behind a reason. Null for a leader.
 export default function Person({ who, d, rules, asks, reload, from, busy, api, run, act, listen, house = true, real, extra = null, onClose }) {
   const [asking, setAsking] = useState(null) // the item waiting for its date
   const [more, setMore] = useState(null)
@@ -101,6 +102,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
     <p className="t23-pathword">Step {stepIndex(p.step) + 1} of {STEPS.length}{to ? ` · next is ${stepWord(to)}` : ''}</p>
   </section>)
   const cars = part('carriers', () => (row?.carriers?.length > 0 || row?.eterna) && <Carriers p={row} rules={rules} />)
+  const pay = part('pay', () => (row || a) && <SeePay key={`pay${who.id}`} ids={[row?.id, a?.agent_id].filter(Boolean)} name={who.name} real={real}>{(a && extra?.pay?.(who)) || null}</SeePay>) // P1286: not for another leader, the server says so
   const eterna = part('Eterna', () => row && d?.eterna && api?.eterna && <InEterna key={`e${row.id}`} row={row} e={d.eterna} api={api} busy={busy} onUndo={() => act.quiet(who)} />) // P1289
 
   return (
@@ -119,7 +121,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {mate ? [saving, money, eterna, calls, cars, their, forms] : portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, eterna, saving] : lic ? [saving, money, eterna, calls, needs, cars, path] : [course, needs, path, cars, money, calls, eterna, saving]}
+        {mate ? [saving, money, pay, eterna, calls, cars, their, forms] : portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, pay, calls, eterna, saving] : lic ? [saving, money, pay, eterna, calls, needs, cars, path] : [course, needs, path, cars, money, pay, calls, eterna, saving]}
 
         {portal && told}
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>

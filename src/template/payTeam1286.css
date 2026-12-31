@@ -1,0 +1,27 @@
+/* P1286: Team on the Pay page. Tokens only; the month, the lines and the folds are pay1243.css. */
+.p86-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; --ov-placeholder: var(--ov-mid); }
+.p86-top .tp-seg { flex: none; } .p86-top .tp-seg > * { min-height: 40px; min-width: 84px; }
+.p86-who { display: flex; align-items: center; gap: 8px; min-width: 0; } .p86-pick { width: 280px; max-width: 100%; min-height: 40px; }
+.p86-back { min-height: 40px; padding: 0 8px 0 4px; display: inline-flex; align-items: center; gap: 2px; flex: none; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--ov-mid); cursor: pointer; } .p86-back:hover { color: var(--ov-hi); }
+.p86-sum { margin: 0; font-size: 15px; color: var(--ov-mid); } .p86-sum b { font-family: var(--font-mono); font-weight: 600; color: var(--ov-hi); }
+.fx-tile.p86-list { padding: 10px 14px 12px; }
+.p86-list ul { list-style: none; margin: 0; padding: 0; } .p86-list li + li { border-top: 1px solid var(--ov-line); }
+.p86-h, .p86-row { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(92px, .8fr) repeat(3, minmax(0, 1fr)) 18px; align-items: center; column-gap: 14px; padding: 0 8px; }
+.p86-h { min-height: 36px; border-bottom: 1px solid var(--ov-line); font-size: 13px; font-weight: 600; color: var(--ov-mid); } .p86-h span:nth-child(n + 3) { text-align: right; } .p86-h em { font-style: normal; font-size: 12px; font-weight: 500; }
+.p86-row { width: 100%; min-height: 58px; border: 0; border-radius: 12px; background: none; font: inherit; text-align: left; color: var(--ov-hi); cursor: pointer; transition: background-color .15s ease; }
+.p86-row:hover { background: var(--tp-tint-2); } .p86-row:focus-visible, .p86-back:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 2px; } .p86-row > svg { color: var(--ov-mid); justify-self: end; }
+.p86-name { min-width: 0; } .p86-name b { font-size: 15.5px; font-weight: 650; overflow-wrap: anywhere; }
+.p86-lvl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; } .p86-lvl b { font-family: var(--font-mono); font-size: 15px; font-weight: 600; } .p86-row small { font-size: 13px; font-weight: 500; color: var(--ov-mid); }
+.p86-n { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; } .p86-n b { font-family: var(--font-mono); font-size: 15.5px; font-weight: 600; } .p86-n i { display: none; } .p86-n.is-back b { color: var(--sh-coral, var(--danger)); }
+.p86-row.is-quiet { grid-template-columns: minmax(0, 1fr) auto 18px; min-height: 48px; } .p86-row.is-quiet .p86-name b { font-weight: 500; }
+.p86-list .p43-fold { min-height: 48px; margin-top: 4px; padding: 0 8px; } .p86-list .p43-fold:disabled { cursor: default; } .p86-list > .p43-more { padding: 8px 8px 0; } .p86-list ul + .p43-fold, .p86-dash + .p43-fold { margin-top: 8px; }
+/* one agent's page, the way a leader sees it */
+.p86-lines { display: flex; flex-direction: column; gap: 4px; } .p86-lines p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--ov-mid); } .p86-lines p:first-child { color: var(--ov-hi); font-weight: 600; }
+.p86-see { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; } .p86-see > :is(h3, p) { margin: 0; } .p86-whole { width: 100%; }
+@media (max-width: 767.98px) {
+  .p86-top { flex-direction: column; align-items: stretch; } .p86-top .tp-seg { width: 100%; } .p86-top .tp-seg > * { flex: 1; min-height: 44px; justify-content: center; } .p86-pick { flex: 1; width: auto; min-width: 0; min-height: 44px; } .p86-back { min-height: 44px; }
+  .fx-tile.p86-list { padding: 4px 8px 8px; } .p86-h { display: none; }
+  .p86-row { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 8px 10px; padding: 12px 8px; } .p86-row > svg { display: none; } .p86-row.is-quiet { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 0 8px; }
+  .p86-row:not(.is-quiet) .p86-name { grid-column: 1 / 3; } .p86-row:not(.is-quiet) .p86-lvl { justify-content: flex-end; } .p86-n { align-items: flex-start; } .p86-n i { display: block; font-style: normal; font-size: 13px; color: var(--ov-mid); }
+}
+@media (prefers-reduced-motion: reduce) { .p86-row { transition: none; } }

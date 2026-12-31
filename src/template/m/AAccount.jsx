@@ -110,7 +110,7 @@ export default function AAccount() {
         {/* P1159: the Team tab, on the phone with the other top-tab pages (Team Leaders of our team, agency owners) */}
         {teamTab.visible && <Row onClick={() => app.open(paths.team())} lead={<span className="ma-sym is-sky"><UsersRound size={16} aria-hidden="true" /></span>} title="Team" sub={teamTab.show ? 'Your agents, live calls and leaderboard' : 'Leaderboard, team wins and your rank'} />}
         {/* P1243: only where their team has it */}
-        {payOn && <Row onClick={() => app.open(paths.pay())} lead={<span className="ma-sym is-sage"><CircleDollarSign size={16} aria-hidden="true" /></span>} title="Pay" sub="What your deals should pay, and when" />}
+        {payOn && <Row onClick={() => app.open(paths.pay())} lead={<span className="ma-sym is-sage"><CircleDollarSign size={16} aria-hidden="true" /></span>} title="Pay" sub="What deals should pay, and when" />}
         {/* P1130: the Dialer (call-through from the phone) */}
         <Row onClick={() => app.open(paths.dialer())} lead={<span className="ma-sym is-sage"><PhoneOutgoing size={16} aria-hidden="true" /></span>} title="Dialer" sub="We call your leads, you talk" />
       </div>

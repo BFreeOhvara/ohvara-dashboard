@@ -74,9 +74,11 @@ insert into public.save_policies (team_id, person_id, key, carrier, cls, cls_on,
 insert into public.form_oks (person_id, form, v, words) values (pg_temp.p('02'), 'vtr', 1, 'yes');
 insert into public.form_facts (person_id, key, v) values (pg_temp.p('02'), 'dialpad', 'Yes');
 insert into public.form_jobs (team_id, person_id, form, practice, v, answers, hash) values (pg_temp.t(), pg_temp.p('02'), 'orientation', true, 1, '[]', 'h');
+insert into public.pay_persons (person_id, name, npn, levels, eterna, real_at, read_on) values (pg_temp.p('02'), 'Chris Bell', '20000001', '[{"from":"2000-01-01","level":80,"program":"Limitless","by":"eterna"}]', '{"level":80,"on":"2026-12-20"}', now(), current_date);   -- P1286
+insert into public.pay_slips (person_id, same, day, kind, entry, paid) values (pg_temp.p('02'), 'x', current_date, 'own', 'advance', 1); insert into public.pay_runs (team_id, run, person_id, rows) values (pg_temp.t(), 'p1264', pg_temp.p('02'), 1);
 create temp table before as select pg_temp.rows() v;
 select is((select array_agg(t order by t) from points where coalesce(((select v from before) ->> t)::int, 0) = 0), null, 'a every table that points at a person has a sample row here (a new table? add one, and handle it in team_people_merge)');
-select is((select array_agg(t order by t) from points where position(t in pg_get_functiondef('public.team_people_merge(uuid,uuid,boolean)'::regprocedure)) = 0), null, 'a and team_people_merge handles every one of them');
+select is((select array_agg(t order by t) from points where position(t in pg_get_functiondef('public.team_people_merge(uuid,uuid,boolean)'::regprocedure) || pg_get_functiondef('public.pay_person_joined(uuid,uuid)'::regprocedure)) = 0), null, 'a and team_people_merge handles every one of them (Pay''s own in pay_person_joined, which it calls)');
 insert into public.notifications (profile_id, type, title, message, link, data) values (pg_temp.u('a1'), 'tracker_stuck', 'Chris has gone quiet', 'x', '/agent/team?tab=agents&person=' || pg_temp.p('02'), jsonb_build_object('person_id', pg_temp.p('02'), 'keys', jsonb_build_array('exam:' || pg_temp.p('02') || ':1')));
 insert into public.door_runs (id, team_id, kind, run, day, status, items, before, found) values (pg_temp.u('d1'), pg_temp.t(), 'contracting', 'run1', current_date, 'saved', jsonb_build_array(jsonb_build_object('p', pg_temp.p('02'))), jsonb_build_array(jsonb_build_object('p', pg_temp.p('02'), 'a', '{}'::jsonb, 'b', '{}'::jsonb)), array[pg_temp.p('02')]);
 insert into public.team_ai_asks (team_id, ask_key, ask, asked_on) values (pg_temp.t(), 'team|training:1', jsonb_build_object('answers', jsonb_build_array(jsonb_build_object('id', pg_temp.p('01')), jsonb_build_object('id', pg_temp.p('02')), jsonb_build_object('id', 'nobody'))), current_date);
@@ -91,7 +93,7 @@ create function pg_temp.names(id uuid) returns text language plpgsql as $$ decla
 select is((select string_agg(x, ' ' order by x) from unnest(string_to_array(pg_temp.names(pg_temp.p('02')), ' ')) x where x <> 'team_people' and x not in (select t from points)), 'athena_messages door_runs notifications pay_people team_ai_calls team_ai_messages', 'a and six more only name them');
 select pg_temp.sync();
 select is(pg_temp.list(), 'Chris Bell[*] Zoe Other[]', 'a the same person added twice is one row, by itself');
-select is(pg_temp.rows() - 'team_people', (select v from before), 'a not one row lost, in any of the 17 tables');
+select is(pg_temp.rows() - 'team_people', (select v from before), 'a not one row lost, in any of the 20 tables');
 select is((select person_id from public.recruit_links where hash = repeat('a', 64)), pg_temp.p('01'), 'a the link they were sent opens the row that stayed');
 select is((select ask_key || (ask ->> 'person_id') from public.team_ai_asks where person_id = pg_temp.p('01') and ask_key like '%|exam:1'), pg_temp.p('01') || '|exam:1' || pg_temp.p('01'), 'a Athena''s question is about the row that stayed, so she never asks it twice');
 select is((select ask_key from public.team_ai_actions where id = pg_temp.u('ac')), pg_temp.p('01') || '|exam:1', 'a and Undo still finds what was done about it');

@@ -19,9 +19,10 @@ test('every table that points at a person comes along when two rows are joined',
     for (const m of t.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?(?:public\.)?([a-z0-9_]+)/gi)) points.delete(m[1].toLowerCase())
   }
   assert.ok(points.size >= 14, 'the migrations were read')
-  // the newest join, and anything a later migration adds to it
+  // the newest join, anything a later migration adds to it, and what it hands to pay_person_joined (P1286: only pay's own functions touch pay)
   const from = files.findLastIndex(t => /create (or replace )?function public\.team_people_merge\(/i.test(t))
-  const join = files.slice(from).filter(t => t.includes('team_people_merge')).map((t, i) => (i ? t : /create (?:or replace )?function public\.team_people_merge\([\s\S]*?as \$\$([\s\S]*?)\$\$/i.exec(t)[1])).join('\n')
+  const join = files.slice(from).filter(t => /team_people_merge|function public\.pay_person_joined\(/.test(t)).map((t, i) => (i ? t : /create (?:or replace )?function public\.team_people_merge\([\s\S]*?as \$\$([\s\S]*?)\$\$/i.exec(t)[1])).join('\n')
+  assert.match(join, /perform (public\.)?pay_person_joined\(/, 'the join calls it')
   const left = [...points].filter(t => !new RegExp(`\\b(update|delete from|insert into) (public\\.)?${t}\\b`).test(join))
   assert.deepEqual(left, [], `\n${left.join(', ')} points at a person, and joining two rows would delete it.\nMove it in team_people_merge, and add a row for it in supabase/tests/p1264_one_phone.sql`)
 })

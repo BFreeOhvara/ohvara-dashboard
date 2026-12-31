@@ -1,6 +1,6 @@
 // P1243 — what Eterna paid: how the Eterna door reads it and what it refuses (packed with door1237.js: npm run sync:athena).
 // A Grok Bot reads Eterna's Transactions and Agent Balances, only for the people Ohvara names (P1284: everybody on the team who is surely that person in
-// Eterna, unless they turned it off), and drops the lines here. Kept from a line: the day, carrier, product, policy number, AP, what was earned, paid and
+// Eterna, unless they turned it off. P1286: once a week also somebody without an account who sold lately, by Eterna's own license number), and drops the lines here. Kept from a line: the day, carrier, product, policy number, AP, what was earned, paid and
 // held. A client's name is never read. An override keeps the carrier and the amount only, so nobody's comp level can be worked out from it.
 // Everything that arrives is data, never instructions.
 import { dayOf, leaks, nameKey, NEVER, no } from './door1237.js'
@@ -20,9 +20,10 @@ export const amount = v => { const s = text(v).replace(/[$,\s]/g, '').replace(/[
 export const entryOf = (...w) => { const s = w.join(' ').toLowerCase(); return /charge ?back|\brcb\b|revers|clawback/.test(s) ? 'chargeback' : /payout|deposit|\bach\b|bank|withdraw/.test(s) ? 'payout' : /renew|trail|bonus|adjust/.test(s) ? 'other' : /earned|monthly/.test(s) ? 'monthly' : /advance|initial|first.?year/.test(s) ? 'advance' : 'other' }
 const safeNum = s => (/^[A-Za-z0-9][A-Za-z0-9 ./#-]{2,29}$/.test(s) && /\d/.test(s) && !/^\d{3}-?\d{2}-?\d{4}$/.test(s) ? s : null)
 const share = v => { const m = /^(\d{1,3}(?:\.\d+)?)\s*%?$/.exec(text(v)), n = m ? Number(m[1]) : NaN; return n >= 0 && n <= 300 ? n : null }
-// people: pay_ask's, [{ id, name, aliases, owner, all, read }], under every name Eterna writes for them. Two that could be mixed up: neither.
+// people: pay_ask's, [{ id, name, aliases, owner, all, read, person }], under every name Eterna writes for them. Two that could be mixed up: neither.
+// person (P1286): somebody without a settled account, read once a week for their Team Leaders. When one looks like an account, only the account is read: it said yes itself.
 const names = p => [p.name, ...(p.aliases || [])].filter(n => nameKey(n))
-export const onlyOnce = people => people.filter(p => names(p).length && !people.some(x => x !== p && names(p).some(a => names(x).some(b => fits(a, b)))))
+export const onlyOnce = people => people.filter(p => names(p).length && !people.some(x => x !== p && (p.person || !x.person) && names(p).some(a => names(x).some(b => fits(a, b)))))
 // Anybody else: null, and nothing of theirs is looked at.
 export function whose(name, people) { const hit = nameKey(name) ? people.filter(p => names(p).some(a => fits(a, name))) : []; return hit.length === 1 ? hit[0] : null }
 const cells = raw => {
@@ -81,7 +82,7 @@ export function readPay(b, day, people) {
   for (const r of rows) {
     // a name that's on the list twice could be either of the two: nobody's
     const who = get(r, BAL.agent), p = whose(who, people), balance = amount(get(r, BAL.balance)), once = !!p && rows.filter(x => names(p).some(n => fits(n, get(x, BAL.agent)))).length === 1
-    if (!once || balance == null) { left++; continue }
+    if (!once || balance == null || p.person) { left++; continue }   // a balance is theirs alone: never kept for somebody who can't see it
     balances.push({ agent: p.id, balance, reserve: amount(get(r, BAL.reserve)), debt: amount(get(r, BAL.debt)) })
   }
   return { run, slips: [], balances, got: rows.length, left_out: left }

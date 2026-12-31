@@ -31,7 +31,7 @@ const PHONE = who => [...AGENT(who), ['/agent/more', 'Account'], ...words('searc
 const PANEL = '[role="dialog"] h3'   // the person's page is open, with its parts on it
 const TEAMS = p => [
   ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=agents&saving=1', 'Team, Agents, Policies that need saving', '[data-saving-team]'], ...[['board', 'Leaderboard'], ['retention', 'Retention'], ['recruit', 'Recruiting']].map(([k, name]) => [`/agent/team?tab=${k}`, `Team, ${name}`, `[data-tab="${k}"]`]),
-  ['/agent/team?tab=settings', 'Team, Team settings'], ['/agent/team?tab=invite', 'Team, Invite'],
+  ['/agent/team?tab=settings', 'Team, Team settings'], ['/agent/team?tab=invite', 'Team, Invite'], ['/agent/pay?who=team', 'Pay, Team', '[data-pay-team]'], [`/agent/pay?who=${p.far}`, 'the pay of one person on the team', '[data-pay-lead]'],
   [`/agent/team?tab=agents&person=${p.sent}`, 'a person who was sent a portal and has not agreed to share', PANEL], [`/agent/team?tab=agents&person=${p.blank}`, 'a person with nothing filled in', PANEL],
   [`/agent/team?tab=agents&person=${p.far}`, 'a person who is far along', PANEL],
   [`/agent/team?tab=agents&person=${p.early}`, 'a person who ticked chapters before saying the course started', PANEL],

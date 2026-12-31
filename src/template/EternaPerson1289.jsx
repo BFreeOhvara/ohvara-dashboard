@@ -8,12 +8,13 @@ import { hasSubs, onDay, stageWord, statesWord, subOf } from '../lib/eterna1289.
 import { EternaCalls } from './Eterna1237'
 import { Carriers } from './Person1244'
 import { Policies, Submitted } from './EternaPeople1289'
+import { SeePay } from './SeePay1286'
 import { useEternaPerson } from './useEternaPerson1289'
 
 // P1289 — somebody who came in from Eterna by themselves. Everything Eterna has for them is here to read. Until a leader taps Follow them (or
 // they sign up) nothing else happens: no message, no reminder, no Off Track, no alert about a policy. q = their row in team_tracker()'s eterna.
 const firstOf = n => String(n || '').split(' ')[0]
-export default function EternaPerson({ q, e, rules, api, busy, act, at, onClose }) {
+export default function EternaPerson({ q, e, rules, api, busy, act, at, real, onClose }) {
   const { d, err, load } = useEternaPerson(api, q?.id, !!q, subOf(e, q?.id, 'all').n)
   const [off, setOff] = useState(null) // "Take them off the list?", for this one person
   if (!q) return <Drawer open={false} onClose={onClose} title="" />
@@ -34,6 +35,7 @@ export default function EternaPerson({ q, e, rules, api, busy, act, at, onClose 
         </div>
         {q.gone && <p className="t23-src" data-gone><Chip tone="mute">Gone from Eterna</Chip> Since {onDay(q.gone)}. Everything we had stays here.</p>}
         <Submitted e={e} id={q.id} />
+        <SeePay key={q.id} ids={[q.id]} name={q.name} real={real} />
         {err ? <PageError part onRetry={load} /> : !d ? <LogoWait h={160} onRetry={load} /> : <>
           {hasSubs(e) && <section className="t23-sec" aria-labelledby="e89-pol"><h3 id="e89-pol">Policies{d.policies.length > 0 && ` (${d.policies.length})`}</h3><Policies list={d.policies} /></section>}
           {d.calls && <EternaCalls c={d.calls} goal={rules.close_goal} at={at} />}

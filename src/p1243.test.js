@@ -34,8 +34,8 @@ test('what fell through is out of the estimate and says why', () => {
   assert.ok(!daysOf(D, 'pay')['2026-12-17'].rows.some(i => i.key === 'd')); assert.deepEqual(outsOf(D).map(i => i.key), ['d'])
 })
 test('the reason under every number', () => {
-  assert.equal(whyOf(D.items[0]), '80% comp, 9 months up front, 10% held in reserve'); assert.equal(whyOf(deal('q', { est: est(1, { adv: 72.5, hold_pct: 0 }) })), '80% comp, 72.5% of the year up front'); assert.equal(whyOf(deal('q', { est: est(1, { how: 'monthly', adv: 8.33 }) })), '80% comp, one month at a time, 10% held in reserve')
-  assert.equal(whyOf(D.items[7]), '8% of their AP, 5% held in reserve'); assert.equal(nameOf(D.items[7]), 'Your override on Ben C.')
+  assert.equal(whyOf(D.items[0]), '$1,000 a year x 80% for this product x 75% up front, less 10% held = $540'); assert.equal(whyOf(deal('q', { est: est(580, { adv: 72.5, hold_pct: 0 }) })), '$1,000 a year x 80% for this product x 72.5% up front = $580'); assert.equal(whyOf(deal('q', { ap: 1234.56, est: est(74.07, { how: 'monthly', adv: 8.33 }) })), '$1,234.56 a year x 80% for this product, paid over 12 months, less 10% held = $74.07 a month')
+  assert.match(whyOf(D.items[7]), /^\$[\d,.]+ AP x 8%, less 5% held = \$76$/); assert.equal(nameOf(D.items[7]), 'Your override on Ben C.')
   assert.match(whenOf(D.items[0], D), /First draft Dec 14\. It should land about Dec 17, the next working day after Eterna’s slip\.$/); assert.match(whenOf(D.items[0], { ...D, timing: { sure: false } }), /best guess/)
 })
 test('no number: the words the prompt asked for, with the reason', () => {
@@ -121,13 +121,13 @@ test('a payment on a deal that fell through later says some may be taken back; E
 test('Athena: only somebody with the page has the word pay', () => {
   const about = f => toolsFor(f).find(t => t.name === 'numbers').input_schema.properties.about.enum, pages = f => toolsFor(f).find(t => t.name === 'open_page').input_schema.properties.page.enum
   assert.ok(!about({}).includes('pay') && !pages({}).includes('p-pay')); assert.ok(about({ pay: true }).includes('pay') && pages({ pay: true }).includes('p-pay')); assert.ok(!about({}).includes('pay'), 'the shared list isn’t changed')
-  const f = { name: 'Ana', products: {} }; assert.doesNotMatch(systemText(f), /Their pay:/); assert.match(systemText({ ...f, pay: true }), /You only have their own\.[\s\S]*I can only see your own pay/)
+  const f = { name: 'Ana', products: {} }; assert.doesNotMatch(systemText(f), /Their pay:/); assert.match(systemText({ ...f, pay: true }), /You only have their own\.[\s\S]*I can only see your own pay/); assert.ok(!toolsFor({ pay: true }).some(t => t.name === 'team_pay'), 'nobody else’s for an agent (P1286)')
 })
 test('Athena: reads my_pay as the person, says estimate, and why a deal has no number', async () => {
   const calls = [], desk = { f: { pay: true, tz: 'America/Chicago' }, db: { rpc: async (fn, a) => { calls.push([fn, a]); return { ...D, month: a?.p_month || D.month } } }, history: [], text: 'when do i get paid' }
   const r = await runTool(desk, 'numbers', { about: 'pay' }); assert.deepEqual(calls.map(c => c[0]), ['my_pay', 'my_pay']); assert.equal(calls[1][1].p_month, '2027-01-01')
-  assert.match(r.this_month, /\$300 paid so far, and about \$1,080 more expected \(an estimate\)/); assert.match(r.coming[0], /Rosa M\., Acorn Life: about \$540 around .*80% comp/); assert.match(r.no_number.join(), /paid less than its own grid/); assert.match(r.dropped_out[0], /Declined Dec 12/); assert.match(r.remember, /estimate/)
-  assert.match((await runTool({ ...desk, f: { tz: 'x' } }, 'numbers', { about: 'pay' })).error || '', /one of/); assert.match(pay(null).pay_page, /Not on/); assert.match(r.who_sees_this, /^Them and their Team Leaders\. They see their comp level, .* not their balance or reserve\. If somebody at Ohvara/); assert.match(r.eterna_balance, /^not here/)
+  assert.match(r.this_month, /\$300 paid so far, and about \$1,080 more expected \(an estimate\)/); assert.match(r.coming[0], /Rosa M\., Acorn Life: about \$540 around .*x 80% for this product x 75% up front, less 10% held = \$540/); assert.match(r.no_number.join(), /paid less than its own grid/); assert.match(r.dropped_out[0], /Declined Dec 12/); assert.match(r.remember, /estimate/)
+  assert.match((await runTool({ ...desk, f: { tz: 'x' } }, 'numbers', { about: 'pay' })).error || '', /one of/); assert.match(pay(null).pay_page, /Not on/); assert.match(r.who_sees_this, /^Them, their Team Leaders and Ohvara’s owner\. They see their comp level, .* not their balance or reserve\. If somebody at Ohvara/); assert.match(r.eterna_balance, /^not here/)
 })
 
 // ── plugged in, and only for them ──────────────────────────────────────────────────────────────────────────────────────────────

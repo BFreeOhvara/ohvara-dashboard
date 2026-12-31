@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { asksOf, coverOf, daysOf, GRID_WORD, mathWord, nameOf, noOf, paidWord, sameCarrier, SEES, SEES_LEVEL, SEES_WHAT, selfOf, SEES_THEM, selfWord, standOf, standWord, topWord, unsureOf, whenOf, whoOf } from './lib/pay1243.js'
+import { asksOf, coverOf, daysOf, GRID_WORD, mathWord, nameOf, noOf, paidWord, sameCarrier, SEES, SEES_LEVEL, SEES_WHAT, selfOf, SEES_THEM, selfWord, standOf, standWord, unsureOf, whenOf, whoOf, whyOf } from './lib/pay1243.js'
 import { accountOn, fits, isOwner, isTheirs, near, whoIn } from './lib/payWho1284.js'
 import { pay } from '../supabase/functions/athena/figures.js'
 import { runTool } from '../supabase/functions/athena/tools.js'
@@ -26,7 +26,7 @@ test('a number straight from the grid counts, and a day with nothing checked in 
   assert.equal(t['2026-12-17'].n, 1080); assert.equal(t['2026-12-17'].grid, false); assert.equal(t['2026-12-21'].n, 200); assert.equal(t['2026-12-21'].grid, true); assert.equal(GRID_WORD, 'From Eterna’s comp grid, not checked yet'); assert.deepEqual(coverOf(d), { have: ['Acorn Life'] })
 })
 test('the most Eterna pays on one policy: said with “Up to”, and only on the one that hits it', () => {
-  assert.equal(topWord(deal('a', { est: grid(1800, { gross: 2000, top: true }) })), 'Eterna pays $2,000 at most up front on one policy.'); assert.equal(topWord(deal('a')), null); assert.match(read('./template/Pay1243.jsx'), /est\??\.top[^\n]*Up to/)
+  assert.match(whyOf(deal('a', { ap: 9000, est: grid(1800, { gross: 2000, top: true }) })), /, \$2,000 at most on one policy/); assert.doesNotMatch(whyOf(deal('a')), /at most/); assert.match(read('./template/Pay1243.jsx'), /est\??\.top[^\n]*Up to/)
 })
 test('a carrier that pays its agents itself: the year, never a day, a total or a question', () => {
   const d = D([self]); assert.equal(selfWord(self), 'About $900 for the year. Dogwood pays you itself, so we don’t know when.'); assert.match(selfWord(self, true), /pays them itself/); assert.deepEqual(daysOf(d, 'pay'), {}); assert.equal(asksOf(d).length + unsureOf(d).length, 0); assert.deepEqual(selfOf(d).map(i => i.key), ['s']); assert.equal(whenOf(self, d), 'First draft Dec 14.'); assert.equal(whenOf({ ...self, draft: undefined }, d), null)
@@ -44,7 +44,7 @@ test('who can see it, said the same on the page, at the comp level question, in 
   assert.equal(SEES.member, 'You and your Team Leaders can see this page. They don’t see your balance or reserve.'); assert.match(SEES_LEVEL.member, /^You and your Team Leaders/); assert.deepEqual([{ owner: true, leader: true }, { leader: true }, {}].map(whoOf), ['owner', 'leader', 'member'])
   for (const w of [SEES, SEES_LEVEL, SEES_WHAT]) { assert.doesNotMatch(w.member, /nobody/i); assert.doesNotMatch(w.leader + w.owner, /Team Leaders can/) }
   const who = c => helpFor({ known: true, pay: true, ...c }).find(h => h.id === 'paywho').a; assert.ok(who({ member: true }).startsWith(SEES_WHAT.member)); assert.ok(who({ leader: true, member: true }).startsWith(SEES_WHAT.leader))
-  assert.match(pay(D([])).who_sees_this, /^Them and their Team Leaders/); assert.match(pay(D([], { leader: true })).who_sees_this, /^Only them\. Nobody on their team/)
+  assert.match(pay(D([])).who_sees_this, /^Them, their Team Leaders and Ohvara’s owner/); assert.match(pay(D([], { leader: true })).who_sees_this, /^Only them\. Nobody on their team/)
   for (const f of ['./template/Pay1243.jsx', './template/PayAdmin1243.jsx', './template/helpFaq.js']) assert.doesNotMatch(read(f), /Not your Team Leader and not your team/)
 })
 test('the page has the prompt’s own lines', () => {
@@ -52,7 +52,7 @@ test('the page has the prompt’s own lines', () => {
 })
 test('Athena says what a number is worth, and never works one out', () => {
   const r = pay(D([deal('a', { est: grid(1800, { gross: 2000, top: true }), amt: 1800, carrier: 'Cedar' }), deal('b'), self, deal('c', { how: 'unsure', no: 'less', carrier: 'Birch', est: undefined, amt: undefined })]))
-  assert.match(r.this_month, /\$1,080 more expected \(an estimate\)\. \$540 of that isn’t checked/); assert.match(r.coming[0], /from Eterna’s comp grid, not checked yet; Eterna pays \$2,000 at most up front/); assert.doesNotMatch(r.coming[1], /not checked/)
+  assert.match(r.this_month, /\$1,080 more expected \(an estimate\)\. \$540 of that isn’t checked/); assert.match(r.coming[0], /\$2,000 at most on one policy, less 10% held = \$1,800; from Eterna’s comp grid, not checked yet/); assert.doesNotMatch(r.coming[1], /not checked/)
   assert.deepEqual(r.paid_by_the_carrier_itself, ['Al, Dogwood: About $900 for the year. Dogwood pays them itself, so we don’t know when.']); assert.match(r.no_number[0], /less than its own grid/); assert.equal(r.comp_level, '80, Limitless, from Eterna'); assert.match(r.payments_from_eterna, /^on, but nothing/)
   assert.match(pay(D([], { me: { now: { level: 80, program: 'Spark' }, ask: true, eterna: { level: 95 } } })).comp_level, /^80, Spark, they picked it\. Eterna shows 95 now/); assert.match(pay(D([], { real: { open: true, yes: false, here: false } })).payments_from_eterna, /^off/); assert.equal(pay(D([], { real: { open: false } })).payments_from_eterna, undefined)
   const here = pay(D([], { real: { open: true, yes: true, here: true, balance: -12.4, reserve: 80, debt: 5 } })); assert.match(here.eterna_balance, /reserve \$80, they owe carriers \$5/); assert.match(pay(D([])).eterna_balance, /^not here/)

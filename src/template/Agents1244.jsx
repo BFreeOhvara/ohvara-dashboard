@@ -208,7 +208,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
       </div>
 
       <Part name="person" of={who?.row || who?.id} failed={again => <Drawer open={!!who} onClose={() => setOpen(null)} title={who?.name || ''}><PageError part sub="Everything else here still works." onRetry={again} /></Drawer>}>{() => <Person who={shown || who} d={d} rules={rules} asks={steps ? asks : null} reload={tr.reload} from={who?.row ? ll?.link?.sources?.[who.row.id] : null} busy={busy} api={tr.api} run={run} act={does} listen={listen} house={house} real={real} extra={extra} onClose={() => setOpen(null)} />}</Part>
-      {e && <Part name="person from Eterna" of={them?.id}>{() => <EternaPerson q={them} e={e} rules={rules} api={tr.api} busy={busy} act={does} at={d.imports?.agent360?.door ? d.imports.agent360.at : null} onClose={() => setOpen(null)} />}</Part>}
+      {e && <Part name="person from Eterna" of={them?.id}>{() => <EternaPerson q={them} e={e} rules={rules} api={tr.api} busy={busy} act={does} at={d.imports?.agent360?.door ? d.imports.agent360.at : null} real={real} onClose={() => setOpen(null)} />}</Part>}
     </section>
   )
 }

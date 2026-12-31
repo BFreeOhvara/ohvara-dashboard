@@ -86,7 +86,7 @@ function SubScreen({ route, root = false, nested }) {
     case 'billing': return <ABilling root={root} nested={nested} />
     case 'activity': return <AActivity />
     case 'team': return <TeamSub />
-    case 'pay': return <SubPage big title="Pay" line="What your deals should pay, and when"><PayPage phone /></SubPage>
+    case 'pay': return <SubPage big title="Pay" line="What deals should pay, and when"><PayPage phone /></SubPage>
     case 'settings': return <ASettings root={root} nested={nested} />
     case 'submit': return <ServicingGate page="submit" wrap={node => <SubPage big title="Submit a policy">{node}</SubPage>}><ASubmit root={root} nested={nested} /></ServicingGate>
     case 'search': return <ASearch />

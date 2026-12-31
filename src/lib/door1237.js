@@ -6,7 +6,7 @@ import { CARRIERS } from './tracker1223.js'
 import { cleanName, readCells, statesIn } from './trackerImport1223.js'
 import { isoDate } from './bookImport.js'
 import { readPolicies } from './doorPolicies1240.js'
-import { bossIn, isOwner, ownerNames, whoIn } from './payWho1284.js'
+import { bossIn, isOwner, ownerNames, payLevelOf, whoIn } from './payWho1284.js'
 import { freshOf, joinsOf, tagOf, tooMany, whoAll } from './doorPeople1289.js'
 export { whoIs } from './doorPeople1289.js'
 export { planPolicies } from './doorPolicies1240.js'
@@ -236,14 +236,15 @@ export function planDrop(drop, ctx) {
   for (const l of Object.values(sure).filter(x => x.length > 1)) { rows[l[0]] = together(type, l.map(i => rows[i])); for (const i of l.slice(1)) rows[i] = who[i] = null }
   rows = rows.filter(Boolean); who = who.filter(Boolean)
   const twice = drop.rows.length - all + (n0 - rows.length), full = drop.total != null && drop.got > 0 && drop.got >= drop.total
-  const items = [], asks = [], others = [], found = [], tags = {}; let same = 0, moved = 0, seen = 0, fresh = 0
+  const items = [], asks = [], others = [], found = [], tags = {}, levels = []; let same = 0, moved = 0, seen = 0, fresh = 0
+  const level = (row, id) => { if (ctx.pay && type === 'contracting') levels.push(payLevelOf(drop, row, id, ctx)) }   // P1286: for Pay, and like the rest of it never in the run
   rows.forEach((row, i) => {
     const m = who[i], keep = keepOf(row), k = { key: keyOf(row.name), name: row.name, npn: row.npn }
     if (m.ask) { asks.push({ ...k, options: m.ask, who: m.who || [], row: keep, ...(m.again ? { again: true } : {}) }); return }
     // P1289: everybody on Contracting comes in, and everybody Eterna is onboarding. Never an Invalid one, and never from the calls alone.
     if (!m.id && (m.no || !(type === 'contracting' || (type === 'onboarding' && row.onb?.status !== 'Invalid')))) { others.push({ ...k, status: row.onb?.status || null }); return }
     if (!m.id) {
-      const n = freshOf(row, ctx, m); fresh++; found.push(n.id); tags[n.id] = tagOf(row)
+      const n = freshOf(row, ctx, m); fresh++; found.push(n.id); tags[n.id] = tagOf(row); level(row, n.id)
       items.push({ p: n.id, new: n, name: row.name, words: ['New from Eterna', ...changesOf(type, { ...row, npn: null, email: null }, { carriers: [] }, drop.day).words].slice(0, 14), row: keep }); return
     }
     const p = people.find(x => x.id === m.id)
@@ -253,6 +254,7 @@ export function planDrop(drop, ctx) {
     found.push(p.id); tags[p.id] = tagOf(row, p)
     // Somebody a leader took off the team stays off. Only their license number is kept, so two people with one name aren't mixed up.
     if (p.out === 'left') { if (row.npn && !p.npn) items.push({ p: p.id, name: p.name, words: ['License number added'], row: { name: row.name, npn: row.npn } }); else same++; return }
+    level(row, p.id)
     const c = changesOf(type, row, p, drop.day)
     moved += c.moved; seen += c.seen
     if (c.words.length) items.push({ p: p.id, name: p.name, words: c.words.slice(0, 14), row: keep }); else same++
@@ -262,7 +264,7 @@ export function planDrop(drop, ctx) {
     : drop.total != null && drop.got < drop.total ? `Eterna shows ${drop.total} people and only ${drop.got} came in.`
       : last.length >= 2 && gone * 2 >= last.length ? `${gone} of the ${last.length} people from last time are missing.`
         : moved >= 4 && moved * 3 > seen ? `${moved} of ${seen} statuses changed at once.` : tooMany(fresh, type, ctx)
-  return { items, asks, others, found: [...new Set(found)], same, odd, twice, fresh, tags, full, ...(type === 'contracting' && full ? { joins: joinsOf(rows, who, ctx) } : {}), ...(ctx.pay ? { pay: { who: whoIn(drop, page, ctx), gone: ownerNames(page, ctx) } } : {}) }
+  return { items, asks, others, found: [...new Set(found)], same, odd, twice, fresh, tags, full, ...(type === 'contracting' && full ? { joins: joinsOf(rows, who, ctx) } : {}), ...(ctx.pay ? { pay: { who: whoIn(drop, page, ctx), gone: ownerNames(page, ctx), ...(levels.length ? { levels } : {}) } } : {}) }
 }
 
 // ── Ideas and problems Grok noticed. They go on the same list as Athena's, marked "from Grok", for Raven to read. ───────

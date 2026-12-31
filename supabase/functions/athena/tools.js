@@ -2,7 +2,7 @@
 // Three kinds, as Brayden approved them: looks things up, does it now with Undo, or shows a card first. What she never does
 // (payments, deleting, passwords, sign-in, opt-outs, signing, another agent's things) has no tool at all: she opens the page.
 import { pin, plain, wall, whenWord, dayWord, timeWord, calendarOf, sub, norm, isOut, opted, nextUp } from './desk.js'
-import { dialer, bills, results, weeks, campaign, pay } from './figures.js'
+import { dialer, bills, results, weeks, campaign, pay, teamPay, agentPay } from './figures.js'
 import { cantReach } from './say.js'
 import { show, SERVICE } from './cards.js'
 import { agentStatus } from './portal.js'
@@ -66,6 +66,9 @@ const ON_SHEET = { name: 'name', phone: 'phone', email: 'email', address: 'addre
 const TRACK = ['update_person', 'add_person', 'look_up', 'remove_person', 'change_rule']
 // P1270: Retention. A leader reads their team's, an agent only their own; the database decides which. Where it isn't on she has no tool or page for it.
 const KEEPS = { team: RETENTION, own: { ...RETENTION, description: 'How many of their own policies stay on: what’s about to fall off, what fell off and was saved this month, persistency at 30 days and 3 months, and rapid chargebacks. Only theirs, never anybody else’s.' } }
+// P1286: Team on the Pay page, for a Team Leader. The database says who, for the person asking, every time it's asked.
+export const TEAM_PAY = { name: 'team_pay', description: 'What the agents on the team they lead make, the same as Team on the Pay page: comp level, submitted, expected and paid. With a name: that agent’s own page, every deal with its product, the math, where it stands and why one has no number. Without: everybody, one line each, for “who submitted most”, “who’s at 90”, “how is the team doing on pay”. An agent in Eterna without an Ohvara account is in it too. Only reads.',
+  input_schema: obj({ name: str('The agent’s full name, or "" for everybody'), said: str('The word or words they typed for that agent, copied exactly, or ""'), month: str('YYYY-MM, or "" for this month') }, ['name', 'said', 'month']) }
 // P1243: the Pay page is only for some teams. Without it, neither tool knows the word.
 const forPay = (f, t) => {
   const hide = [...(f.pay ? [] : ['p-pay']), ...(f.retention === 'team' ? [] : ['p-team-retention'])]
@@ -75,9 +78,9 @@ const forPay = (f, t) => {
 }
 // P1288: an account that only looks (profiles.ghost) has the tools that read, and its own light or dark and alerts. The rest answers with one sentence.
 export const LOOK_ONLY = 'This is real information, so nothing is saved from here.'
-export const LOOKS = ['find_people', 'look_up', 'numbers', 'open_page', 'preference', 'handbook_look', 'work_out', 'comp_grid', 'my_eterna', 'team_now', 'retention', 'tracker_look_up']
+export const LOOKS = ['find_people', 'look_up', 'numbers', 'open_page', 'preference', 'handbook_look', 'work_out', 'comp_grid', 'my_eterna', 'team_now', 'retention', 'tracker_look_up', 'team_pay']
 export const toolsFor = f => (f.ghost ? everyTool(f).filter(t => LOOKS.includes(t.name)) : everyTool(f))
-const everyTool = f => [...TOOLS.map(t => forPay(f, t)), ...(f.sheets ? [SHEET] : []), ...(f.deals ? [DEAL] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
+const everyTool = f => [...TOOLS.map(t => forPay(f, t)), ...(f.pay && f.team ? [TEAM_PAY] : []), ...(f.sheets ? [SHEET] : []), ...(f.deals ? [DEAL] : []), ...(f.team ? [INVITE] : []), ...(f.team?.tracker ? TRACKER.filter(t => TRACK.includes(t.name)).map(t => ({ ...t, name: `tracker_${t.name}` })) : []), ...(f.ideas ? IDEA_TOOLS : []), ...handbookTools(f), ...(f.retention ? [KEEPS[f.retention]] : [])]
 // The AI company also holds her to the exact blanks ("strict"), but only for a small total: a Team Leader's full list was too
 // big and every message failed (Dec 23). So it is these four, the same for everyone, whatever else she can do: a new tool
 // never adds to it. Every tool, these too, is checked again by fit() before anything runs.
@@ -179,6 +182,18 @@ const RUN = {
     if (x.about === 'weeks') return weeks(await r('my_campaign_weeks', { p_weeks: 8 }))
     const n = await r('my_notification_list') || []
     return { booking_hours: (f.hours || []).map(h => `${['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][h.weekday]} ${ampm(h.start)} to ${ampm(h.end)}`), blocked_days: f.blocked, live_transfers: f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan', notifications: n.filter(t => t.can_mute).map(t => `${plain(t.label, 60)}: ${t.muted ? 'off' : 'on'}`), time_zone: tz }
+  },
+  team_pay: async (desk, x) => {
+    const today = `${wall(desk.now, desk.f.tz).slice(0, 7)}-01`, month = /^\d{4}-(0[1-9]|1[0-2])$/.test(x.month || '') ? `${x.month}-01` : today; const ask = (fn, a) => desk.db.rpc(fn, a).then(d => ({ d }), e => ({ e }))
+    const refused = e => (['42501', 'off'].includes(e.code) ? no('They don’t lead a team with a Pay page right now, so there is nothing here about anybody else’s pay. Say: “I can only see your own pay.”') : e.code === 'who' ? no('Not somebody whose pay they can see. Say: “I can’t see that one.”') : e.code === '22023' ? no('That month is too far away. Two years back and a year ahead is what there is.') : null)
+    const t = await ask('pay_team', { p_month: month }); if (t.e) { const w = refused(t.e); if (w) return w; throw t.e } const list = t.d.people || []
+    if (!plain(x.name, 80) && !norm(x.said)) return teamPay(t.d)
+    // the same way a teammate is found, among only the people this leader may open. A choice goes up as buttons, on her own desk.
+    const w = pin({ ...desk, people: list.map(p => ({ ref: `team:${p.id}`, id: p.id, kind: 'team', key: 'team', name: plain(p.name, 80), state: '', status: p.level ? `Level ${p.level}` : 'On your team' })) }, x.name, x.said)
+    if (w.error) return /^Nobody on their/.test(w.error) ? no(`Nobody whose pay they can see is called that.${(w.error.match(/ Nearest: [^.]*\./) || [''])[0]} Another Team Leader, Ohvara’s owner or somebody who left: “I can’t see that one.” Somebody else: say you don’t find the name and ask for it.`) : w
+    const next = new Date(`${month}T12:00Z`); next.setUTCMonth(next.getUTCMonth() + 1); const [a, b] = await Promise.all([ask('pay_agent', { p_who: w.p.id, p_month: month }), month === today ? ask('pay_agent', { p_who: w.p.id, p_month: next.toISOString().slice(0, 10) }) : {}])
+    if (a.e) { const r = refused(a.e); if (r) return r; throw a.e }
+    return agentPay(a.d, b.d || null)
   },
   retention: async desk => retentionFacts(await desk.db.rpc('retention_for_me'), { now: +desk.now, when: iso => local(desk, iso) }),
   open_page: async (desk, x) => {

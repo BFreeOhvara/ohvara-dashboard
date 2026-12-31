@@ -108,7 +108,7 @@ export default function AYou() {
           <span className="ma-grow"><b>Dark mode</b><small>{theme === 'dark' ? 'On' : 'Off'}</small></span>
           <Toggle on={theme === 'dark'} label="Dark mode" onChange={v => setTheme(v ? 'dark' : 'light')} />
         </div>
-        {payOn && <Row onClick={() => app.openSub('pay')} lead={<Sym tone="sage" Icon={CircleDollarSign} />} title="Pay" sub="What your deals should pay, and when" />}
+        {payOn && <Row onClick={() => app.openSub('pay')} lead={<Sym tone="sage" Icon={CircleDollarSign} />} title="Pay" sub="What deals should pay, and when" />}
         <Row onClick={() => app.openSub('payouts')} lead={<Sym tone="sage" Icon={Wallet} />} title="Payouts" sub="Your payout, VA pay, the bank" />
         <Row onClick={() => app.openSub('plans')} lead={<Sym tone="sky" Icon={Tags} />} title="Plans and prices" sub="View only" />
         <Row onClick={() => setAddVa(true)} lead={<Sym tone="sage" Icon={UserPlus} />} title="Add someone" sub="Invite an agent, a VA or (owner only) an admin" />

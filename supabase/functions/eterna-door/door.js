@@ -356,6 +356,27 @@ function accountOn(row, ctx) {
 	const hit = (ctx.pay?.people || []).filter((p) => !p.owner && isTheirs(p, row));
 	return hit.length === 1 ? hit[0] : null;
 }
+const othersOf = (drop, ctx, me, names, npn) => {
+	const same = (v) => names.some((n) => fits(n, v)), here = drop.rows.filter((r) => same(r.name));
+	return {
+		same,
+		here,
+		others: new Set([...here.map((r) => r.npn), ...(ctx.pay.others || []).filter(([k, , a]) => !(me && a === me) && same(k)).map(([, n]) => n)].filter((n) => n && n !== npn))
+	};
+};
+function payLevelOf(drop, row, id, ctx) {
+	const { here, others } = othersOf(drop, ctx, null, all(row), row.npn);
+	const twin = !row.npn ? null : others.size ? true : here.every((r) => r.npn) ? false : null;
+	return {
+		p: id,
+		name: row.name,
+		...row.also?.length ? { also: row.also.slice(0, 5) } : {},
+		...row.npn ? { npn: row.npn } : {},
+		...twin != null ? { twin } : {},
+		...row.tier ? { level: row.tier } : {},
+		...programOf(row.program) ? { program: programOf(row.program) } : {}
+	};
+}
 function whoIn(drop, page, ctx) {
 	const full = drop.type === "contracting", team = ctx.pay?.people || [], owner = ownerIn(ctx), out = [];
 	if (!full && drop.type !== "onboarding") return out;
@@ -379,8 +400,7 @@ function whoIn(drop, page, ctx) {
 		});
 	};
 	const twin = (me, names, npn, row) => {
-		const same = (v) => names.some((n) => fits(n, v)), here = drop.rows.filter((r) => same(r.name));
-		const others = new Set([...here.map((r) => r.npn), ...(ctx.pay.others || []).filter(([k, , a]) => a !== me && same(k)).map(([, n]) => n)].filter((n) => n && n !== npn));
+		const { same, here, others } = othersOf(drop, ctx, me, names, npn);
 		if (npn ? others.size : others.size > 1) return true;
 		const line = team.find((p) => p.id === me)?.person;
 		if (!(full && row && here.every((r) => all(row).includes(r.name))) && (ctx.answers || []).some((a) => (!a.person_id || a.person_id !== line) && same(a.key) && (!npn || a.npn !== npn))) return true;
@@ -1480,7 +1500,7 @@ const share = (v) => {
 	return n >= 0 && n <= 300 ? n : null;
 };
 const names = (p) => [p.name, ...p.aliases || []].filter((n) => nameKey(n));
-const onlyOnce = (people) => people.filter((p) => names(p).length && !people.some((x) => x !== p && names(p).some((a) => names(x).some((b) => fits(a, b)))));
+const onlyOnce = (people) => people.filter((p) => names(p).length && !people.some((x) => x !== p && (p.person || !x.person) && names(p).some((a) => names(x).some((b) => fits(a, b)))));
 function whose(name, people) {
 	const hit = nameKey(name) ? people.filter((p) => names(p).some((a) => fits(a, name))) : [];
 	return hit.length === 1 ? hit[0] : null;
@@ -1593,7 +1613,7 @@ function readPay(b, day, people) {
 	let left = 0;
 	for (const r of rows) {
 		const p = whose(get(r, BAL.agent), people), balance = amount(get(r, BAL.balance));
-		if (!(!!p && rows.filter((x) => names(p).some((n) => fits(n, get(x, BAL.agent)))).length === 1) || balance == null) {
+		if (!(!!p && rows.filter((x) => names(p).some((n) => fits(n, get(x, BAL.agent)))).length === 1) || balance == null || p.person) {
 			left++;
 			continue;
 		}
@@ -2075,8 +2095,11 @@ function planDrop(drop, ctx) {
 	rows = rows.filter(Boolean);
 	who = who.filter(Boolean);
 	const twice = drop.rows.length - all + (n0 - rows.length), full = drop.total != null && drop.got > 0 && drop.got >= drop.total;
-	const items = [], asks = [], others = [], found = [], tags = {};
+	const items = [], asks = [], others = [], found = [], tags = {}, levels = [];
 	let same = 0, moved = 0, seen = 0, fresh = 0;
+	const level = (row, id) => {
+		if (ctx.pay && type === "contracting") levels.push(payLevelOf(drop, row, id, ctx));
+	};
 	rows.forEach((row, i) => {
 		const m = who[i], keep = keepOf(row), k = {
 			key: keyOf(row.name),
@@ -2105,6 +2128,7 @@ function planDrop(drop, ctx) {
 			fresh++;
 			found.push(n.id);
 			tags[n.id] = tagOf(row);
+			level(row, n.id);
 			items.push({
 				p: n.id,
 				new: n,
@@ -2142,6 +2166,7 @@ function planDrop(drop, ctx) {
 			else same++;
 			return;
 		}
+		level(row, p.id);
 		const c = changesOf(type, row, p, drop.day);
 		moved += c.moved;
 		seen += c.seen;
@@ -2169,7 +2194,8 @@ function planDrop(drop, ctx) {
 		...type === "contracting" && full ? { joins: joinsOf(rows, who, ctx) } : {},
 		...ctx.pay ? { pay: {
 			who: whoIn(drop, page, ctx),
-			gone: ownerNames(page, ctx)
+			gone: ownerNames(page, ctx),
+			...levels.length ? { levels } : {}
 		} } : {}
 	};
 }

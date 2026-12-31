@@ -11,6 +11,7 @@
 //   name  what it's called on the page; text = one plain sentence
 // No React, no imports: it runs under node --test (src/p1285.test.js checks every row).
 export const WHATS_NEW = [
+  { id: 'pay-team', at: '2026-12-30T23:30-06:00', has: 'pay', to: '/pay?pay=lead&who=team', name: 'Team Leaders see pay', text: 'Every agent’s comp level, deals and pay, with or without an account. Their own page says so.' },
   { id: 'eterna-all', at: '2026-12-30T20:05-06:00', has: 'eterna', to: '/team?agency=house&tab=agents&eterna=on', name: 'Everybody in Eterna', text: 'Everyone there is on the Agents list, with their contracts, every policy and what they submitted.' },
   { id: 'same', at: '2026-12-30T19:00-06:00', has: 'same', to: '/?deals=alone', name: 'Everybody starts with the same', text: 'A new team, or an agent on their own, has Athena and Submit a deal from the first day.' },
   { id: 'pay-eterna', at: '2026-12-30T04:30-06:00', has: 'pay', to: '/pay?pay=real', name: 'Pay fills itself', text: 'Comp levels, products and payments come from Eterna, and nearly every carrier has a number now.' },

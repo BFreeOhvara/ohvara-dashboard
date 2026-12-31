@@ -1,36 +1,76 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleDashed, CircleX, Landmark, Lock, SlidersHorizontal } from 'lucide-react'
+import { Check, ChevronDown, CircleDashed, CircleX, Landmark, Lock, SlidersHorizontal } from 'lucide-react'
 import { Chip, Drawer, Empty, Field, Seg, Switch, useNote } from './kit'
 import { Select } from './Select'
 import { LogoWait } from '../components/shared/Loader'
 import { PageError } from '../components/shared/PageError'
 import { monthGrid, trimGrid } from './m/appModel'
 import { whyNot } from '../lib/saveWords.js'
-import { asksOf, coverOf, dayWord, daysOf, deals, factsOf, farMonth, firstOf, GRID_WORD, inMonth, isGrid, LEVELS, listOf, longDay, mathWord, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, SEES, SEES_LEVEL, SEES_THEM, SEES_WHAT, selfOf, selfWord, shiftMonth, slow, standOf, standWord, tile, topWord, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whoOf, whyOf } from '../lib/pay1243.js'
+import { asksOf, coverOf, dayWord, daysOf, deals, factsOf, GRID_WORD, inMonth, isGrid, LEAD_NOTE, leadFoot, LEVELS, levelLine, listOf, longDay, mathWord, money, monthWord, nameOf, noOf, outsOf, outWord, paidWord, PROGRAMS, realLine, SEES, SEES_LEAD, SEES_LEVEL, SEES_THEM, SEES_WHAT, selfOf, selfWord, slow, standOf, standWord, tile, totalOf, twiceOf, unsureOf, VIEWS, whenOf, whole, whoOf, whyOf } from '../lib/pay1243.js'
 import { Asked, Kept } from './Kept1284'
+import { Everyone, MonthNav, PayTop } from './PayTeam1286'
 import { DealButton } from './SubmitDeal1282'
 import { useDeals } from './useDeals1282'
-import { thisMonth, usePay, usePayLook } from './usePay1243'
+import { thisMonth, usePay, usePayLook, usePayTeam } from './usePay1243'
 import './pay1243.css'
 
 // P1243 (Quincy's idea) — what each deal should pay and when. One number a day in four views; tap a day for its policies. Everything
 // that isn't in the bank says "estimate". Eterna and the carriers pay the agent, Ohvara never does.
 // P1284 — it fills itself from Eterna: every carrier in the comp grid has a number (one no payment has checked says so), and the comp level,
 // the product and what was paid come in by themselves, each with its way out on the page. The owner opens the same page from his own menu.
+// P1286 — and Team, next to Mine, for our Team Leaders and the owner: everybody for the month, then one agent's own page, read only, from the leader's copy.
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const NONE = 'Your deals show up here when you submit one.'
 const EMPTY = { sold: 'Deals you submit show up here, and so do the ones posted in WhatsApp.', theirs: 'Deals they submit show up here, and so do the ones posted in WhatsApp.', draft: 'No first drafts this month.', pay: 'Nothing is due this month.', paid: 'Nothing marked paid this month.' }
 const STEPS = { 1: 'you brought them in', 2: 'one step further down' }
 const okMonth = m => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m || '') ? `${m}-01` : null)
 
-// src: 'real' | 'sample' where the page isn't inside the agent's own portal (the owner's, in Admin).
-export default function PayPage({ phone = false, look = null, src = null }) {
-  const [params, setParams] = useSearchParams()
-  const [month, setMonth] = useState(() => (look ? thisMonth() : okMonth(params.get('month')) || thisMonth())), [view, setView] = useState(() => (VIEWS.some(v => v.key === params.get('view')) ? params.get('view') : 'pay'))
-  const [day, setDay] = useState(null), [howOn, setHow] = useState(false), [held, setHeld] = useState(null), how = howOn || (!look && params.get('open') === 'how')
-  const mine = usePay(month, !look, src), theirs = usePayLook(look, month), s = look ? theirs : mine
-  const cur = s.data?.month === month ? s.data : null, lost = !cur && !!s.error
+// src: 'real' | 'sample' where the page isn't inside the agent's own portal (the owner's, in Admin). look: one page in a drawer, { id, load } and either why
+// (an admin's look, written down) or lead (a leader's copy). onLost: they don't lead the team any more.
+export default function PayPage({ phone = false, look = null, src = null, onLost }) {
+  const [params, setParams] = useSearchParams(), note = useNote(), root = useRef(null)
+  const [at, setAt] = useState(() => ({ month: (!look && okMonth(params.get('month'))) || thisMonth(), view: VIEWS.some(v => v.key === params.get('view')) ? params.get('view') : 'pay' }))
+  const mine = usePay(at.month, !look, src), says = mine.data ? !!mine.data.leads : null, [leads, setLeads] = useState(says)
+  if (says !== null && says !== leads) setLeads(says)      // held while another month loads
+  // whose page is open is in the address: Back goes back to the list, and a link can open somebody
+  const who = look ? null : params.get('who'), team = usePayTeam(at.month, !!leads && !!who, src), [list, setList] = useState(null)
+  if (team.data?.people && team.data !== list) setList(team.data)
+  const open = (id, replace = false) => setParams(p => { const q = new URLSearchParams(p); if (id) q.set('who', id); else q.delete('who'); q.delete('open'); return q }, { replace })
+  const lost = () => { open(null, true); note('You don’t lead the team right now, so this is your own pay'); mine.reload() }
+  const no = !!team.data?.no, told = useRef(lost), agent = team.api.agent
+  useEffect(() => { told.current = lost })
+  useEffect(() => { if (no) told.current() }, [no])
+  const one = useMemo(() => (who && who !== 'team' ? { id: who, lead: true, load: agent } : null), [who, agent])
+  // a row opens at the top of the page; coming back, the list is where it was
+  const was = useRef({ who, y: 0 })
+  useLayoutEffect(() => {
+    const box = root.current?.closest('[data-ma-scroll]') || document.scrollingElement, a = was.current; if (a.who === who || !root.current) return
+    if (a.who === 'team') a.y = a.now ?? 0
+    box.scrollTop = who === 'team' && a.who ? a.y : 0; a.who = who
+    if (one && (!document.activeElement || document.activeElement === document.body)) root.current.querySelector('[data-pay-back]')?.focus({ preventScroll: true })
+  }, [who, one])
+  const pick = id => { was.current.now = (root.current?.closest('[data-ma-scroll]') || document.scrollingElement)?.scrollTop || 0; open(id) }
+  if (look) return <Theirs look={look} phone={phone} at={at} onAt={setAt} onLost={onLost} />
+  if (who && leads === null && mine.loading) return <LogoWait size="page" onRetry={mine.reload} />
+  const own = <Page s={mine} phone={phone} at={at} onAt={setAt} />
+  if (!leads) return own
+  return (
+    <div className={`tp-page fx-page p86${phone ? ' is-phone' : ''}`} ref={root}>
+      <PayTop who={who} people={list?.people} onWho={pick} />
+      {!who ? own : one ? <Theirs key={who} look={one} phone={phone} at={at} onAt={setAt} onLost={lost} /> : <Everyone s={team} held={list} month={at.month} onMonth={m => setAt(a => ({ ...a, month: m }))} onWho={pick} />}
+    </div>
+  )
+}
+function Theirs({ look, onLost, ...rest }) {
+  const s = usePayLook(look, rest.at.month), gone = look.lead && s.code === '42501', tell = useRef(onLost)
+  useEffect(() => { tell.current = onLost })
+  useEffect(() => { if (gone) tell.current?.() }, [gone])
+  return <Page s={s} look={look} {...rest} />
+}
+function Page({ s, look = null, phone, at, onAt }) {
+  const [params, setParams] = useSearchParams(), { month, view } = at, [day, setDay] = useState(null), [howOn, setHow] = useState(false), [held, setHeld] = useState(null), how = howOn || (!look && params.get('open') === 'how')
+  const cur = s.data?.month === month ? s.data : null, lost = !cur && !!s.error, lead = !!look?.lead
   if (cur && held !== cur) setHeld(cur)              // the frame stays while another month loads
   const d = cur || held
   const note = useNote(), [busy, setBusy] = useState(false), canSubmit = useDeals().on
@@ -45,37 +85,33 @@ export default function PayPage({ phone = false, look = null, src = null }) {
     } catch (e) { note.bad(whyNot(e)); reload(); return false } finally { setBusy(false) }
   }, [put, reload, month, note])
   const closeHow = () => { setHow(false); if (params.get('open')) setParams(p => { const q = new URLSearchParams(p); q.delete('open'); return q }, { replace: true }) }
+  if (!d && lead && s.hint === 'who') return <section className="fx-tile" data-pay-no><Empty title="You can’t open this one" sub="It’s a Team Leader’s, or they aren’t on the team any more." /></section>
   if (!d) return s.error ? <PageError onRetry={reload} sub={look && s.said ? s.error : null} /> : s.loading ? <LogoWait size="page" onRetry={reload} /> : <div className="tp-page fx-page"><Empty title="The Pay page isn’t on for you yet" sub="It opens one team at a time." /></div>
-  const go = by => { setMonth(m => shiftMonth(m, by)); setDay(null) }
+  const go = m => { onAt(a => ({ ...a, month: m })); setDay(null) }, setView = v => { onAt(a => ({ ...a, view: v })); setDay(null) }
   const howBtn = <button type="button" className="tp-btn ov-ghost p43-how" onClick={() => setHow(true)} data-pay-how><SlidersHorizontal size={15} aria-hidden="true" />How this works</button>
-  const readOnly = !!look, list = lost ? null : d, cover = coverOf(list), tools = { d, api, act, busy, readOnly }, asks = asksOf(list), outs = outsOf(list), unsure = unsureOf(list), itself = selfOf(list), twice = twiceOf(list), other = month !== firstOf(d.today), far = farMonth(month, d.today)
+  const readOnly = !look ? false : lead && !d.account ? 'none' : true, list = lost ? null : d, cover = coverOf(list), tools = { d, api, act, busy, readOnly, lead }, asks = asksOf(list), outs = outsOf(list), unsure = unsureOf(list), itself = selfOf(list), twice = twiceOf(list)
   const first = cur?.any === false && !readOnly && !cur.owner && canSubmit      // nothing at all yet, and a button that changes it
   return (
-    <Kept className={`tp-page fx-page p43${phone ? ' is-phone' : ''}${phone || look ? ' is-narrow' : ''}`} data-pay={view} data-month={month} aria-busy={!cur || undefined}>
+    <Kept className={`tp-page fx-page p43${phone ? ' is-phone' : ''}${phone || look ? ' is-narrow' : ''}`} data-pay={view} data-month={month} data-pay-lead={lead || undefined} aria-busy={!cur || undefined}>
       <section className="fx-tile p43-top">
-        <div className="p43-nav">
-          <button type="button" className="p43-arrow" aria-label="Month before" disabled={far.first} onClick={() => go(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
-          <h2 aria-live="polite">{monthWord(month)}</h2>
-          <button type="button" className="p43-arrow" aria-label="Month after" disabled={far.last} onClick={() => go(1)}><ChevronRight size={20} aria-hidden="true" /></button>
-          {other && <button type="button" className="tp-btn ov-ghost p43-now" onClick={() => { setMonth(firstOf(d.today)); setDay(null) }}>This month</button>}
-          {!phone && howBtn}
-        </div>
+        <MonthNav month={month} today={d.today} onMonth={go}>{!phone && howBtn}</MonthNav>
         {lost ? <div className="p43-lost" role="alert"><p><b>We couldn’t load {monthWord(month)}.</b> Check your connection and try again.</p><button type="button" className="tp-primary fx-accent" onClick={reload}>Try again</button></div> : <Total d={d} month={month} on={!!cur} quiet={first} />}
         {first && <div className="p43-first" data-pay-first><p>{NONE}</p><DealButton done={reload} /></div>}
         {cover && <Cover c={cover} />}
-        {!lost && <From {...tools} onLevel={() => setHow(true)} />}
-        <p className="p43-foot"><Lock size={14} aria-hidden="true" /><span>{readOnly ? 'They can see that you opened this.' : SEES[whoOf(d)]} Eterna and the carriers pay {readOnly ? 'them' : 'you'}, not Ohvara.</span></p>
+        {!lost && (lead ? <Lead d={d} on={!!cur} /> : <From {...tools} onLevel={() => setHow(true)} />)}
+        <p className="p43-foot"><Lock size={14} aria-hidden="true" /><span>{lead ? leadFoot(d) : readOnly ? 'They can see that you opened this.' : SEES[whoOf(d)]} Eterna and the carriers pay {readOnly ? 'them' : 'you'}, not Ohvara.</span></p>
         {phone && howBtn}
       </section>
       {!d.me.set && !readOnly && <Setup {...tools} />}
       {d.me.ask && !readOnly && <LevelAsk {...tools} />}
       <div className="p43-cols">
         <section className="fx-tile p43-cal" aria-label={`${VIEWS.find(v => v.key === view).label}, ${monthWord(month)}`}>
-          <Seg label="What the calendar shows" className="p43-views" value={view} onChange={v => { setView(v); setDay(null) }} options={VIEWS.map(v => ({ key: v.key, label: (phone && v.short) || v.label }))} />
+          <Seg label="What the calendar shows" className="p43-views" value={view} onChange={setView} options={VIEWS.map(v => ({ key: v.key, label: (phone && v.short) || v.label }))} />
           <Month d={cur} lost={lost} monthly={d.me.how === 'monthly'} today={d.today} month={month} view={view} day={day} onDay={setDay} narrow={phone || !!look} quiet={first} them={readOnly} />
         </section>
         <aside className="p43-side">
           {asks.length > 0 && !readOnly && <Asks asks={asks} tools={tools} />}
+          {asks.length > 0 && lead && <Fold title={`Still open (${asks.length})`} open name="open">{asks.map(({ i }) => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
           {unsure.length > 0 && <Fold title={`No number on ${deals(unsure.length)}`} open={asks.length === 0} name="unsure">{unsure.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
           {itself.length > 0 && <Fold title={`${listOf([...new Set(itself.map(i => i.carrier))])} ${new Set(itself.map(i => i.carrier)).size === 1 ? 'pays' : 'pay'} ${readOnly ? 'them' : 'you'} directly (${itself.length})`} name="self">{itself.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
           {outs.length > 0 && <Fold title={`Dropped out (${outs.length})`} open name="out">{outs.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
@@ -99,11 +135,15 @@ function From({ d, api, act, busy, readOnly, onLevel }) {
   return (
     <div className="p43-from" data-pay-from>
       {now && <p data-pay-level-line={now.by || 'me'}><span>Comp level {now.level}, {now.by === 'eterna' ? 'from Eterna' : 'picked by you'}.</span> <button type="button" className="p43-change" onClick={onLevel}>Change</button></p>}
-      {on && <p data-pay-real-line={real.here ? 'here' : 'soon'}><span>{real.here ? 'Your payments come from Eterna.' : 'Your payments will come from Eterna.'}</span> {!off && <button type="button" className="p43-change" onClick={() => setOff(true)} data-pay-real-off data-next>Turn off</button>}</p>}
+      {on && <p data-pay-real-line={real.here ? 'here' : 'soon'}><span>{real.here ? 'Your payments come from Eterna.' : real.team ? 'What Eterna paid you is in, and your Team Leaders see it. It shows here once we’re sure which one is you.' : 'Your payments will come from Eterna.'}</span> {!off && <button type="button" className="p43-change" onClick={() => setOff(true)} data-pay-real-off data-next>Turn off</button>}</p>}
       {on && off && <RealOff api={api} act={act} busy={busy} back="Turn it back on in How this works." onDone={() => setOff(false)} />}
       {real.here && real.balance != null && <dl className="p43-real">{[['Balance', real.balance], ['Reserve', real.reserve], ['You owe carriers', real.debt || null]].filter(([, n]) => n != null).map(([k, n]) => <div key={k}><dt>{k}</dt><dd className={`tp-money${n < 0 ? ' is-back' : ''}`}>{money(n)}</dd></div>)}</dl>}
     </div>
   )
+}
+// P1286: a leader's copy. What's left out is said on every page, never only when it's so: that would tell them somebody owes.
+function Lead({ d, on }) {
+  return <div className="p86-lines" data-pay-lead-lines={on || undefined}><p data-pay-level-line={d.me.now?.by || (d.me.set ? 'me' : 'none')}>{levelLine(d.me.now, true)}</p>{d.real.open && <p data-pay-real-line={d.real.here ? 'here' : 'soon'}>{realLine(d)}</p>}<p data-pay-lead-note>{LEAD_NOTE}</p></div>
 }
 // Turning them off erases them, so it's asked first, from both places it can be tapped.
 function RealOff({ api, act, busy, back, onDone }) {
@@ -174,7 +214,7 @@ function Deal({ i, d, api, act, busy, readOnly, view = 'pay' }) {
     <div className={`p43-deal${out ? ' is-out' : ''}`} data-pay-deal={i.key} data-how={i.how}>
       <div className="p43-row"><p><b>{nameOf(i, readOnly)}</b><small>{factsOf(i)}</small></p>{n}</div>
       {out ? <p className="p43-why"><strong>{outWord(i, d.today)}.</strong>{i.eterna && i.word ? ` Eterna says “${i.word}”.` : ''} {i.est ? 'Not counted any more.' : ''}</p>
-        : itself && i.self ? <p className="p43-why" data-pay-self>{selfWord(i, readOnly)}</p> : no ? <p className="p43-why"><strong>{no[0]}{no[0].endsWith('?') ? '' : '.'}</strong> {no[1]}</p> : done && !i.est ? <p className="p43-why">This one paid.</p> : <p className="p43-why">{whyOf(i)}.{i.est?.top ? ` ${topWord(i)}` : ''}{i.owed ? ` ${money(i.owed)} goes to what ${readOnly ? 'they' : 'you'} owe Eterna first.` : ''}{!grid && i.est?.checked === false ? ' We haven’t checked this product against a real payment.' : ''}{i.state === 'risk' ? ' They missed a payment.' : ''}</p>}
+        : itself && i.self ? <p className="p43-why" data-pay-self>{selfWord(i, readOnly)}</p> : no ? <p className="p43-why"><strong>{no[0]}{no[0].endsWith('?') ? '' : '.'}</strong> {no[1]}</p> : done && !i.est ? <p className="p43-why">This one paid.</p> : <p className="p43-why" data-pay-math>{whyOf(i)}.{i.owed ? ` ${money(i.owed)} goes to what ${readOnly ? 'they' : 'you'} owe Eterna first.` : ''}{!grid && i.est?.checked === false ? ' We haven’t checked this product against a real payment.' : ''}{i.state === 'risk' ? ' They missed a payment.' : ''}</p>}
       {grid && !out && !done && <p className="p43-gridword" data-pay-grid><CircleDashed size={14} aria-hidden="true" />{GRID_WORD}</p>}
       {when && (!no || !i.draft) && <p className="p43-when">{when}{i.eterna && i.word && i.how !== 'paid' ? ` Eterna says “${i.word}”.` : ''}</p>}
       {/* a leader's own share of a teammate's deal: only whether it came in */}
@@ -248,13 +288,13 @@ function LevelForm({ now, today, busy, onSave }) {
     {!same && <button type="button" className="tp-primary fx-accent" disabled={busy || !level || !program || (now && !from)} onClick={() => onSave({ level: Number(level), program, ...(now ? { from } : {}) })} data-pay-level>Save</button>}
     {now && now.by !== 'eterna' && !same && level && program && <button type="button" className="p43-change" disabled={busy} onClick={() => onSave({ level: Number(level), program, from: now.from })} data-pay-wrong>I picked the wrong one before</button>}</div>
 }
-function How({ open, onClose, d, api, act, busy, readOnly, phone }) {
+function How({ open, onClose, d, api, act, busy, readOnly, lead, phone }) {
   const [owe, setOwe] = useState(null), [sure, setSure] = useState(false), [off, setOff] = useState(false), me = d.me, real = d.real || {}, oweN = Number(String(owe ?? '').replace(/[$,\s]/g, ''))
   const set = (p, said) => act(m => api.set(p, m), said), over = me.over || {}, gens = d.gens || []
   const step = (id, g) => { const o = { ...over }; delete o[id]; set({ over: g ? { ...o, [id]: Number(g) } : o }, 'Saved') }
   const close = () => { setSure(false); setOff(false); setOwe(null); onClose() }
   return (
-    <Drawer open={open} onClose={close} title="How this works" sub="Your numbers, and how close they come">
+    <Drawer open={open} onClose={close} title="How this works" sub={`${readOnly ? 'Their' : 'Your'} numbers, and how close they come`}>
       <Kept className="p43-howto" data-pay-howto>
         {!readOnly && me.set && <section data-pay-level-how={me.now?.by || 'me'}><h3>Your level</h3>{me.now?.by === 'eterna' ? <p>It comes from Eterna and changes by itself. Pick another one and yours stays.</p> : me.eterna && me.eterna.level !== me.now?.level ? <p>You picked this one. Eterna shows {me.eterna.level}. <button type="button" className="p43-change" disabled={busy} onClick={() => set({ follow: true }, `Using ${me.eterna.level}`)}>Use Eterna’s</button></p> : null}
           <LevelForm key={JSON.stringify(me.now)} now={me.now} today={d.today} busy={busy} onSave={v => set(v, 'Saved')} />
@@ -270,10 +310,10 @@ function How({ open, onClose, d, api, act, busy, readOnly, phone }) {
         {real.open && !readOnly && <section data-pay-real={real.yes ? 'yes' : 'no'}><h3>Your payments from Eterna</h3>
           <Rule title="Bring in my payments" sub={`Once a day we read your payments, balance and reserve in Eterna and show them here.${whoOf(d) === 'member' ? ' Your Team Leaders don’t see your balance or reserve.' : ''} Turn this off and they’re erased.`}><Switch label="Bring in my payments" on={!!real.yes} onChange={v => !busy && (v ? act(m => api.real(true, m), 'On. They come with the next read') : setOff(true))} /></Rule>
           {off && real.yes && <RealOff api={api} act={act} busy={busy} back="You can turn it back on here." onDone={() => setOff(false)} />}
-          {real.yes && <p>{real.here && real.at ? `Last read ${new Date(real.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : 'Nothing has come in yet.'}</p>}</section>}
-        <section data-pay-looks={d.looks.length}><h3>Who can see this</h3><p>{(readOnly ? SEES_THEM : SEES_WHAT)[whoOf(d)]} It’s never in Activity.{d.owner ? '' : ` If somebody at Ohvara opens it to help ${readOnly ? 'them' : 'you'}, they have to say why, and it’s listed here.`}</p>
-          {d.owner ? null : d.looks.length ? <ul className="p43-plain">{d.looks.map(l => <li key={l.at}><b>{l.by || 'Ohvara'}</b>, {new Date(l.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: {l.why}</li>)}</ul> : <p className="p43-none">Nobody at Ohvara has opened it.</p>}</section>
-        {!readOnly && me.set && <section><h3>Start over</h3>{sure ? <Asked label="Erase my pay info"><p>This erases your level and what you said about your deals{real.open && real.yes ? ', and your payments from Eterna, which stay off until you turn them on' : ''}. Your deals stay.</p><div className="p43-acts"><button type="button" className="tp-btn ov-ghost tp-danger" disabled={busy} onClick={() => act(m => api.erase(m), 'Erased').then(ok => ok && close())} data-pay-erase>Yes, erase it</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(false)}>Keep it</button></div></Asked> : <button type="button" className="p43-change" onClick={() => setSure(true)} data-next>Erase my pay info</button>}</section>}
+          {real.yes && <p>{real.here && real.at ? `Last read ${new Date(real.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.` : real.team ? 'They’re in, and your Team Leaders see them. They show here once we’re sure which one is you.' : 'Nothing has come in yet.'}</p>}</section>}
+        {lead ? <section data-pay-looks="lead"><h3>Who can see this</h3><p>{SEES_LEAD(d)}</p></section> : <section data-pay-looks={d.looks.length}><h3>Who can see this</h3><p>{(readOnly ? SEES_THEM : SEES_WHAT)[whoOf(d)]} It’s never in Activity.{d.owner ? '' : ` If somebody at Ohvara opens ${readOnly ? 'their' : 'your'} whole page to help ${readOnly ? 'them' : 'you'}, they have to say why, and it’s listed here.`}</p>
+          {d.owner ? null : d.looks.length ? <ul className="p43-plain">{d.looks.map(l => <li key={l.at}><b>{l.by || 'Ohvara'}</b>, {new Date(l.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}: {l.why}</li>)}</ul> : <p className="p43-none">Nobody at Ohvara has opened it.</p>}</section>}
+        {!readOnly && me.set && <section><h3>Start over</h3>{sure ? <Asked label="Erase my pay info"><p>This erases your level and what you said about your deals{real.open && real.yes ? ', and your payments from Eterna, which stay off until you turn them on' : ''}. Your deals stay.{whoOf(d) === 'member' ? ' Your Team Leaders still see the comp level and products Eterna has.' : ''}</p><div className="p43-acts"><button type="button" className="tp-btn ov-ghost tp-danger" disabled={busy} onClick={() => act(m => api.erase(m), 'Erased').then(ok => ok && close())} data-pay-erase>Yes, erase it</button><button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => setSure(false)}>Keep it</button></div></Asked> : <button type="button" className="p43-change" onClick={() => setSure(true)} data-next>Erase my pay info</button>}</section>}
         {phone && <span className="p43-end" aria-hidden="true" />}
       </Kept>
     </Drawer>

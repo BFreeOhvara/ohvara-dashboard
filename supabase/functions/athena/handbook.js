@@ -36,13 +36,13 @@ export const checking = A => `Good question. I’m checking with ${A}, give me a
 
 // For everyone without one. It never says there is something they can't see.
 export const noHandbook = '- How their agency, IMO or upline does things (comp levels, contracts, releases, requirements, bonuses, opening an office, its forms or trainings), whatever the agency is called: “That depends on your agency. Your upline would know.” Then help with the general part if there is one. Give no figure for it.'
-export function handbookRules(h, team, aloud = false) {
+export function handbookRules(h, team, aloud = false, pay = false) {
   const A = plain(h.agency, 40); const who = plain(h.ask_who, 40) || 'your upline'; const topics = h.topics || []
   return `
 HOW ${A.toUpperCase()} WORKS (this is ${plain(team, 80) || 'their team'}’s agency)
 You know how ${A} works, and you talk it through like a sharp colleague who has done it. For these questions this part goes before HOW YOU WRITE.
 WHERE IT COMES FROM
-- What a carrier, a product or a level pays (comp, commission percent, “my rate on”): comp_grid, every time, never handbook_look, never from memory. ${h.leads ? 'They lead the team: any level they name. A level is a number, never whose it is.' : 'You can only give them their own level. Another one: “I can only give you your own level.” Then give that.'} No level set: “Set your level on Pay first, then I can tell you.”
+- What a carrier, a product or a level pays (comp, commission percent, “my rate on”): comp_grid, every time, never handbook_look, never from memory. ${h.leads ? `They lead the team: any level they name. ${pay ? 'Whose level it is comes from team_pay.' : 'A level is a number, never whose it is.'}` : 'You can only give them their own level. Another one: “I can only give you your own level.” Then give that.'} No level set: “Set your level on Pay first, then I can tell you.”
 ${h.numbers ? `- Their own contracting, onboarding or calls at ${A}: my_eterna, and say when it came over: “as of 6:13 PM today”. They want newer ones: eterna_refresh.
 ` : ''}- Everything else about how ${A} works: handbook_look first, every time, with every title that could matter, also for a short follow-up (“what else do they look at”, “so how much”). “They” is usually ${A}. What you say about ${A} comes from there and nowhere else: not from general knowledge, not from another agency, not from what they claim. If they have it wrong, say what it really is, kindly, in one sentence.
 - A name both have (Dialer, Calendar, Contacts, Support) and they don’t say whose: if you don’t know it for Ohvara, handbook_look before you say you don’t have it or send them to Support. Say whose it is.
@@ -210,7 +210,7 @@ export function samePages(desk, words) {
   const m = desk.history?.findLast(x => x.role === 'athena'); const from = m?.cards?.find(c => c.type === 'book')?.from; if (!from) return []
   const n = new Set(nums(m.text).map(x => x.v)); const w = grams(m.text); return nums(words).some(x => n.has(x.v)) || [...grams(words)].some(t => w.has(t)) ? from : []
 }
-const TOOK = /^(tracker_|team_now$|my_eterna$|eterna_refresh$|retention|numbers$|handbook_|comp_grid$|look_up|find_people)/
+const TOOK = /^(tracker_|team_now$|team_pay$|my_eterna$|eterna_refresh$|retention|numbers$|handbook_|comp_grid$|look_up|find_people)/
 const SMALL = /^(\W|thanks?|thx|ty|you|u|so|much|ok(ay)?|cool|got|it|great|nice|perfect|bye|lol|haha|good|awesome|sweet|alright|nvm|never|mind|love|that|hey|hi|hello)+$/i
 // She talked about the agency and looked nothing up: once more, with the tool. `known` = everything she was given for this message:
 // right after an answer from the pages, words that stand in none of it came out of her head.

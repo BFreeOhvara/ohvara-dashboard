@@ -26,10 +26,10 @@ export function useAgentIndex({ theme, phone = false } = {}) {
   const invite = canInvite(teamTab)
   const { on: sheets } = useCallSheets()
   const dl = useDeals(), deals = dl.on && (placesOf(dl) || true)
-  const pay = usePayOn()
+  const pay = usePayOn(), payTeam = pay && !!teamTab.show && teamTab.kind === 'house' // P1286: Team on Pay, for who leads our own team
   const retention = useRetentionOn(teamTab.kind === 'house').data === 'team' // P1270
   const { on, list } = useHelp(phone) // P1255: Help's answers, only the ones this person sees in Help
-  return useMemo(() => [...agentIndex({ nav, has, serve, sheets, deals, pay, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention }), ...(on ? helpEntries(list) : [])], [on, list, deals, sheets, pay, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention])
+  return useMemo(() => [...agentIndex({ nav, has, serve, sheets, deals, pay, payTeam, team: !!teamTab.show, member: !teamTab.show && !!teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention }), ...(on ? helpEntries(list) : [])], [on, list, deals, sheets, pay, payTeam, nav, has, serve, teamTab.show, teamTab.visible, invite, freshOpen, servicingSoon, theme, phone, retention])
 }
 
 // Team AP / sales / appointments this month (and this week, today), and the month's top agent.

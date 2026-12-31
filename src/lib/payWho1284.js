@@ -34,6 +34,20 @@ export const bossIn = ctx => ownerIn(ctx) || ctx.owner || null
 // A page that shows names alone (policies): the one account it can only be, or nobody.
 export function accountOn(row, ctx) { const hit = (ctx.pay?.people || []).filter(p => !p.owner && isTheirs(p, row)); return hit.length === 1 ? hit[0] : null }
 
+// Who else in Eterna goes by these names, by license number: on this page, and on the Agents page. ctx.pay.others: [name, license number, whose account it is].
+// P1289: everybody in Eterna is on the Agents page now, so their own line there isn't somebody else.
+const othersOf = (drop, ctx, me, names, npn) => {
+  const same = v => names.some(n => fits(n, v)), here = drop.rows.filter(r => same(r.name))
+  return { same, here, others: new Set([...here.map(r => r.npn), ...(ctx.pay.others || []).filter(([k, , a]) => !(me && a === me) && same(k)).map(([, n]) => n)].filter(n => n && n !== npn)) }
+}
+// P1286: what Contracting says about one person on the Agents page, with or without an account: their level, their program, and how Eterna writes them. Their own Pay
+// page never reads this, it's for their Team Leaders. twin: somebody else goes by that name too, so a page of names is never theirs. Not known: left out.
+export function payLevelOf(drop, row, id, ctx) {
+  const { here, others } = othersOf(drop, ctx, null, all(row), row.npn)
+  const twin = !row.npn ? null : others.size ? true : here.every(r => r.npn) ? false : null
+  return { p: id, name: row.name, ...(row.also?.length ? { also: row.also.slice(0, 5) } : {}), ...(row.npn ? { npn: row.npn } : {}), ...(twin != null ? { twin } : {}), ...(row.tier ? { level: row.tier } : {}), ...(programOf(row.program) ? { program: programOf(row.program) } : {}) }
+}
+
 // What Contracting or Onboarding says about who is who: [{ a: account, t: their tie, key, nk, name, also, npn, twin, how, level, program }]. With t it was settled before.
 // Without it: how says what settles it now, and no how is a question. page: [{ row, id: their row on the Agents page }], everybody on the page once.
 export function whoIn(drop, page, ctx) {
@@ -44,10 +58,8 @@ export function whoIn(drop, page, ctx) {
     out.push({ a: p.id, ...(p.tie ? { t: p.tie.id } : {}), key: row.npn || nk, nk, ...(names.length ? { name: names[0], also: names.slice(1, 6) } : {}), npn: row.npn || null, ...(full ? { level: row.tier || null, program: programOf(row.program) } : {}), ...x })
   }
   // Somebody else in Eterna with that name too: a page of names is then never theirs. No is only said after a look at a whole page; anything unclear is left open
-  // others: [name, license number, whose account it is]. P1289: everybody in Eterna is on the Agents page now, so their own line there isn't somebody else
   const twin = (me, names, npn, row) => {
-    const same = v => names.some(n => fits(n, v)), here = drop.rows.filter(r => same(r.name))
-    const others = new Set([...here.map(r => r.npn), ...(ctx.pay.others || []).filter(([k, , a]) => a !== me && same(k)).map(([, n]) => n)].filter(n => n && n !== npn))
+    const { same, here, others } = othersOf(drop, ctx, me, names, npn)
     if (npn ? others.size : others.size > 1) return true
     // a leader said that name isn't theirs: then it's somebody else, unless the whole page has that name once and this is it
     const line = team.find(p => p.id === me)?.person

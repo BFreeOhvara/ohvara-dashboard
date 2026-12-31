@@ -98,7 +98,8 @@ export function agentIndex(ctx = {}) {
     add({ id: 'p-team', kind: 'page', title: 'Team', sub: 'Leaderboard, team wins and your rank', words: 'team leaderboard rank wins sales agents members', to: paths.team() })
   }
   add({ id: 'p-calendar', kind: 'page', title: 'Calendar', words: 'appointments schedule booked week', to: paths.calendar() })
-  if (ctx.pay) add({ id: 'p-pay', kind: 'page', title: 'Pay', sub: 'What your deals should pay, and when', words: 'pay commission commissions money calendar paycheck payout estimate estimated advance reserve slip slips when do i get paid', to: paths.pay() })
+  if (ctx.pay) add({ id: 'p-pay', kind: 'page', title: 'Pay', sub: 'What deals should pay, and when', words: 'pay commission commissions money calendar paycheck payout estimate estimated advance reserve slip slips when do i get paid', to: paths.pay() })
+  if (ctx.pay && ctx.payTeam) add({ id: 'p-pay-team', kind: 'page', title: 'Team pay', sub: 'Pay › Team', words: 'team pay agents pay comp levels what they make submitted expected paid commission see an agent’s pay', to: `${paths.pay()}?who=team` })
   if (ctx.pay) add({ id: 'a-paylevel', kind: 'action', title: 'My comp level', sub: 'Pay › How this works', words: 'comp level contract percent program sparkx limitless spark owe balance overrides', to: `${paths.pay()}?open=how` })
   add({ id: 'p-activity', kind: 'page', title: 'Activity', words: 'history log what happened', to: paths.activity() })
   add({ id: 'p-billing', kind: 'page', title: 'Billing', words: 'money payment card charges plan invoices', to: paths.billing() })
