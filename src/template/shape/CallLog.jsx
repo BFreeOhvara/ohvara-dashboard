@@ -24,17 +24,17 @@ const when = t => (iso(t) === iso(Date.now()) ? new Date(t).toLocaleTimeString('
 export default function CallLog() {
   const { on, ready, store, sheets } = useCallSheets(), inside = useInAgency(), { search } = useLocation(), go = useNavigate(), asked = new URLSearchParams(search).get('show'), show = HOW.some(h => h[0] === asked) ? asked : null, [q, setQ] = useState('')
   const rows = useMemo(() => Object.values(sheets).sort((a, b) => (a.status !== 'open') - (b.status !== 'open') || String(b.updated_at).localeCompare(String(a.updated_at))), [sheets])
-  if (!on && ready) return <Navigate to="/leads" replace />
+  if (!on && ready) return <Navigate to="/outreach" replace />
   const find = q.trim().toLowerCase(), num = q.replace(/\D/g, ''), n = k => rows.filter(s => howOf(s) === k).length, sum = rows.filter(s => s.status === 'sold').reduce((t, s) => t + (Number(s.sale?.ap) || 0), 0)
   const list = rows.filter(s => (find ? nameOfSheet(s).toLowerCase().includes(find) || (num.length > 2 && digits(s.info?.phone).includes(num)) : !show || howOf(s) === show)), nextBack = rows.filter(s => howOf(s) === 'back').map(s => s.next_at).sort()[0]
   const small = { open: n('open') ? 'finish them while you remember' : 'all of them are done', back: nextBack ? `next ${short(iso(nextBack))}` : 'nobody waiting', sold: `${money(sum)} AP`, no: 'or got their answer' }
   return (
-    <Page title="Call log" n={`${rows.length} ${rows.length === 1 ? 'person' : 'people'}`} tabbed={false} className="nw-log"
+    <Page title="Call log" n={`${rows.length} ${rows.length === 1 ? 'person' : 'people'}`} back={{ to: '/outreach', label: 'Outreach' }} className="nw-log"
       tools={<>
         <label className="fx-find nw-find"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Find someone you talked to" placeholder="Name or phone" autoComplete="off" spellCheck={false} value={q} onChange={e => setQ(e.target.value)} /></label>
         <Btn icon={Zap} onClick={() => store.quickly()} data-quick-log>Quick log</Btn>
       </>} main={<Btn blue icon={Plus} onClick={() => store.open({ came: 'new' })} data-new-call>New call sheet</Btn>}>
-      <div className="nw-stats is-4" aria-label="Your calls in numbers">{HOW.map(([k, title, color]) => <Stat key={k} className="is-half" color={color} title={title} fig={n(k)} small={small[k]} to={show === k ? '/calls' : `/calls?show=${k}`} aria-current={show === k ? 'true' : undefined} data-how={k} />)}</div>
+      <div className="nw-stats is-4" aria-label="Your calls in numbers">{HOW.map(([k, title, color]) => <Stat key={k} className="is-half" one={k === 'open'} color={color} title={title} fig={n(k)} small={small[k]} to={show === k ? '/calls' : `/calls?show=${k}`} aria-current={show === k ? 'true' : undefined} data-how={k} />)}</div>
       <div className={inside ? 'nw-two' : ''}>
         <div className="nw-stack">
           <Card aria-label="Everyone you’ve talked to">

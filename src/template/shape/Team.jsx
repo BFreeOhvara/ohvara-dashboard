@@ -25,16 +25,15 @@ import { MyTeam, Ranks } from './Ranks'
 import Recruits from './Recruits'
 import Submitted from './Submitted'
 import { useApps, waitingOn } from './useApps'
-import { teamPlace } from './where'
+import { TEAM_TABS, teamPlace } from './where'
 import { beside } from './beside'
-import { Btn, Menu, Page } from './ui'
+import { Btn, Menu, Page, Tabs } from './ui'
 import { boardOf, useTeamNow } from './useTeamNow'
 import '../team1159.css'
 import '../team1169.css'
 
-// P1293 — Team, for the person who runs one: Agents, Recruiting and Leaderboard, each on its own line of the left menu. The numbers that sat on top of all of them are on the
-// leaderboard, with the one time picker. Settings nobody changes daily are under the gear. An agent has no Team tab: "See everybody" on
-// Overview opens how the team is doing (Ranks.jsx).
+// P1298 — Team: Agents, Recruiting and Leaderboard as tabs for the person who runs one. Settings nobody changes daily are under the gear. An agent
+// sees the leaderboard and who's on the team, without tabs (Ranks.jsx).
 export default function Team() {
   const tab = useTeamTab(), page = useTeamPage()
   if (tab.loading || (tab.show && page.loading)) return <Page title="Team"><LogoWait size="page" onRetry={page.refresh} /></Page>
@@ -57,7 +56,7 @@ function Lead({ page }) {
     keeps.data === 'team' && { key: 'keeps', icon: BadgeCheck, label: 'Who keeps their policies', sub: 'What stays on the books, and what doesn’t', to: '/team?tab=retention' },
     owner && { key: 'pays', icon: CircleDollarSign, label: 'What the team pays for', sub: 'For everybody, or one agent', to: '/team?tab=pays' },
   ].filter(Boolean)
-  if (at.page) return <Page title={at.page === 'pays' ? 'What the team pays for' : 'Who keeps their policies'} tabbed={false} back={{ to: '/team', label: 'Team' }} className={`nw-team is-${at.page}`}>{at.page === 'pays' ? <section className="fx-tile nw-card" data-tab="pays"><TeamBilling /></section> : <Retention phone={phone} />}</Page>
+  if (at.page) return <Page title={at.page === 'pays' ? 'What the team pays for' : 'Who keeps their policies'} back={{ to: '/team', label: 'Team' }} className={`nw-team is-${at.page}`}>{at.page === 'pays' ? <section className="fx-tile nw-card" data-tab="pays"><TeamBilling /></section> : <Retention phone={phone} />}</Page>
 
   const everyone = boardOf(t.everyone, period), tot = teamTotals(t.everyone, period)
   // Off the team, or in charge of part of it: the same two questions today's page asks.
@@ -71,11 +70,12 @@ function Lead({ page }) {
   }
   const q = ask && { name: ask.a.name, first: ask.a.name.split(' ')[0] }
   return (
-    <Page {...{ agents: { title: 'Agents', n: `${t.people.length} people` }, recruit: { title: 'Recruiting', n: waits ? `${waits} waiting on you` : null }, board: { title: 'Leaderboard' } }[at.tab]} className={`nw-team is-${at.tab}`}
+    <Page title="Team" n={`${t.people.length} people`} view={at.tab} className={`nw-team is-${at.tab}`}
       tools={<Btn className="is-icon" aria-label="Team settings" aria-haspopup="menu" aria-expanded={menu?.key === 'gear'} onClick={e => setMenu({ key: 'gear', at: beside(e, 'below') })} data-team-gear><Settings size={18} aria-hidden="true" /></Btn>}
       main={<Btn blue icon={UserPlus} aria-haspopup="menu" aria-expanded={menu?.key === 'add'} onClick={e => setMenu({ key: 'add', at: beside(e, 'below') })} data-team-add>Add somebody</Btn>}>
       {listen.on && <div className="nw-listen" role="status"><span className="nw-live is-call"><i aria-hidden="true" /></span><span className="tp-grow">Listening to <b>{listen.on.name}</b>. Only you hear it.</span><Btn icon={Square} onClick={() => listen.stop()}>Stop listening</Btn></div>}
 
+      <div className="nw-bar-t"><Tabs label="Team" value={at.tab} items={TEAM_TABS.map(x => ({ ...x, to: x.key === 'agents' ? '/team' : `/team?tab=${x.key === 'recruit' ? 'recruiting' : 'leaderboard'}`, n: x.key === 'recruit' && waits ? waits : null }))} /></div>
       {at.tab === 'agents' && <Agents t={t} page={page} ll={ll.link ? { ...ll, link: { ...ll.link, asks: [] } } : ll} listen={listen} act={{ remove: a => setAsk({ kind: 'remove', a }), lead: (a, on) => setAsk({ kind: 'lead', a, on }) }} />}
       {at.tab === 'recruit' && <Recruits t={t} apps={apps} ll={ll} calls={calls} portal={tr.data?.paths ? tr.api?.portal : null} app={at.app} />}
       {at.tab === 'board' && <Ranks rows={everyone} period={period} onPeriod={setPeriod} totals={totalsOf(everyone, [['Sales', String(tot.sales)], ['Appointments', String(tot.appointments)]])} wins={d.wins || []} agents={t.here} api={api} onChange={page.refresh} first={<Submitted t={t} />} />}

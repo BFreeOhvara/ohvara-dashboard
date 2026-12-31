@@ -1,13 +1,25 @@
-/* P1296 — the two pages that look back: Activity (a day at a time) and Call log. */
-.nw-days-nav { display: inline-flex; gap: 6px; }
-html[data-look='new'] .nw .nw-act .nw-tools .nw-sel { width: 170px; }
-.nw-act-tabs { align-self: flex-start; max-width: 100%; }
-.nw-ev > .nw-row { min-height: 60px; } .nw-ev .nw-row-t b { display: inline-flex; align-items: center; gap: 6px; } .nw-ev .nw-row-t b svg { flex: none; color: var(--nl-ink-3); transition: rotate .15s ease; } .nw-ev .nw-row-t b svg.is-open { rotate: 180deg; }
-.nw-ev .nw-row > .nw-b { position: relative; z-index: 2; }
-.nw-ev .nw-row > .nw-num { flex: none; min-width: 84px; }
-.nw-ev-more { margin: 0 0 10px 44px; padding: 0 14px; border-radius: 12px; background: var(--nl-quiet); } .nw-ev-more .nw-row { min-height: 48px; } .nw-ev-more > li + li { border-top: 1px solid var(--nl-hair); }
-.nw-ev-more .tp-av { width: 26px; height: 26px; }
+/* P1298 — Activity: today's list and filters (Activity1231) in the new colors. It fills the sheet and only the list scrolls. */
+html[data-look='new'] .nw .nw-act .nw-body > .fx-page { padding: 0; }
+html[data-look='new'] .nw .nw-act .fx-actgrid { gap: var(--nw-gap); align-items: stretch; }
+@media (min-width: 768px) {
+  html[data-look='new'] .nw .nw-act .fx-actgrid.fx-actgrid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 30%, 360px); height: calc(100vh - 248px); min-height: 300px; }
+  html[data-look='new'] .nw .nw-act .fx-actgrid > :is(.fx-act-day, .fx-kinds) { grid-column: auto; height: 100%; min-height: 0; } html[data-look='new'] .nw .nw-act .fx-kinds { overflow-y: auto; scrollbar-width: thin; }
+}
+@media (max-height: 760px) { html[data-look='new'] .nw .nw-act .fx-kind { padding-top: 5px; padding-bottom: 5px; } }
+html[data-look='new'] .nw .nw-act .fx-act-day > header { padding: 14px 18px 12px; border-color: var(--nl-hair); }
+html[data-look='new'] .nw .nw-act .fx-act-day > header h2 { font-family: var(--font-display); font-size: 17px; color: var(--nl-ink); }
+html[data-look='new'] .nw .nw-act .fx-act-day > header small { font-size: 13.5px; color: var(--nl-ink-2); }
+html[data-look='new'] .nw .nw-act :is(.fx-act-nav, .fx-act-today) { color: var(--nl-ink); background: var(--nl-soft); border-color: transparent; } html[data-look='new'] .nw .nw-act :is(.fx-act-nav, .fx-act-today):hover:not(:disabled) { background: var(--nl-soft-2); }
+html[data-look='new'] .nw .nw-act .a31-t b { font-size: 15px; font-weight: 500; color: var(--nl-ink); } html[data-look='new'] .nw .nw-act .a31-t span { font-size: 14px; color: var(--nl-ink-2); }
+html[data-look='new'] .nw .nw-act :is(.a31-by, .a31-row > time, .a31-undone, .a31-day, .a31-load) { font-size: 13.5px; color: var(--nl-ink-2); } html[data-look='new'] .nw .nw-act .a31-row > time { width: 70px; }
+html[data-look='new'] .nw .nw-act .a31-day { font-weight: 600; color: var(--nl-ink); }
+html[data-look='new'] .tp .nw-act .a31-ic.fx-feed-ic.fx-feed-ic.fx-feed-ic { color: var(--nl-ink-2); background: var(--nl-soft); } html[data-look='new'] .tp .nw-act .a31-ic.is-green.is-green.is-green.is-green { color: var(--nl-good); } html[data-look='new'] .tp .nw-act .a31-ic.is-rose.is-rose.is-rose.is-rose { color: var(--nl-bad); }
+html[data-look='new'] .nw .nw-act .a31-all { min-height: 60px; font-size: 15px; } html[data-look='new'] .nw .nw-act .a31-all b { font-family: var(--font-display); font-size: 44px; font-weight: 600; line-height: 50px; color: var(--nl-ink); } html[data-look='new'] .nw .nw-act .a31-all em { font-size: 13.5px; font-weight: 500; }
+html[data-look='new'] .nw .nw-act .a31-all:not(.is-on) em { color: var(--nl-accink); }
+html[data-look='new'] .nw .nw-act .fx-kind { font-size: 15px; } html[data-look='new'] .nw .nw-act .fx-kind b { font-weight: 500; } html[data-look='new'] .nw .nw-act .fx-kind.is-on { background: var(--nl-tint); }
+html[data-look='new'] .nw .nw-act .fx-meter { height: 6px; background: var(--nl-soft-2); } html[data-look='new'] .nw .nw-act .fx-meter i { background: var(--nl-acc); }
 
+/* The call log */
 .nw-log .nw-two { grid-template-columns: minmax(0, 1fr) 316px; }
 .nw-log .nw-cols, .nw-logged { display: grid; grid-template-columns: 32px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 84px; align-items: center; gap: 0 14px; }
 .nw-log .nw-cols :last-child { text-align: right; } .nw-logged { min-height: 60px; } .nw-logged .nw-why small { display: block; color: var(--nl-ink-3); font-size: 13px; } .nw-logged .nw-why { color: var(--nl-ink); }
@@ -15,7 +27,7 @@ html[data-look='new'] .nw .nw-act .nw-tools .nw-sel { width: 170px; }
 .nw-works table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .nw-works :is(th, td) { padding: 10px 0; text-align: right; font-weight: 400; color: var(--nl-ink); } .nw-works td { font-family: var(--nl-mono); font-size: 13.5px; } .nw-works td small { font-size: 12px; color: var(--nl-ink-3); }
 .nw-works thead th { padding: 0 0 8px; font-family: var(--nl-mono); font-size: 12px; color: var(--nl-ink-3); } .nw-works tbody tr { border-top: 1px solid var(--nl-hair); }
-.nw-works :is(th, td):first-child { width: 40%; text-align: left; } .nw-works tbody th { font-size: 14.5px; font-weight: 500; } .nw-works th i { display: block; height: 6px; margin-top: 6px; border-radius: 4px; background: var(--nl-quiet); } .nw-works th i i { margin: 0; background: var(--nl-green); }
+.nw-works :is(th, td):first-child { width: 40%; text-align: left; } .nw-works tbody th { font-size: 14.5px; font-weight: 500; } .nw-works th i { display: block; height: 6px; margin-top: 6px; border-radius: 4px; background: var(--nl-quiet); } .nw-works th i i { margin: 0; background: var(--nl-acc); }
 .nw-left { display: flex; align-items: baseline; gap: 10px; } .nw-left b { font-family: var(--font-display); font-size: 34px; font-weight: 500; line-height: 40px; color: var(--nl-ink); } .nw-left span { font-size: 14px; color: var(--nl-ink-2); }
 .nw-pips { display: flex; gap: 4px; margin: 10px 0 8px; } .nw-pips i { flex: 1; height: 8px; border-radius: 4px; background: var(--nl-quiet-hover); } .nw-pips .is-on { background: var(--nl-blue); }
 .nw-took { min-height: 52px; } .nw-took + .nw-took { border-top: 1px solid var(--nl-hair); }

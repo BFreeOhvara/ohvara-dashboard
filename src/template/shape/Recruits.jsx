@@ -11,14 +11,14 @@ import { ago } from '../../lib/team1120'
 import { PATHS, PICK_STAGES, accountFacts, canInvite, canLetIn, filterApps, logWords, pathWord, phoneShown, sourceKey, sourceOf, sourceOptions, stageWord, yearsWord } from '../../lib/recruit1210.js'
 import { callWhen } from '../../lib/recruitCall1211.js'
 import { Av, Dot, Tag } from './bits'
-import { Btn, Card } from './ui'
+import { Btn, Card, Stat } from './ui'
 import { MY } from './useApps'
 
 // P1296 — Recruiting: how many wait on a leader, have a call booked, are on their way and joined (tap one for only them), then everybody who applied,
 // one line each, whoever waits on a leader first. What you can do about somebody is on them (?who=), and what they need next is the white button.
 const SHOW = [['open', 'Still open'], ['done', 'Joined'], ['no', 'Not a fit'], ['all', 'Everybody']]
 const DO = { accept: 'Take the call', request: 'Ask for the call', answer: 'Answer', outcome: 'How did it go?' }
-const GROUPS = [['needs', 'Waiting on a leader', 'yellow'], ['call', 'Call booked', 'blue'], ['going', 'On their way', 'purple'], ['done', 'Joined', 'green'], ['no', 'Not a fit', 'gray']]
+const GROUPS = [['needs', 'Waiting on a leader', 'red'], ['call', 'Call booked', 'blue'], ['going', 'On their way', 'gray'], ['done', 'Joined', 'green'], ['no', 'Not a fit', 'gray']]
 const COLOR = Object.fromEntries(GROUPS.map(g => [g[0], g[2]])), fits = (a, show) => show === 'all' || (show === 'open' ? ['needs', 'call', 'going'].includes(a.group) : a.group === show)
 
 export default function Recruits({ t, apps, ll, calls, portal, app }) {
@@ -30,7 +30,7 @@ export default function Recruits({ t, apps, ll, calls, portal, app }) {
   const run = async (fn, done) => { setBusy(true); try { await fn(); note(`${done}. Sample only`); await rec.reload() } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') } setBusy(false) }
   return <>
     {ll?.link?.asks?.length > 0 && <div className="nw-asks"><LeaderCallAsks ll={ll} real={false} onDone={() => Promise.all([rec.reload(), calls?.reload?.()])} /></div>}
-    <div className="nw-stats is-4" role="group" aria-label="Where everybody who applied is">{GROUPS.slice(0, 4).map(([k, title, color]) => { const n = apps.filter(a => a.group === k).length, asks = k === 'needs' ? ll?.link?.asks?.length || 0 : 0; return <button key={k} type="button" className={`nl-fill nl-${color} nw-st is-half`} aria-pressed={f.stage === k} onClick={() => set({ stage: f.stage === k ? 'open' : k })} data-apps-at={k}><span className="nw-st-l">{title}</span><span className="nw-fig">{n + asks}</span><span className="nw-mini">{asks ? `${asks} with a call to cancel` : k === 'needs' ? (n ? 'answer them first' : 'nobody waits') : k === 'call' ? 'a leader has the call' : k === 'going' ? 'nothing to do now' : 'on the team'}</span></button> })}</div>
+    <div className="nw-stats is-4" role="group" aria-label="Where everybody who applied is">{GROUPS.slice(0, 4).map(([k, title, color]) => { const n = apps.filter(a => a.group === k).length, asks = k === 'needs' ? ll?.link?.asks?.length || 0 : 0; return <Stat key={k} one={k === 'needs'} className="is-half" color={color} title={title} fig={n + asks} small={asks ? `${asks} with a call to cancel` : k === 'needs' ? (n ? 'answer them first' : 'nobody waits') : k === 'call' ? 'a leader has the call' : k === 'going' ? 'nothing to do now' : 'on the team'} aria-pressed={f.stage === k} onClick={() => set({ stage: f.stage === k ? 'open' : k })} data-apps-at={k} /> })}</div>
     <Card className="nw-people is-apps" aria-label="Everyone who applied">
       <div className="nw-filter">
         <label className="fx-find nw-find"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Find an applicant" placeholder="Find an applicant" autoComplete="off" spellCheck={false} value={q} onChange={e => setQ(e.target.value)} /></label>
@@ -76,7 +76,7 @@ function One({ a, me, leaders, busy, run, api, portal, onClose, onCall }) {
   const main = invite ? 'invite' : doCall && a.act !== 'request' ? 'call' : 'phone'
   return (
     <Drawer open onClose={onClose} title={a.name} sub={[pathWord(a.path, a.licensed), a.state, `applied ${ago(a.at).toLowerCase()}`].filter(Boolean).join(' · ')}>
-      <div className="nw-one" data-app-open={a.id}>
+      <div className="nw-apl" data-app-open={a.id}>
         <div className="nw-reach">
           <a className={`${main === 'phone' ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} nw-b`} href={`tel:${tel}`}><Phone size={16} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost nw-b" href={`sms:${tel}`}><MessageSquare size={16} aria-hidden="true" />Text</a>

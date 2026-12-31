@@ -95,7 +95,7 @@ export default function Frame() {
   const more = [{ key: 'search', icon: Search, label: 'Search', sub: 'A person, a page or a question', onClick: () => setTimeout(() => setPanel('search'), 0) }, ...lines.filter(l => !DOCK.includes(l.k)).map(l => ({ key: l.k, icon: l.icon, label: l.label, to: l.to, on: lit === l.k }))]
 
   return (
-    <div className={`tp tp-app fx nw is-${page.key}`} data-page={page.key}>
+    <div className={`tp tp-app fx nw is-${page.key === 'activity' ? 'history' : page.key}`} data-page={page.key}>
       {!phone && <Side lines={lines} lit={lit} onSearch={open('search')} searching={panel === 'search'} />}
       <div className="nw-rt">
         <header className="nw-top">

@@ -2,7 +2,7 @@
 //   node scripts/p1298/color.mjs [base] · WHO=agent,leader · AT=desk,phone · THEME=light,dark · ONLY=overview,leads
 import { chromium } from 'playwright'
 const B = process.argv[2] || 'http://127.0.0.1:5298', env = (k, d) => (process.env[k] || d).split(',')
-const PAGES = { overview: '/', leads: '/leads', hot: '/leads?tab=hot', list: '/leads?tab=list', outreach: '/outreach', clients: '/clients', client: '/clients/sample-client-3', calendar: '/calendar', month: '/calendar?view=month', training: '/calendar?show=training', pay: '/pay', carriers: '/pay?view=carriers', team: '/team', board: '/team?tab=board', recruiting: '/team?tab=recruit', activity: '/activity', messages: '/messages', calls: '/calls', settings: '/settings', billing: '/billing' }
+const PAGES = { overview: '/', leads: '/leads', hot: '/leads?tab=hot', list: '/leads?tab=list', outreach: '/outreach', clients: '/clients', client: '/clients/sample-client-3', calendar: '/calendar', month: '/calendar?view=month', training: '/calendar?show=training', pay: '/pay', carriers: '/pay?view=carriers', team: '/team', board: '/team?tab=board', recruiting: '/team?tab=recruit', activity: '/activity', messages: '/messages', calls: '/calls', settings: '/settings', billing: '/billing', 'r-today': '/recruit/day5', 'r-first': '/recruit/first', 'r-behind': '/recruit/behind', 'r-steps': '/recruit/day5/steps', 'r-info': '/recruit/day5/info', 'r-team': '/recruit/day5/team', 'r-lead': '/recruit/day5?as=leader', lead: '/leads/sample-lead-1' }
 const WHO = { agent: 'teammember=house', leader: 'agency=house', new: 'teammember=house&products=none' }, SIZE = { wide: [1920, 940], desk: [1440, 900], mid: [1024, 768], phone: [390, 844] }
 const only = env('ONLY', Object.keys(PAGES).join()), jobs = []
 for (const who of env('WHO', 'agent,leader')) for (const at of env('AT', 'desk,phone')) for (const theme of env('THEME', 'light,dark')) for (const p of only) if (PAGES[p]) jobs.push({ who, at, theme, p })
@@ -25,7 +25,7 @@ const look = () => {
       else if (grad && !e.matches('.nw-one, .nw-one *') && hue(px((s.backgroundImage.match(/rgba?\([^)]+\)|color\([^)]+\)/) || ['rgb(0,0,0)'])[0]))[1] > 34) out.odd.push(`gradient ${name(e)}`)
       if (c[3] === 1 && d > 90 && isBlue && r.width > 180 && r.height > 60) out.blue.push(name(e))
     }
-    if ([...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && !e.closest('.sr-only, [aria-disabled], :disabled')) {
+    if ([...e.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) && !e.closest('.sr-only, .lw-sr, [aria-disabled], :disabled')) {
       let o = 1; for (let x = e; x && x !== root; x = x.parentElement) o *= Number(getComputedStyle(x).opacity)
       const bg = bgOf(e), fg = px(s.color); fg[3] *= o; const k = ratio(over(fg, bg), bg), big = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.6 && s.fontWeight >= 700)
       if (k < (big ? 3 : 4.5) - .02) out.low.push(`${k.toFixed(2)} ${name(e)}`)

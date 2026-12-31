@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Ban, CalendarDays, CalendarPlus, Ellipsis, Settings2, UserPlus } from 'lucide-react'
+import { Ban, CalendarPlus, Ellipsis, Settings2, UserPlus } from 'lucide-react'
 import { blockTime, clockOf, dateOf, zoneAbbr } from '../../lib/callSlots'
 import { boxMinutes, calLanes } from '../../lib/calLanes'
 import { callLook, gridHours } from '../../lib/recruitCall1211.js'
@@ -9,7 +9,6 @@ import { agentCallLook } from '../cal958'
 import { AGENT_TZ, onAgentClock, useSampleAppointments, useSampleBlocks, useSampleLeads, useSampleSettings, useWeek } from '../data'
 import { minOf } from '../hoursModel'
 import { clockNow } from '../leadLifecycle'
-import { MonthDrawer } from '../MonthDrawer1002'
 import { RecruitCallDrawer } from '../RecruitCall1211'
 import { useIsHouseLeader, useRecruitCalls, useRecruitLayer } from '../recruitCalls1211'
 import { BlockDrawer, CallDrawer, HoursDrawer } from '../screens/Calendar'
@@ -19,23 +18,25 @@ import { useOpenDay } from '../useOpenDay'
 import { trainingIn } from './agency.js'
 import { beside } from './beside'
 import { Av } from './bits'
-import { Btn, Card, Menu, Page } from './ui'
+import { Btn, Card, Menu, Page, Tabs } from './ui'
+import Month from './Month'
+import { TRAINING } from './where'
 
 // P1296 — the week, one box a call: the name first, then when it is for you and for them. The same calls, pop-ups and addresses (?day=, ?recruit=)
-// as today's Calendar. A box's color is what the call is; once it's over, how it went. Tap a day for only that day; a phone shows a day at a time.
+// as today's Calendar. Tap a day for only that day; a phone shows a day at a time. P1298: plain boxes, and the line on the left says what it is.
 const HOUR = 64, LEAST = 48, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const plus = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 const hour = h => `${((h + 11) % 12) + 1} ${h < 12 ? 'AM' : 'PM'}`, bare = t => t.replace(/ [AP]M$/, '')
-const OVER = { green: ['green', 'sold'], mute: ['gray', 'no show'], teal: ['yellow', 'follow up'], warn: ['orange', 'not interested'], rose: ['gray', 'closed'] }
+const OVER = { green: ['green', 'sold'], mute: ['gray', 'no show'], teal: ['gray', 'follow up'], warn: ['gray', 'not interested'], rose: ['gray', 'closed'] }
 function boxOf(e, leads, rc) {
   if (e.kind === 'training') return { color: 'gray', word: 'training' }
-  if (e.kind === 'recruit') { const l = callLook(e.call, rc.data?.me, rc.now), theirs = !!e.call.owner_id && e.call.owner_id !== rc.data?.me; return { color: 'purple', word: 'recruit', faint: l.done || theirs, mark: l.mark } }
+  if (e.kind === 'recruit') { const l = callLook(e.call, rc.data?.me, rc.now), theirs = !!e.call.owner_id && e.call.owner_id !== rc.data?.me; return { color: 'gray', recruit: true, word: 'recruit', faint: l.done || theirs, mark: l.mark } }
   const l = agentCallLook(e, e.kind === 'lead' ? leads.find(x => x.id === e.ref) : null, clockNow())
   if (l.done) { const [color, word] = OVER[l.tone] || OVER.mute; return { color, word, faint: true } }
-  return { color: /follow/i.test(e.label || '') ? 'yellow' : 'blue', mark: l.mark }
+  return { color: /follow/i.test(e.label || '') ? 'gray' : 'blue', mark: l.mark }
 }
 
-export default function Grid({ side, onTraining }) {
+export default function Grid({ view, next, side, trainings, onTraining }) {
   const week = useWeek(), phone = usePhone(), [wk, setWk] = useState('this'), [params, setParams] = useSearchParams(), [call, setCall] = useState(null), [panel, setPanel] = useState(null), [at, setAt] = useState(null)
   const { data: raw } = useSampleAppointments(), { data: leads } = useSampleLeads(), { data: settings } = useSampleSettings(), { data: blocked } = useSampleBlocks(), tz = settings.timeZone || AGENT_TZ
   const house = useIsHouseLeader(), [layer, setLayer] = useRecruitLayer(), rc = useRecruitCalls(house), appts = raw.filter(a => a.kind !== 'training')
@@ -51,19 +52,22 @@ export default function Grid({ side, onTraining }) {
   const go = k => { if (picked) close(); setWk(k) }
   const [h0, h1] = gridHours(events.filter(e => here.includes(e.on)), minOf, [9, 18]), top = t => (minOf(t) - h0 * 60) * HOUR / 60
   const menu = [
-    house && { key: 'recruit', icon: UserPlus, label: layer ? 'Hide recruiting calls' : 'Show recruiting calls', sub: 'Everybody’s, in purple', onClick: () => setLayer(!layer) },
+    house && { key: 'recruit', icon: UserPlus, label: layer ? 'Hide recruiting calls' : 'Show recruiting calls', sub: 'Everybody’s, with their name', onClick: () => setLayer(!layer) },
     { key: 'hours', icon: Settings2, label: 'Your hours', sub: 'When people can book you', onClick: () => setPanel('hours') },
     { key: 'block', icon: Ban, label: 'Block a day', sub: 'Nobody can book you then', onClick: () => setPanel('block') }].filter(Boolean)
   return (
-    <Page title="Calendar" n={picked && !phone ? long(picked) : days} className="nw-cal"
+    <Page title="Calendar" n={view !== 'week' ? null : picked && !phone ? long(picked) : days} className="nw-cal" view={view}
       tools={<>
-        {picked && !phone && <Btn onClick={close} data-whole-week>Whole week</Btn>}
-        <PillTabs label="Which week" className="nw-tabs nw-weeks" itemClass="nw-tabi" value={wk} onChange={go} items={[{ key: 'this', label: 'This week', count: count('this') }, { key: 'next', label: 'Next week', count: count('next') }]} />
-        <Btn icon={CalendarDays} onClick={() => setPanel('month')} data-month>Month</Btn>
+        {view === 'week' && picked && !phone && <Btn onClick={close} data-whole-week>Whole week</Btn>}
         <Btn className="is-icon" aria-label="Hours and days off" aria-haspopup="menu" aria-expanded={panel === 'more'} onClick={e => { setAt(beside(e, 'below')); setPanel('more') }}><Ellipsis size={18} aria-hidden="true" /></Btn>
       </>}
       main={<Btn blue icon={CalendarPlus} onClick={() => setPanel('book')} data-book>Book a call</Btn>}>
-      <div className="nw-two">
+      {next}
+      <div className="nw-bar-t">
+        <Tabs label="Calendar" value={view} items={[{ key: 'week', label: 'Week', to: '/calendar' }, { key: 'month', label: 'Month', to: '/calendar?view=month' }, { key: 'training', label: 'Trainings', to: TRAINING }]} />
+        {view === 'week' && <span className="nw-bar-r"><PillTabs label="Which week" className="nw-tabs nw-weeks" itemClass="nw-tabi" value={wk} onChange={go} items={[{ key: 'this', label: 'This week', count: count('this') }, { key: 'next', label: 'Next week', count: count('next') }]} /></span>}
+      </div>
+      {view === 'training' ? trainings : view === 'month' ? <Month events={events} today={clockNow().slice(0, 10)} onOpen={pick} /> : <div className="nw-two">
         {phone ? <Day {...{ here, today, on: shown[0], of, name, openDay, pick, blocked, long }} />
           : <Card className="nw-week" aria-label={picked ? long(picked) : wk === 'next' ? 'Next week' : 'This week'} data-week={wk} style={{ '--days': shown.length }}>
             <div className="nw-week-h"><span className="nw-mini">{zoneAbbr(tz, clockIso(today))}</span>{shown.map(iso => <button key={iso} type="button" className={`tp-bare${iso === today ? ' is-today' : ''}`} aria-pressed={iso === picked} aria-label={iso === picked ? 'Back to the whole week' : `Only ${long(iso)}${iso === today ? ', today' : ''}`} onClick={() => openDay(Number(iso.slice(8)))}>{name(iso)} <b>{Number(iso.slice(8))}</b>{blocked.includes(name(iso)) && wk === 'this' && <small>blocked</small>}</button>)}</div>
@@ -77,10 +81,9 @@ export default function Grid({ side, onTraining }) {
             </div>
           </Card>}
         {side}
-      </div>
+      </div>}
       <CallDrawer open={call?.kind === 'recruit' ? null : call} onClose={() => setCall(null)} />
       {house && <RecruitCallDrawer id={rcId} rc={rc} tz={tz} onClose={() => { setCall(null); if (urlRc) setParams(p => { const q = new URLSearchParams(p); q.delete('recruit'); return q }, { replace: true }) }} />}
-      <MonthDrawer open={panel === 'month'} onClose={shut} events={events} todayIso={clockNow().slice(0, 10)} lookOf={() => ({})} onOpen={pick} />
       <Menu open={panel === 'more'} at={at} onClose={shut} label="Hours and days off" rows={menu} />
       <BookCall open={panel === 'book'} onClose={shut} />
       <HoursDrawer key={panel === 'hours' ? 'h1' : 'h0'} open={panel === 'hours'} onClose={shut} settings={settings} appts={appts} />
@@ -92,8 +95,8 @@ const clockIso = iso => `${iso}T17:00:00Z`
 
 // Two calls at once stand side by side, so each says the first name; the whole name is in what it opens and what a screen reader says.
 function Box({ e, lane: [k, n], wide, top, height, onPick }) {
-  const b = e.box, slim = n > 1 && !wide, two = [bare(e.time), !slim && e.there].filter(Boolean).join(', '), small = b.word ? (slim ? (b.faint && b.color !== 'purple' ? b.word : bare(e.time)) : `${two}, ${b.word}`) : wide && e.label ? `${two}, ${e.label.toLowerCase()}` : two
-  return <button type="button" className={`nl-fill nl-${b.color} nw-box${b.faint ? ' is-over' : ''}${slim ? ' is-slim' : ''}`} data-call={e.id} data-kind={e.kind} style={{ top: top + 3, height: height - 6, left: `calc(${(k / n) * 100}% + ${n > 1 ? 2 : 4}px)`, width: `calc(${100 / n}% - ${n > 1 ? 4 : 8}px)` }} aria-label={`${e.time}, ${e.who}, ${e.label}${b.word && b.faint ? `, ${b.word}` : ''}${b.mark ? ', say how it went' : ''}`} onClick={() => onPick(e)}><b>{slim ? e.who.split(' ')[0] : e.who}</b><small>{small}</small>{b.mark && <i aria-hidden="true" />}</button>
+  const b = e.box, slim = n > 1 && !wide, two = [bare(e.time), !slim && e.there].filter(Boolean).join(', '), small = b.word ? (slim ? (b.faint && !b.recruit ? b.word : bare(e.time)) : `${two}, ${b.word}`) : wide && e.label ? `${two}, ${e.label.toLowerCase()}` : two
+  return <button type="button" className={`nl-${b.color} nw-box${b.faint ? ' is-over' : ''}${slim ? ' is-slim' : ''}`} data-call={e.id} data-kind={e.kind} style={{ top: top + 3, height: height - 6, left: `calc(${(k / n) * 100}% + ${n > 1 ? 2 : 4}px)`, width: `calc(${100 / n}% - ${n > 1 ? 4 : 8}px)` }} aria-label={`${e.time}, ${e.who}, ${e.label}${b.word && b.faint ? `, ${b.word}` : ''}${b.mark ? ', say how it went' : ''}`} onClick={() => onPick(e)}><b>{slim ? e.who.split(' ')[0] : e.who}</b><small>{small}</small>{b.mark && <i aria-hidden="true" />}</button>
 }
 
 // The phone's week: five days across, and the day you're on as a list.

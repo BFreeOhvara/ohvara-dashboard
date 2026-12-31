@@ -67,12 +67,6 @@ html[data-look='new'] .nw .nw-bill .b48-pm .tp-link { color: var(--nl-ink); text
 
 /* Everything that happened, on a phone: today's own phone list (two lines each). Its two colors come from the phone app, which isn't around it here. */
 html[data-look='new'] .nw .nw-act { --ma-line: color-mix(in srgb, var(--sh-ink) 10%, transparent); --ma-ink2: color-mix(in srgb, var(--sh-ink) 84%, transparent); }
-/* Everything that happened, on a computer: it scrolls like every page. Today's fits the screen and scrolls inside its card, which pushed the bar on top down here. */
-html[data-look='new'] .fx.tp-app.nw.is-activity:has(.fx-actgrid) { display: block; height: auto; min-height: 100vh; overflow: visible; padding-bottom: 56px; }
-html[data-look='new'] .nw .nw-act .fx-actgrid { height: auto !important; align-items: start; }
-html[data-look='new'] .nw .nw-act .fx-act-day { height: auto; max-height: none; }
-html[data-look='new'] .nw .nw-act .fx-act-body { contain: none; max-height: none; overflow: visible; }
-html[data-look='new'] .nw .nw-act .fx-kinds { position: sticky; top: calc(var(--nw-top) + 64px); height: auto; }
 /* "Fri, 9:00 AM" stays on one line */
 html[data-look='new'] .nw .nw-bill dd { text-wrap: balance; }
 /* A long name goes on, it isn't cut off with dots (Raven, Dec 30) */
@@ -83,9 +77,9 @@ html[data-look='new'] :is(.cs-who h2, .cs-list b) { overflow: visible; white-spa
 }
 
 /* P1296 — Billing: color only on what's coming due (blue). Each product is a plain card with a green On. */
-html[data-look='new'] .nw .nw-bill .b48-month.is-fill { --cf: var(--nl-blue-1); --cf-2: var(--nl-blue-2); background: linear-gradient(160deg, var(--nl-blue-1), var(--nl-blue-2)); }
-html[data-look='new'] .nw .nw-bill .b48-month.is-fill, html[data-look='new'] .nw .nw-bill .b48-month.is-fill * { --ov-mid: var(--nl-fill-ink); --ov-mute: var(--nl-fill-ink); --ov-lo: var(--nl-fill-ink); }
-html[data-look='new'] .nw .nw-bill .b48-month.is-fill .tp-tag { color: var(--nl-fill-ink); background: none; border: 1px solid currentColor; }
+html[data-look='new'] .nw .nw-bill .b48-month.is-blue { background: var(--nl-acc); color: var(--nl-on); border-color: transparent; }
+html[data-look='new'] .nw .nw-bill .b48-month.is-blue, html[data-look='new'] .nw .nw-bill .b48-month.is-blue * { --ov-hi: var(--nl-on); --ov-line: color-mix(in srgb, currentColor 34%, transparent); --ov-mid: var(--nl-on); --ov-mute: var(--nl-on); --ov-lo: var(--nl-on); }
+html[data-look='new'] .nw .nw-bill .b48-month.is-blue .tp-tag { color: var(--nl-on); background: none; border: 1px solid currentColor; }
 html[data-look='new'] .nw .nw-bill .b80-ban.is-fill { --ov-hi: var(--nl-ink); --ov-mid: var(--nl-ink-2); --ov-mute: var(--nl-ink-2); --ov-lo: var(--nl-ink-2); --ov-line: var(--nl-hair); --ci: var(--nl-ink); color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); box-shadow: none; }
 html[data-look='new'] .nw .nw-bill .b80-ban.is-fill :is(small, p, dt, .pb-note, .pr-quiet, .tp-grow) { color: var(--nl-ink-2); opacity: 1; }
 html[data-look='new'] .nw .nw-bill .b80-ban.is-fill :is(.tp-btn, .fx-pillbtn, .tp-primary, .fx-accent):not(.tp-white) { color: var(--nl-ink); background: var(--nl-quiet); border-color: var(--nl-quiet-line); }
@@ -98,15 +92,18 @@ html[data-look='new'] .nw .nw-set .fx-panel { border-radius: 16px; }
   html[data-look='new'] .nw .nw-set .fx-carriers button { min-width: 44px; min-height: 44px; }
   .nw-facts .nw-link { min-height: 44px; margin: -10px 0; }
 }
-html[data-look='new'] .nw .nw-bill .b48-month.is-fill :is(li, .b48-line, .b48-own, .tp-btn, .fx-pillbtn) { border-color: var(--nl-fill-line); }
-html[data-look='new'] .nw .nw-bill .is-fill.is-fill:is(.b48-week, .b48-month) :is(.tp-btn, .fx-pillbtn).ov-ghost.ov-ghost { color: var(--nl-fill-ink); background: var(--nl-fill-in); }
-html[data-look='new'] .nw .nw-wins .tp-av { color: var(--nl-on); background: var(--nl-green); }
-html[data-look='new'] .nw .nw-bill .bl-ahead li { --ai: var(--nl-on); border-radius: 12px; }
-html[data-look='new'] .nw .nw-bill .b48-fresh-ahead .bl-ahead.bl-ahead :is(small, b, span) { color: var(--nl-on); font-weight: 500; opacity: 1; }
+html[data-look='new'] .nw .nw-bill .b48-month.is-blue :is(li, .b48-line, .b48-own, .tp-btn, .fx-pillbtn) { border-color: color-mix(in srgb, currentColor 34%, transparent); }
+html[data-look='new'] .nw .nw-bill .is-blue.is-fill.b48-month :is(.tp-btn, .fx-pillbtn).ov-ghost.ov-ghost { color: var(--nl-on); background: color-mix(in srgb, currentColor 9%, transparent); }
+html[data-look='new'] .nw .nw-wins :is(.tp-av, .t83-win-ic) { color: var(--nl-accink); background: var(--nl-tint); }
+html[data-look='new'] .nw .nw-bill .bl-ahead li { --af: var(--nl-card); --ai: var(--nl-ink); border-radius: 12px; border: 1px solid var(--nl-line); }
+html[data-look='new'] .nw .nw-bill .bl-ahead li.is-failed > :last-child { color: var(--nl-bad); }
+html[data-look='new'] .nw .nw-bill .bl-tile.bl-tile { --tf: var(--nl-card); --ti: var(--nl-ink); border-radius: 14px; border: 1px solid var(--nl-line); box-shadow: none; } html[data-look='new'] .nw .nw-bill .bl-tile small { font-size: 13px; color: var(--nl-ink-2); opacity: 1; }
+html[data-look='new'] .nw .nw-bill .bl-ch-ic.bl-ch-ic { color: var(--nl-ink-2); background: var(--nl-soft); }
+html[data-look='new'] .nw .nw-bill .b48-fresh-ahead .bl-ahead.bl-ahead :is(small, b, span) { color: var(--nl-ink); font-weight: 500; opacity: 1; }
 html[data-look='new'] .nw .nw-bill .b48-fresh-ahead .bl-ahead small { font-size: 12px; text-transform: none; letter-spacing: 0; }
-html[data-look='new'] .nw .nw-bill .b48-month.is-fill .b48-lines li { background: var(--nl-fill-in); }
+html[data-look='new'] .nw .nw-bill .b48-month.is-blue .b48-lines li { background: color-mix(in srgb, currentColor 9%, transparent); }
 html[data-look='new'] .rx-card :is(.rx-stats, .rx-nums, dl, ul) small, html[data-look='new'] .rx-card dt, html[data-look='new'] .rx-card header b { white-space: normal; overflow: visible; text-overflow: clip; }
-html[data-look='new'] .ds-steps li.is-now i { color: var(--nl-ink); border-color: var(--nl-blue); } html[data-look='new'] .ds-steps li.is-done i { color: var(--nl-on); background: var(--nl-green); border-color: transparent; }
+html[data-look='new'] .ds-steps li.is-now i { color: var(--nl-ink); border-color: var(--nl-blue); } html[data-look='new'] .ds-steps li.is-done i { color: var(--nl-good); background: var(--nl-soft); border-color: transparent; }
 @media (max-width: 767.98px) { html[data-look='new'] .rx-card .rx-n.rx-n { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; } }
 /* unslop's passes, on what's borrowed from today's portal: two weights and a half, no glass, no pills, nothing under 11px, small text isn't squeezed */
 html[data-look='new'] :is(.tp-btn, .ov-ghost, .fx-pillbtn).tp-btn, html[data-look='new'] .fx-pillbtn.fx-pillbtn { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -119,3 +116,5 @@ html[data-look='new'] .tp-grow > h2:not(#_), html[data-look='new'] .nl-fill > b,
 html[data-look='new'] :is(.cs-chips > button, .a35-add > input):not(#_) { border-radius: 10px; }
 html[data-look='new'] .fx-pal kbd { color: var(--nl-ink-2, var(--ov-mid)); }
 @media (max-width: 767.98px) { html[data-look='new'] .cw-card [aria-label^='Line shown'], html[data-look='new'] .nw-leadcard [aria-label^='Line shown'] { min-height: 40px; } }
+/* P1298 — one blue card on Billing: the month's bill. The week is a plain one beside it. */
+html[data-look='new'] .nw .nw-bill .b48-week.is-fill.is-fill { --cf: var(--nl-card); --cf-2: var(--nl-card); --ci: var(--nl-ink); --ov-hi: var(--nl-ink); --ov-mid: var(--nl-ink-2); --ov-mute: var(--nl-ink-2); --ov-lo: var(--nl-ink-2); color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); }

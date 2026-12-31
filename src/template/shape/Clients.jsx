@@ -21,7 +21,7 @@ import Kept from './Kept'
 // P1296 — Clients: every policy they sold in one list, the deals they just submitted too. The four numbers on top are also how to see only those.
 // A line says where it stands, the last 12 payments, the next one and what it pays them; the page behind it (Client.jsx) says the rest. The
 // payments question is one line, and an old policy to cancel is on the person it belongs to.
-const GROUPS = [['needs', 'Needs you', 'red'], ['waiting', 'Not in force yet', 'yellow'], ['force', 'In force', 'green'], ['closed', 'Closed', 'gray']]
+const GROUPS = [['needs', 'Needs you', 'red'], ['waiting', 'Not in force yet', 'gray'], ['force', 'In force', 'green'], ['closed', 'Closed', 'gray']]
 const FIRST = 8
 const names = l => (l.length <= 2 ? l.map(r => r.who).join(' and ') : `${l[0].who}, ${l[1].who} and ${l.length - 2} more`)
 const has = (r, q) => `${r.name} ${r.phone || ''} ${r.carrier} ${r.product || ''} ${r.number || ''}`.toLowerCase().includes(q)
@@ -69,10 +69,10 @@ function Numbers({ book, n, tab }) {
   const got = usePay(thisMonth()).data, pay = got && (book.rows.length ? got : { sums: { paid: 0, expected: 0 } }), off = book.needs.filter(r => r.missed).length, a = book.force.concat(book.needs.filter(r => r.force.on)).reduce((t, r) => t + r.monthly, 0), first = book.waiting.map(r => r.first).filter(Boolean).sort(), to = k => ({ to: tab === k ? '/clients' : `/clients?show=${k}`, 'aria-current': tab === k ? 'true' : undefined, 'data-stand-of': k })
   return (
     <div className={`nw-stats is-4${pay ? '' : ' is-3'}`} aria-label="Your clients in numbers">
-      <Stat color="red" title="Needs you" fig={n.needs} small={off ? `${off} ${off === 1 ? 'payment' : 'payments'} didn’t go through` : n.needs ? 'on top of the list' : 'nothing right now'} className="is-half" {...to('needs')} />
-      <Stat color="yellow" title="Not in force yet" fig={n.waiting} small={first.length ? `first payment ${short(first[0])}` : 'nothing waiting'} {...to('waiting')} />
+      <Stat one title="Needs you" fig={n.needs} small={off ? `${off} ${off === 1 ? 'payment' : 'payments'} didn’t go through` : n.needs ? 'on top of the list' : 'nothing right now'} className="is-half" {...to('needs')} />
+      <Stat color="gray" title="Not in force yet" fig={n.waiting} small={first.length ? `first payment ${short(first[0])}` : 'nothing waiting'} {...to('waiting')} />
       <Stat color="green" title="In force" fig={n.force} small={`${whole(a)} a month in premium`} {...to('force')} />
-      {pay && <Stat color={pay.sums.paid > 0 || !(pay.sums.expected > 0) ? 'green' : 'blue'} title={pay.sums.paid > 0 || !(pay.sums.expected > 0) ? 'Paid you this month' : 'Expected this month'} fig={whole(pay.sums.paid > 0 ? pay.sums.paid : pay.sums.expected)} small={pay.sums.paid > 0 && pay.sums.expected > 0 ? `${whole(pay.sums.expected)} more expected` : pay.sums.paid > 0 ? 'nothing more expected' : 'an estimate'} to="/pay" data-paid-month />}
+      {pay && <Stat title={pay.sums.paid > 0 || !(pay.sums.expected > 0) ? 'Paid you this month' : 'Expected this month'} fig={whole(pay.sums.paid > 0 ? pay.sums.paid : pay.sums.expected)} small={pay.sums.paid > 0 && pay.sums.expected > 0 ? `${whole(pay.sums.expected)} more expected` : pay.sums.paid > 0 ? 'nothing more expected' : 'an estimate'} to="/pay" data-paid-month />}
     </div>
   )
 }
@@ -105,7 +105,7 @@ export function Payments({ book }) {
   }
   return (
     <li className="nw-row nw-asks" data-payments>
-      <span className="tp-av nl-yellow" aria-hidden="true">{rows.length}</span>
+      <span className="tp-av nl-red" aria-hidden="true">{rows.length}</span>
       <span className="nw-row-t"><b>{one ? `Did ${rows[0].who}’s ${short(days[0])} payment go through?` : 'Did these payments go through?'}</b><small>{one ? dollars(rows[0].monthly) : `${names(rows)} · due ${short(days[0])}${days.length > 1 ? ` to ${short(days.at(-1))}` : ''}`}</small></span>
       <span className="nw-row-e"><Btn icon={Check} disabled={busy} onClick={save} data-pay-yes>{one ? 'Yes' : 'All of them'}</Btn><Btn onClick={() => setOpen(true)} data-pay-some>{one ? 'No' : 'Not all'}</Btn></span>
       <Drawer open={open} onClose={() => setOpen(false)} title="Which ones didn’t go through?" sub="Tick them. The rest are saved as paid."

@@ -30,7 +30,7 @@ html[data-look='new'] .tp .nw-row.is-done .tp-av.tp-av.tp-av.tp-av { color: var(
 .nw-board-rows .nw-row { min-height: 48px; padding: 6px 0; }
 .nw-rank { width: 16px; flex: none; font-family: var(--nl-mono); font-size: 12px; color: var(--nl-ink-3); }
 .nw-bar-b { display: block; height: 6px; margin-top: 6px; border-radius: 4px; background: var(--nl-quiet); overflow: hidden; }
-.nw-bar-b i { display: block; height: 100%; border-radius: 4px; background: var(--b); }
+.nw-bar-b i { display: block; height: 100%; border-radius: 4px; background: color-mix(in srgb, var(--nl-acc) 42%, transparent); } .nw-bar-b.is-you i { background: var(--nl-acc); }
 .nw-board-rows .tp-money { font-family: var(--nl-mono); font-size: 13px; font-weight: 400; color: var(--nl-ink); }
 .nw-board-rows .is-you .nw-row-t b { font-weight: 600; }
 .nw-under { margin-top: 8px; }

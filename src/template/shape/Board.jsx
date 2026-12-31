@@ -11,7 +11,7 @@ export function BoardRows({ rows, few = false, sales = true }) {
       {show.map(a => (
         <li key={a.agent_id || a.id} className={`nw-row${a.you ? ' is-you' : ''}`} data-rank={a.rank}>
           <span className="nw-rank">{a.rank}</span>
-          <span className="nw-row-t"><b>{a.you ? 'You' : a.name}{a.whatsapp && !few && <Tag>Not on Ohvara yet</Tag>}</b>{!few && sales && a.sales != null && <small>{a.sales} {a.sales === 1 ? 'sale' : 'sales'}</small>}<span className={`nw-bar-b nl-${a.you ? 'blue' : 'green'}`} aria-hidden="true"><i style={{ width: `${Math.max(2, ((Number(a.ap) || 0) / most) * 100)}%` }} /></span></span>
+          <span className="nw-row-t"><b>{a.you ? 'You' : a.name}{a.whatsapp && !few && <Tag>Not on Ohvara yet</Tag>}</b>{!few && sales && a.sales != null && <small>{a.sales} {a.sales === 1 ? 'sale' : 'sales'}</small>}<span className={`nw-bar-b ${a.you ? 'is-you' : ''}`} aria-hidden="true"><i style={{ width: `${Math.max(2, ((Number(a.ap) || 0) / most) * 100)}%` }} /></span></span>
           <b className="tp-money">{ap(a.ap)}</b>
         </li>
       ))}

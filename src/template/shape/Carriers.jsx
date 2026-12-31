@@ -1,22 +1,21 @@
-import { Navigate } from 'react-router-dom'
 import { Copy, PenLine } from 'lucide-react'
 import { useNote } from '../kit'
 import { usePhone } from '../m/phone'
 import { LEVEL } from './book.js'
-import { sign, useCarriers, useInAgency } from './useAgency'
+import { sign, useCarriers } from './useAgency'
 import { Av, Dot, Tag } from './bits'
-import { Btn, Card, Page } from './ui'
+import { Btn, Card } from './ui'
 
-// P1296 — Carriers, one line each: can I sell it, my number for the application, which states, what it pays me. First whatever waits on
-// them. It's under Tools in the left menu. Settings' list of carriers fills itself from this later.
+// P1298 — Carriers, a tab of Pay: can I sell it, my number for the application, which states, what it pays me. Whatever waits on them is the blue
+// strip on top, with the button right there.
 export default function Carriers() {
-  const inside = useInAgency(), c = useCarriers(), phone = usePhone(), note = useNote()
-  if (!inside) return <Navigate to="/" replace />
+  const c = useCarriers(), phone = usePhone(), note = useNote()
   const copy = async x => { try { await navigator.clipboard.writeText(x.number); note(`${x.name} number copied`) } catch { note.bad('Couldn’t copy it') } }
-  const open = (x, i) => (
+  const Sign = ({ x }) => <Btn icon={PenLine} onClick={() => { sign(x.name); note('It opens their page to sign. Here we say you did') }} data-sign>Sign it</Btn>
+  const open = x => (
     <li key={x.name} className="nw-row nw-carr is-open" data-carrier={x.at}>
-      <Av name={x.name} color={x.at === 'you' ? 'yellow' : 'gray'} /><span className="nw-row-t"><b>{x.name}</b><small>{x.more}</small></span><Tag color={x.at === 'you' ? 'yellow' : 'gray'}>{x.line}</Tag>
-      {x.at === 'you' && <Btn blue={i === 0} icon={PenLine} onClick={() => { sign(x.name); note('It opens their page to sign. Here we say you did') }} data-sign>Sign it</Btn>}
+      <Av name={x.name} color={x.at === 'you' ? 'red' : 'gray'} /><span className="nw-row-t"><b>{x.name}</b><small>{x.more}</small></span><Tag color={x.at === 'you' ? 'red' : 'gray'}>{x.line}</Tag>
+      {x.at === 'you' && <Sign x={x} />}
     </li>
   )
   const ready = x => (
@@ -29,13 +28,15 @@ export default function Carriers() {
     </li>
   )
   const group = (title, color, rows, draw, more = null) => rows.length > 0 && <section className="nw-group" aria-label={title}><h3 className="nw-kick"><Dot color={color} />{title}<b>{rows.length}</b></h3>{more}<ul className="nw-rows">{rows.map(draw)}</ul></section>
+  const first = c.you[0]
   return (
-    <Page title="Carriers" n={`${c.ready.length} ready to sell`} tabbed={false} className="nw-carriers">
+    <div className="nw-carriers nw-stack">
+      {first && <section className="nw-card fx-tile nw-one nw-callup" aria-label="Waiting on you" data-first-carrier><div className="nw-callup-t"><h2>{first.name}: {first.line.toLowerCase()}</h2><p>{first.more}</p></div><Btn icon={PenLine} onClick={() => { sign(first.name); note('It opens their page to sign. Here we say you did') }} data-sign>Sign it</Btn></section>}
       <Card aria-label="Your carriers">
-        {group('Needs you', 'yellow', c.you, open)}
+        {group('Needs you too', 'red', c.you.slice(1), open)}
         {group('On the way', 'gray', c.wait, open)}
         {group('Ready to sell', 'green', c.ready, ready, !phone && <div className="nw-cols" aria-hidden="true"><span>Carrier</span><span>Your number</span><span>States</span><span>Pays you, at level {LEVEL}</span></div>)}
       </Card>
-    </Page>
+    </div>
   )
 }

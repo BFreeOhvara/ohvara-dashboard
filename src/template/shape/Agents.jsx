@@ -13,11 +13,11 @@ import { stepWord, withRules } from '../../lib/tracker1223.js'
 import { Av, Dot, Tag } from './bits'
 import { Ringing } from './people'
 import { WAY, wayOf } from './tones.js'
-import { Btn, Card } from './ui'
+import { Btn, Card, Stat } from './ui'
 
 // P1296 — everybody on the team: how many are at each part of the way (tap one for only them), then one list, who needs a leader first. Off track is on top without tapping anything, and a line opens that person (?person=, today's own page about them).
 // Whoever Eterna brought in and nobody follows yet is the last group (P1289); ?show=eterna is only them, and that's where the bell goes.
-const GROUPS = [['off', 'Off track', 'orange'], ['watch', 'Keep an eye on', 'yellow'], ['none', 'Not tracked yet', 'gray'], ['on', 'On track', 'green'], ['lead', 'Team Leaders', 'blue']]
+const GROUPS = [['off', 'Off track', 'red'], ['watch', 'Keep an eye on', 'gray'], ['none', 'Not tracked yet', 'gray'], ['on', 'On track', 'green'], ['lead', 'Team Leaders', 'blue']]
 const SHOW = [['all', 'Everyone'], ['new', 'Getting licensed'], ['lic', 'Licensed'], ['call', 'On a call now'], ['name', 'Needs a name']]
 const FIRST = 8, FEW = 5, CALM = { step: 'all', leader: 'all', way: null }
 const fits = { all: () => true, new: p => p.view === 'new', lic: p => p.view === 'lic', call: p => p.call, name: p => p.needsName, eterna: () => false }
@@ -26,7 +26,7 @@ export default function Agents({ t, page, ll, listen, act }) {
   const phone = usePhone(), go = useNavigate(), loc = useLocation(), marks = useTrackerAsks().marks, [q, setQ] = useState(''), [f, setF] = useState(CALM), [more, setMore] = useState(false), [full, setFull] = useState(false)
   const d = t.tr.data, rules = withRules(d?.rules), e = d ? readEterna(d.eterna, rules) : null, near = quietLists(e), quiet = [...near.near, ...near.more], options = quiet.length ? [...SHOW, ['eterna', 'From Eterna']] : SHOW
   const at = new URLSearchParams(loc.search), show = options.some(([k]) => k === at.get('show')) ? at.get('show') : 'all', find = q.trim(), narrowed = show !== 'all' || f.step !== 'all' || f.leader !== 'all' || f.way != null
-  const list = filterPeople(t.people, { status: 'all', step: f.step, leader: f.leader, q: find }).filter(fits[show]).filter(p => f.way == null || wayOf(p) === f.way), theirs = narrowed && show !== 'eterna' ? [] : find ? findQuiet(e, find) : quiet, few = show === 'all' && !find && theirs.length > FEW + 2
+  const list = filterPeople(t.people, { status: 'all', step: f.step, leader: f.leader, q: find }).filter(fits[show]).filter(p => f.way == null || (f.way === 'off' ? p.status === 'off' : wayOf(p) === f.way)), theirs = narrowed && show !== 'eterna' ? [] : find ? findQuiet(e, find) : quiet, few = show === 'all' && !find && theirs.length > FEW + 2
   const open = p => { const s = new URLSearchParams(loc.search); s.set('person', p.id); go(`/team?${s}`) }
   const pickShow = k => { const s = new URLSearchParams(loc.search); s.delete('person'); if (k === 'all') s.delete('show'); else s.set('show', k); setF(CALM); go(`/team?${s}`, { replace: true }) }
   const pick = <>
@@ -71,13 +71,13 @@ function Person({ p, rules, listen, mark, gone, twin, onOpen }) {
   const step = p.leader ? (a?.you ? 'You' : null) : p.needsName ? 'Only a WhatsApp number' : r ? stepWord(r.step) : a ? 'Agent' : 'Sells in the team WhatsApp, no account yet'
   const tag = p.same.length || twin ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check their step' : mark ? (mark === true ? 'Unconfirmed' : mark) : null, why = p.leader ? null : p.needsName ? 'Add a name to track them' : p.reason
   const course = x && (x.exam && /^(Passed|Retake|Not booked|No date)/.test(x.exam) === false && x.exam !== 'Not yet' ? `Exam ${x.exam}` : x.course != null && x.course < 100 ? `Course ${x.course}%` : null)
-  const color = { off: 'orange', watch: 'yellow' }[p.status], way = wayOf(p)
+  const color = { off: 'red', watch: 'gray' }[p.status], way = wayOf(p)
   return (
     <li className="nw-row nw-person" data-person={p.id} data-status={p.status}>
       <button type="button" className="nw-cover tp-bare" onClick={onOpen} aria-label={`Open ${p.name}. ${step || ''}${why ? `. ${why}` : ''}`} />
       <Av name={p.name} color={color || (p.status === 'none' ? 'gray' : p.leader ? 'blue' : 'green')} />
       <span className="nw-row-t"><b>{p.name}{tag ? <Tag color="yellow">{tag}</Tag> : gone && <Tag>Gone from Eterna</Tag>}</b></span>
-      <span className="nw-way"><i aria-hidden="true">{WAY.map((w, i) => <i key={w[0]} className={i <= way ? `nl-${WAY[way][2]}` : ''} />)}</i><small>{step || (p.leader ? 'Team Leader' : '')}</small></span>
+      <span className="nw-way"><i aria-hidden="true">{WAY.map((w, i) => <i key={w[0]} className={i <= way ? 'is-in' : ''} />)}</i><small>{step || (p.leader ? 'Team Leader' : '')}</small></span>
       <span className={`nw-why is-${p.status}`}>{why && (color ? <Tag color={color}>{why}</Tag> : why)}</span>
       <span className="nw-rnow">{on ? (a.status === 'call' ? <Ringing word="on a call" /> : <span className={`nw-live is-${a.status}`}><i aria-hidden="true" />{liveOf(a.status).word}</span>) : course}
         {a?.call?.can_listen && (mine ? <Btn icon={Square} onClick={() => listen.stop()}>Stop</Btn> : <Btn icon={Ear} disabled={listen.busy} onClick={() => listen.start(a)} aria-label={`Listen to ${p.name}`}>Listen</Btn>)}</span>
@@ -86,13 +86,15 @@ function Person({ p, rules, listen, mark, gone, twin, onOpen }) {
   )
 }
 
-// The four parts of the way, as wide as how many are there. Everybody is in one of them, so they add up to the number next to the title.
+// Who's off track, and the four parts of the way. Everybody is in one of the four, so they add up to the number next to the title.
 function Way({ people, on, onPick }) {
+  const lost = people.filter(p => p.status === 'off')
   return (
-    <div className="nw-ways" role="group" aria-label="How far everybody is">
-      {WAY.map(([k, word, color], i) => {
+    <div className="nw-ways" role="group" aria-label="How far everybody is" data-pieces="">
+      <Stat one title="Off track" fig={lost.length} small={lost.length ? `${lost[0].name.split(' ')[0]}${lost.length > 1 ? ` and ${lost.length - 1} more` : ''} could use a message` : 'Everybody is where they should be'} aria-pressed={on === 'off'} onClick={() => onPick('off')} data-way="off" />
+      {WAY.map(([k, word], i) => {
         const all = people.filter(p => wayOf(p) === i), off = all.filter(p => p.status === 'off').length, sum = all.reduce((t, p) => t + p.ap, 0)
-        return <button key={k} type="button" className={`nl-fill nl-${color} nw-st`} style={{ '--n': Math.max(all.length, 5) }} aria-pressed={on === i} onClick={() => onPick(i)} data-way={k}><span className="nw-st-l">{word}</span><span className="nw-fig">{all.length}</span><span className="nw-mini">{k === 'sell' ? `${ap(sum)} this month` : off ? `${off} off track` : 'nobody off track'}</span></button>
+        return <Stat key={k} title={word} fig={all.length} small={k === 'sell' ? `${ap(sum)} this month` : off ? `${off} off track` : 'nobody off track'} aria-pressed={on === i} onClick={() => onPick(i)} data-way={k} />
       })}
     </div>
   )
