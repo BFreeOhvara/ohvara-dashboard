@@ -25,6 +25,9 @@ import { useRetentionOn } from './useRetention1270'
 import { useTeamTab } from './useTeamPage'
 import { useTrackerAsks } from './useTrackerAsks1233'
 
+// P1298: the sample’s new look has some things in another place, so it says that part of an answer its own way (shape/helpPlaces.js). Nobody else sets it.
+export const moved = { to: null }
+
 // Does this person have the new Help? (helpOld1255.js)
 export function useHelpOn() {
   const sample = useDataSource() !== 'real', test = useIsTestAccount(), team = useMyTeam().data?.team?.id || null
@@ -45,7 +48,7 @@ export function useHelp(phone = false) {
   const ideas = her && !!herData?.ideas, eterna = her && !!herData?.thumbs, theirs = !!asks.home?.own
   const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
     [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, theirs, own])
-  return { on, list }
+  return { on, list: useMemo(() => (moved.to ? moved.to(list) : list), [list]) }
 }
 // What the box in Help finds, best first; with nothing typed, everything in its groups: [[title, rows]].
 export function helpGroups(list, q) {

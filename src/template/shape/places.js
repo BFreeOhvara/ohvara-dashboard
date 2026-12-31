@@ -50,7 +50,7 @@ const LIST = {
     ['Find anything: pages, people, things to do', AL, DP, 'keep', 'Search', ['/ | button ^Search | field ^Search', '/?s=search | field Search'], '/ | @search | field Search'],
   ],
   Overview: [
-    ['Your next step, for somebody new', 'A', DP, 'keep', 'The blue card on top until your first sale: four steps to it. New agent on the bar up here shows it', null, null],
+    ['Your next step, for somebody new', 'A', DP, 'keep', 'The blue card on top until your first sale: four steps to it. New agent on the bar up here shows it', null, '/?products=none | h ^Your way to the first sale$'],
     ['The announcement or contest on top', AL, DP, 'keep', 'One line under the numbers', '/ | any Most sales by Friday', '/ | any Most sales by Friday'],
     ['Past announcements', 'A', DP, 'keep', 'One tap deeper, at the bottom of Overview', '/ | button ^Past announcements', '/ | button ^Past announcements$'],
     ['Write an announcement, change it, end it, see who read it', 'L', DP, 'keep', 'On the announcement: a tap opens it, New writes one', '/', '/ | button read it'],

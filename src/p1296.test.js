@@ -75,3 +75,10 @@ test('the left menu lights the page you’re on, and Old / New knows the pages o
   assert.match(swap('/calls', '?look=new&agency=house', 'old'), /^\/template\/leads\?look=old/)
   assert.doesNotMatch(swap('/leads', '?look=new&find=leads-3&live=1', 'old'), /find|live=/)
 })
+test('P1298: Help says where things are in the new look, and each change still matches one of today’s answers', async () => {
+  const { MOVED, inNewPlaces } = await import('./template/shape/helpPlaces.js'), { helpFor } = await import('./template/helpFaq.js')
+  const all = { known: true, leads: true, leader: true, house: true, news: true, portal: true, sheets: true, deals: true, athena: 'all', eterna: true, ideas: true, saving: true, old: 'call', pay: true, retention: 'team', own: true }
+  const lists = [true, false].flatMap(phone => [all, { ...all, leader: false, house: false, member: true, retention: 'own' }, { ...all, leads: false, serve: true, deals: false, known: false }, { ...all, athena: 'team' }].map(c => helpFor({ ...c, phone })))
+  for (const [id, changes] of Object.entries(MOVED)) for (const [from] of changes) assert.ok(lists.some(l => l.some(h => h.id === id && (from instanceof RegExp ? from.test(h.a) : h.a.includes(from)))), `${id}: ${from}`)
+  for (const h of lists.flatMap(inNewPlaces)) assert.doesNotMatch(h.a, /left side of the page|bottom of the screen|\bon Home\b|on Account|Open Account|All leads|(Team|Pay) at the top|Call sheets/, h.id)
+})

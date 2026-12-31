@@ -79,5 +79,5 @@ test('P949: a booking on the agent calendar opens the Leads pop-up', () => {
   const cal = src('./template/screens/Calendar.jsx')
   assert.match(cal, /import \{ LeadDrawer \} from '\.\/Leads'/)
   assert.match(cal, /open\?\.kind === 'lead' && leadRef && <LeadDrawer id=\{open\.ref\}/)
-  assert.match(src('./template/screens/Leads.jsx'), /export function LeadDrawer\(\{ id, onClose, extra = null \}\)/)
+  assert.match(src('./template/screens/Leads.jsx'), /export function LeadDrawer\(\{ id, onClose, extra = null, onBook = null \}\)/)
 })

@@ -3,7 +3,7 @@
 import { chromium } from 'playwright'
 const B = process.argv[2] || 'http://127.0.0.1:5298', env = (k, d) => (process.env[k] || d).split(',')
 const PAGES = { overview: '/', leads: '/leads', hot: '/leads?tab=hot', list: '/leads?tab=list', outreach: '/outreach', clients: '/clients', client: '/clients/sample-client-3', calendar: '/calendar', month: '/calendar?view=month', training: '/calendar?show=training', pay: '/pay', carriers: '/pay?view=carriers', team: '/team', board: '/team?tab=board', recruiting: '/team?tab=recruit', activity: '/activity', messages: '/messages', calls: '/calls', settings: '/settings', billing: '/billing', 'r-today': '/recruit/day5', 'r-first': '/recruit/first', 'r-behind': '/recruit/behind', 'r-steps': '/recruit/day5/steps', 'r-info': '/recruit/day5/info', 'r-team': '/recruit/day5/team', 'r-lead': '/recruit/day5?as=leader', lead: '/leads/sample-lead-1' }
-const WHO = { agent: 'teammember=house', leader: 'agency=house', new: 'teammember=house&products=none' }, SIZE = { wide: [1920, 940], desk: [1440, 900], mid: [1024, 768], phone: [390, 844] }
+const WHO = { agent: 'teammember=house', leader: 'agency=house', new: 'teammember=house&products=none' }, SIZE = { wide: [1920, 940], desk: [1440, 900], lap: [1280, 800], mid: [1024, 768], phone: [390, 844] }
 const only = env('ONLY', Object.keys(PAGES).join()), jobs = []
 for (const who of env('WHO', 'agent,leader')) for (const at of env('AT', 'desk,phone')) for (const theme of env('THEME', 'light,dark')) for (const p of only) if (PAGES[p]) jobs.push({ who, at, theme, p })
 const look = () => {

@@ -19,6 +19,8 @@ import { answers } from './answers'
 import { noServicing } from './noServicing'
 import { SERVICING } from './switches'
 import { seed } from './look'
+import { moved } from '../useHelp1255'
+import { inNewPlaces } from './helpPlaces'
 import { sampleDeals } from '../dealsSample1282'
 import { SAMPLE_CLIENTS } from '../data'
 import { CALL, CARRIERS } from './where'
@@ -49,6 +51,8 @@ import './cal.css'
 import './logs.css'
 import './recruit.css'
 import './skin.css'
+
+moved.to = inNewPlaces // Help says where things are in this look
 
 // The sample team is made on the real day, so it moves with the clock. What Eterna has about them is made when it's first asked for, after that.
 moveToSampleDay(sampleTracker())
