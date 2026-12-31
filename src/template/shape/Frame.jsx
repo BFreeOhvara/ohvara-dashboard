@@ -1,19 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
-import { Bell, Bug, CalendarPlus, ChevronLeft, ChevronRight, CircleDollarSign, CircleHelp, FilePenLine, Files, FolderHeart, LayoutGrid, LogOut, Menu as MenuIcon, MessageSquare, Moon, NotebookPen, Phone, ShieldPlus, Sun, Upload, UserPlus, Users, UsersRound, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { NavLink, UNSAFE_LocationContext as Where, Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
+import { Bell, Bug, CircleHelp, CreditCard, LogOut, Menu as MenuIcon, MessageSquare, Moon, Plus, Search, Settings, Smartphone, Sun } from 'lucide-react'
+import { OhvaraMark } from '../../components/ui/OhvaraMark'
 import { BookCall, GetApp, Help } from '../TemplateFrame'
 import { useMyStep } from '../useMyStep1245'
 import { useTrackerAsks } from '../useTrackerAsks1233'
 import { useTheme } from '../../hooks/useTheme'
 import { isSearchKey } from '../../lib/searchKey'
-import { armEntrance, visibilityGate } from '../../adminshell/entrance'
-import { useDialerSide, useSampleSettings, useSampleThreads } from '../data'
-import { DEFAULT_TIMEZONE } from '../../lib/timezones.js'
-import { clockParts, useTick } from '../clockTime'
+import { useSampleThreads } from '../data'
 import { useAccount, useNote, initials } from '../kit'
-import { avatarHue } from '../avatarHue'
-import { wig, still, usePageSwap } from '../motion'
+import { wig } from '../motion'
 import { usePhone } from '../m/phone'
 import { useTeamTab } from '../useTeamPage'
 import { roleLabel, canInvite } from '../roleLabel1166'
@@ -30,36 +26,36 @@ import { AgencyDueBanner } from '../Agency1131'
 import { DialerUsageBanner } from '../Dialer'
 import { AthenaHost } from '../Athena1224'
 import Athena1235 from '../Athena1235'
+import AthenaMark from '../AthenaMark'
+import { openAthena35 } from '../useAthena35'
 import { beside } from './beside'
 import { useHoverMenu } from './useHoverMenu'
 import { Menu } from './ui'
 import Bells from './Bell'
 import Find from './Find'
-import Side, { FindRow, Lines } from './Side'
-import { askToCall } from './callNow'
+import OnCall from './OnCall'
+import Side from './Side'
+import { useLines } from './useLines'
+import { usePage } from './move'
 import { useNames } from './useNames'
 import { useRings } from './useRings'
 import { useToday } from './useToday'
-import { CALL, leadsPlace, lineOf, nameOf, pageOf } from './where'
+import { lineOf, pageOf } from './where'
 import { SERVICING } from './switches'
 
-// P1296 — the new version's frame. A computer: every page by its name on the left (Side.jsx), one bar on top (back and forward, where you are,
-// the time, Help, Messages, the bell, light or dark, your picture and Start calling), and the page on one panel. A phone: the page's name, Messages
-// and the bell on top; Overview, Leads, Call, Clients and Menu at the bottom. Nothing is in two of those places. Everything a button opens is
-// today's own drawer.
-let picked = null   // folded or not, once somebody says so. Forgotten on a reload
-const small = () => window.matchMedia('(max-width: 1279.98px)').matches
+// P1298 — the new version's frame: the menu and the bar on top are one piece with one blue in it, and the page is a sheet of paper lying on it, with
+// a second sheet's edge behind. Only what's on the sheet scrolls. On top, on the right: Athena, Messages, the bell, your picture and Submit a deal,
+// nothing else. A phone has the logo and the same five on top, and Overview, Leads, Outreach, Clients and Menu at the bottom. Everything a button
+// opens is today's own drawer.
 const panelIn = s => { const q = new URLSearchParams(s); return q.get('bell') ? 'bell' : q.get('app') ? 'app' : q.get('s') === 'help' ? 'help' : null }
+const DOCK = ['overview', 'leads', 'outreach', 'clients']
 
 export default function Frame() {
   const loc = useLocation(), { pathname, search } = loc, outlet = useOutlet(), goTo = useNavigate(), phone = usePhone()
   const [theme, setTheme] = useTheme(), [panel, setPanel] = useState(null), [at, setAt] = useState(null), [helpAsk, setHelpAsk] = useState(null)
-  const account = useAccount(), note = useNote(), teamTab = useTeamTab(), leader = teamTab.show, sheets = useCallSheets(), deals = useDeals()
-  const { data: threads } = useSampleThreads(), today = useToday()
+  const account = useAccount(), note = useNote(), teamTab = useTeamTab(), sheets = useCallSheets(), deals = useDeals(), { data: threads } = useSampleThreads(), today = useToday(), lines = useLines(today)
   const asks = useTrackerAsks(), bell = useRings(asks.on), names = useNames(asks.on), rings = bell.unread + asks.needs.length + names.asks.length + useMyStep().count
-  const unread = threads.reduce((n, t) => n + t.unread, 0), page = usePageSwap(pageOf(pathname), outlet), lit = lineOf(pathname, search, leader), here = nameOf(pathname, search, leader)
-  const [narrow, setNarrow] = useState(small), [, again] = useState(0), folded = picked ?? narrow, fold = () => { picked = !folded; again(n => n + 1) }
-  useEffect(() => { const m = window.matchMedia('(max-width: 1279.98px)'), on = () => setNarrow(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on) }, [])
+  const unread = threads.reduce((n, t) => n + t.unread, 0), box = useRef(null), page = usePage(pageOf(pathname), outlet, box), lit = lineOf(pathname), reaching = page.key === 'outreach'
 
   // ?bell=1, ?app=1 and ?s=help open their panel, then leave the address (alerts and emails use them).
   const linked = panelIn(search), byLink = linked ? loc.key : null, [rung, setRung] = useState(null)
@@ -70,26 +66,14 @@ export default function Frame() {
     goTo(`${pathname}?${q}`, { replace: true, state: loc.state })
   }, [pathname, search, loc.state, goTo])
 
-  const hide = useCallback(() => { setPanel(null); setHelpAsk(null) }, []), show = useCallback((which, side, el) => { setAt(beside({ currentTarget: el }, side, side === 'right' ? 420 : 0)); setPanel(which) }, [])
+  const hide = useCallback(() => { setPanel(null); setHelpAsk(null) }, []), show = useCallback((which, side, el) => { setAt(beside({ currentTarget: el }, side)); setPanel(which) }, [])
   const point = useHoverMenu({ show, hide }), { keep } = point, close = useCallback(() => { keep(); hide() }, [keep, hide])
-  const open = (which, side) => e => { wig.onClick(e); setAt(side ? beside(e, side, side === 'right' ? 420 : 0) : null); if (point.on) { keep(); setPanel(which); return } setPanel(p => (p === which ? null : which)) }
+  const open = (which, side) => e => { wig.onClick(e); setAt(side ? beside(e, side) : null); if (point.on) { keep(); setPanel(which); return } setPanel(p => (p === which ? null : which)) }
   useEffect(() => {
     const onKey = e => { if (isSearchKey(e)) { e.preventDefault(); setPanel(p => (p === 'search' ? null : 'search')) } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-
-  // The page's entrance, the same one as today: only once it's really painting, never with reduced motion.
-  const appRef = useRef(null)
-  useLayoutEffect(() => {
-    const el = appRef.current; if (!el) return undefined
-    let stop = () => {}
-    const raf = requestAnimationFrame(() => { el.classList.add('is-anim'); stop = armEntrance(el, { still: still(), rootClass: 'fx-settled' }) })
-    const onVis = visibilityGate(el)
-    document.addEventListener('visibilitychange', onVis)
-    return () => { cancelAnimationFrame(raf); stop(); document.removeEventListener('visibilitychange', onVis) }
-  }, [page.key])
-  useEffect(() => { window.scrollTo(0, 0) }, [page.key])
 
   const flip = () => setTheme(theme === 'dark' ? 'light' : 'dark'), help = () => { setHelpAsk(null); setPanel('help') }, signOut = () => (account.live ? account.signOut() : note('Sign out works once you sign in for real'))
   const acts = {
@@ -99,81 +83,51 @@ export default function Frame() {
     ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
     ...(deals.on ? { deal: () => deals.store.open(), deals: () => goTo('/clients?show=waiting') } : null),
   }
-  // The + is everything you make, in the order people make it.
-  const adds = [
-    deals.on && { key: 'deal', icon: CircleDollarSign, label: 'Submit a deal', sub: 'A sale you closed', onClick: acts.deal },
-    { key: 'addlead', icon: UserPlus, label: 'Add a lead', sub: 'One person, by hand', onClick: acts.addlead },
-    { key: 'import', icon: Upload, label: 'Import leads', sub: 'A list from a file or a sheet', onClick: acts.import },
-    { key: 'book', icon: CalendarPlus, label: 'Book a call', sub: 'On your calendar', onClick: acts.book },
-    sheets.on && { key: 'l1', line: true },
-    sheets.on && { key: 'sheet', icon: FilePenLine, label: 'New call sheet', sub: 'Fill it in while you’re on the phone', onClick: acts.sheet },
-    sheets.on && { key: 'quick', icon: NotebookPen, label: 'Quick log', sub: 'A call that went nowhere', onClick: acts.quick },
-    sheets.on && { key: 'sheets', icon: Files, label: 'Your call sheets', sub: 'Everyone you’ve talked to', onClick: acts.sheets },
-    (canInvite(teamTab) || SERVICING) && { key: 'l2', line: true },
-    canInvite(teamTab) && { key: 'invite', icon: Users, label: 'Invite an agent', sub: 'To join your team', onClick: acts.invite },
-    SERVICING && { key: 'client', icon: ShieldPlus, label: 'Add a client', sub: 'A policy you already have, for servicing', onClick: acts.client },
-  ]
+  const dark = theme === 'dark', two = initials(account.name).toUpperCase()
+  const who = <header className="fx-menu-h"><span className="fx-av nw-av">{two}</span><span className="tp-grow"><b>{account.name}</b><small data-role>{roleLabel(teamTab)}</small></span></header>
   const mine = [
-    { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug }, { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
+    { key: 'settings', icon: Settings, label: 'Settings', to: '/settings' }, { key: 'billing', icon: CreditCard, label: 'Billing', to: '/billing' }, { key: 'app', icon: Smartphone, label: 'Get the app', onClick: acts.app },
+    { key: 'l1', line: true },
+    { key: 'help', icon: CircleHelp, label: 'Help', onClick: help }, { key: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: flip }, { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug },
+    { key: 'l2', line: true },
+    { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
   ]
-  const face = `av-${avatarHue(account.name, account.id)}`, two = initials(account.name).toUpperCase()
-  const who = <header className="fx-menu-h"><span className={`fx-av ${face}`}>{two}</span><span className="tp-grow"><b>{account.name}</b><small data-role>{roleLabel(teamTab)}</small></span></header>
-
-  const dark = theme === 'dark', Lamp = dark ? Sun : Moon, lamp = dark ? 'Light mode' : 'Dark mode', back = backFrom(pathname, search, leader)
-  const messages = <NavLink to="/messages" className="nw-ib tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} aria-hidden="true" />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
-  const ringer = <button type="button" className="nw-ib tp-wig is-bell" aria-label="Notifications" data-tip="Notifications" aria-haspopup="dialog" aria-expanded={panel === 'bell'} {...wig} onClick={open('bell')}><Bell size={18} aria-hidden="true" />{rings > 0 && <span className="fx-badge">{rings}</span>}</button>
-  const bar = ([k, to, label, Icon]) => <Link key={k} to={to} className={`nw-bt${lit === k && panel !== 'all' ? ' is-on' : ''}`} aria-current={lit === k ? 'page' : undefined} data-tab={k}><Icon size={22} aria-hidden="true" />{label}{k === 'leads' && today.waiting > 0 && <i className="nw-dot" role="img" aria-label={`${today.waiting} waiting on you`} />}</Link>
+  const more = [{ key: 'search', icon: Search, label: 'Search', sub: 'A person, a page or a question', onClick: () => setTimeout(() => setPanel('search'), 0) }, ...lines.filter(l => !DOCK.includes(l.k)).map(l => ({ key: l.k, icon: l.icon, label: l.label, to: l.to, on: lit === l.k }))]
 
   return (
-    <div className={`tp tp-app fx nw is-${page.key}${!phone && folded ? ' is-folded' : ''}`} ref={appRef} data-page={page.key}>
-      {!phone && <Side folded={folded} onFold={fold} lit={lit} today={today} acts={acts} find={<FindRow onSearch={open('search')} onAdd={open('create', 'right')} over={point.over('create', 'right')} open={panel} />} />}
+    <div className={`tp tp-app fx nw is-${page.key}`} data-page={page.key}>
+      {!phone && <Side lines={lines} lit={lit} onSearch={open('search')} searching={panel === 'search'} />}
       <div className="nw-rt">
         <header className="nw-top">
-          {phone ? <>
-            {back && <Link to={back} className="nw-back-m" aria-label="Back"><ChevronLeft size={22} aria-hidden="true" /></Link>}
-            <span className="nw-top-t" aria-hidden="true">{here}</span>
-            <div className="nw-mine">{messages}{ringer}</div>
-          </> : <>
-            <BackForward />
-            <nav className="nw-crumb" aria-label="Where you are"><Link to="/">Ohvara</Link><ChevronRight size={14} aria-hidden="true" /><b aria-current="page">{here}</b></nav>
-            <div className="nw-mine">
-              <TheTime />
-              <button type="button" className="nw-ib tp-wig" aria-label="Help" data-tip="Help" aria-haspopup="dialog" aria-expanded={panel === 'help'} {...wig} onClick={help} data-act="help"><CircleHelp size={18} aria-hidden="true" /></button>
-              {messages}{ringer}
-              <button type="button" className="nw-ib tp-wig" aria-label={lamp} data-tip={lamp} {...wig} onClick={flip} data-act="theme"><Lamp size={18} aria-hidden="true" /></button>
-              <button type="button" className={`nw-me tp-wig ${face}`} aria-label={`Your menu, ${account.name}`} aria-haspopup="menu" aria-expanded={panel === 'menu'} {...point.over('menu', 'under')} onClick={open('menu', 'under')}>{two}</button>
-              <StartCalling className="nw-call" />
-            </div>
-          </>}
+          {phone && <Link to="/" className="nw-brand" aria-label="Ohvara, to Overview"><OhvaraMark height={24} back="currentColor" front="var(--nl-mark)" className="fx-mark" /></Link>}
+          <div className="nw-mine">
+            <button type="button" className="nw-ib tp-wig is-athena" aria-label="Ask Athena" data-tip="Ask Athena" aria-haspopup="dialog" {...wig} onClick={e => { wig.onClick(e); openAthena35() }} data-act="athena" data-owl=""><AthenaMark size={24} /></button>
+            <NavLink to="/messages" className="nw-ib tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={19} aria-hidden="true" />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
+            <button type="button" className="nw-ib tp-wig is-bell" aria-label="Notifications" data-tip="Notifications" aria-haspopup="dialog" aria-expanded={panel === 'bell'} {...wig} onClick={open('bell')} data-act="bell"><Bell size={19} aria-hidden="true" />{rings > 0 && <span className="fx-badge">{rings}</span>}</button>
+            <button type="button" className="nw-me tp-wig" aria-label={`Your menu, ${account.name}`} aria-haspopup="menu" aria-expanded={panel === 'menu'} {...point.over('menu', 'under')} onClick={open('menu', 'under')} data-act="me">{two}</button>
+            {deals.on && <button type="button" className="nw-deal" onClick={acts.deal} aria-label="Submit a deal" data-submit-deal><Plus size={phone ? 21 : 17} aria-hidden="true" />{!phone && 'Submit a deal'}</button>}
+          </div>
         </header>
-        <div className="nw-col">
-          <SpendFailedBanner /><PayHost /><AgencyDueBanner />{pageOf(pathname) !== 'leads' && <DialerUsageBanner />}
-          <main className={`nw-main tp-main fx-main${page.leaving ? ' is-leaving' : ''}`} key={page.key}>{page.el}</main>
+        <div className="nw-deck">
+          <div className="nw-col">
+            <OnCall here={reaching} />
+            <div className="nw-scroll" ref={box} onScroll={page.onScroll} data-scroller="">
+              <div className="nw-notes"><SpendFailedBanner /><PayHost /><AgencyDueBanner />{!reaching && <DialerUsageBanner />}</div>
+              <Where.Provider value={{ location: page.loc, navigationType: page.how }}><main className={`nw-main tp-main fx-main${page.leaving ? ' is-leaving' : ''}`} key={page.key}>{page.el}</main></Where.Provider>
+            </div>
+          </div>
         </div>
       </div>
 
       {phone && <nav className="nw-bar" aria-label="Main">
-        {[['overview', '/', 'Overview', LayoutGrid], ['leads', '/leads', 'Leads', UsersRound]].map(bar)}
-        <StartCalling className="nw-bt nw-call" round />
-        {[['clients', '/clients', 'Clients', FolderHeart]].map(bar)}
-        <button type="button" className={`nw-bt${panel === 'all' || !['overview', 'leads', 'clients'].includes(lit) ? ' is-on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'all'} onClick={() => setPanel('all')} data-act="menu"><MenuIcon size={22} aria-hidden="true" />Menu</button>
+        {lines.filter(l => DOCK.includes(l.k)).map(({ k, to, icon: Icon, label, dot }) => <Link key={k} to={to} className={`nw-bt${lit === k && panel !== 'all' ? ' is-on' : ''}`} aria-current={lit === k ? 'page' : undefined} data-tab={k}><Icon size={22} aria-hidden="true" />{label}{dot && <i className="nw-dot" role="img" aria-label={dot} />}</Link>)}
+        <button type="button" className={`nw-bt${panel === 'all' || (lit && !DOCK.includes(lit)) ? ' is-on' : ''}`} aria-haspopup="menu" aria-expanded={panel === 'all'} onClick={() => setPanel('all')} data-act="menu"><MenuIcon size={22} aria-hidden="true" />Menu</button>
       </nav>}
-      {phone && panel === 'all' && createPortal(
-        <div className="tp tp-app-over fx nw" role="dialog" aria-modal="true" aria-label="Menu"><div className="nw-sheet" ref={focusFirst}>
-          <header className="nw-sheet-h"><span className={`nw-me ${face}`} aria-hidden="true">{two}</span><span><b>{account.name}</b><small>{roleLabel(teamTab)}</small></span><button type="button" className="nw-ib" aria-label="Close menu" onClick={close}><X size={22} aria-hidden="true" /></button></header>
-          <FindRow onSearch={() => setPanel('search')} onAdd={() => setPanel('create')} open={panel} />
-          {/* what's made most, one tap less than behind + */}
-          <div className="nw-sheet-two">{[deals.on && ['deal', CircleDollarSign, 'Submit a deal'], ['book', CalendarPlus, 'Book a call']].filter(Boolean).map(([k, Icon, label]) => <button key={k} type="button" className="tp-btn ov-ghost" onClick={() => { close(); acts[k]() }} data-make={k}><Icon size={18} aria-hidden="true" />{label}</button>)}</div>
-          <Lines lit={lit} today={today} acts={acts} onPick={close} />
-          <nav className="nw-low" aria-label="More">
-            {[['help', CircleHelp, 'Help', help], ['theme', Lamp, lamp, flip], ['bug', Bug, 'Report a problem', acts.bug], ['signout', LogOut, 'Sign out', signOut]].map(([k, Icon, label, go]) => <button key={k} type="button" className="nw-n" data-act={k} onClick={() => { close(); go() }}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}
-          </nav>
-        </div></div>, document.body)}
 
       {panel === 'search' && <Find onClose={close} theme={theme} acts={acts} />}
       <Bells open={panel === 'bell'} onClose={close} rings={bell} names={names} />
-      <Menu open={panel === 'create'} onClose={close} at={at} label="Add" className="is-add" rows={adds} hover={point.on} />
       <Menu open={panel === 'menu'} onClose={close} at={at} label="Your account" className="is-mine" head={who} rows={mine} hover={point.on} />
+      <Menu open={panel === 'all'} onClose={close} label="Menu" className="is-all" rows={more} />
       <BookCall open={panel === 'book'} onClose={close} />
       <LiveSwitchMenu open={panel === 'live'} onClose={close} at={at} />
       <ReactivateDrawer open={panel === 'import' || panel === 'addlead'} one={panel === 'addlead'} onClose={close} />
@@ -185,32 +139,4 @@ export default function Frame() {
       <AthenaHost /><Athena1235 acts={acts} />
     </div>
   )
-}
-
-// On a phone a page that belongs to another one has the way back on top.
-function backFrom(path, search, leader) {
-  if (/^\/clients\/./.test(path)) return '/clients'
-  const q = new URLSearchParams(search)
-  if (pageOf(path) === 'team' && leader && (q.get('person') || ['retention', 'pays'].includes(q.get('tab')))) return '/team'
-  return null
-}
-const focusFirst = el => el?.querySelector('button.nw-ib')?.focus({ preventScroll: true })
-
-function BackForward() {
-  const go = useNavigate(), { key } = useLocation(), i = window.history.state?.idx ?? 0, far = useRef(i)
-  const [ends, setEnds] = useState([i > 0, false])
-  useLayoutEffect(() => { const now = window.history.state?.idx ?? 0; far.current = Math.max(far.current, now); setEnds([now > 0, now < far.current]) }, [key])
-  return <>
-    <button type="button" className="nw-sq" aria-label="Back" data-tip="Back" disabled={!ends[0]} onClick={() => go(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
-    <button type="button" className="nw-sq" aria-label="Forward" data-tip="Forward" disabled={!ends[1]} onClick={() => go(1)}><ChevronRight size={18} aria-hidden="true" /></button>
-  </>
-}
-function TheTime() {
-  const { data: s } = useSampleSettings(), c = clockParts(useTick(5000), s?.timeZone || DEFAULT_TIMEZONE)
-  return <time className="nw-time" title={c.zone}>{c.hm} {c.ampm}</time>
-}
-// The one blue button. While a call is on it says so and goes to it.
-function StartCalling({ className, round = false }) {
-  const { data: d } = useDialerSide().useDialer(), { pathname, search } = useLocation(), on = !!d?.session, here = pageOf(pathname) === 'leads' && leadsPlace(search).call
-  return <Link to={CALL} replace={here} className={`${className}${on ? ' is-live' : ''}`} aria-label={on ? 'Go to your call' : 'Start calling'} onClick={() => { if (!on) askToCall() }} data-act="call" data-start-calling><Phone size={round ? 26 : 17} aria-hidden="true" />{!round && (on ? 'On a call' : 'Start calling')}</Link>
 }

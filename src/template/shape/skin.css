@@ -1,63 +1,63 @@
-/* P1296 — the new look's colors, and nothing else. The only place in this folder with a color in it. All of it sits under html[data-look='new'],
+/* P1298 — the new look's colors, and nothing else. The only place in this folder with a color in it. All of it sits under html[data-look='new'],
    which only the sample sets (look.js), so no real portal and no other look can see it. --nl-* are ours; the --sh-* below are the shell's own
    colors with new values, so every screen we reuse (a lead's panel, the Dialer, Settings, a recruit's pages) gets the same look by itself.
-   One color, one meaning: red = needs you now or hot, blue = booked or expected, yellow = follow up or waiting, green = sold, paid or good,
-   orange = off track, not interested or an old policy, gray = no show or done, purple = recruiting. */
+   One color: the blue. It fills the one card on a page that matters most, the page's main button, bars and what's picked. Everything else is plain.
+   How somebody stands is a word with a small dot: red = needs you or went wrong, green = sold, paid or in force, blue = booked, gray = the rest. */
 html[data-look='new'] {
-  --nl-out: #0c0d0e; --nl-panel: #161719; --nl-card: #1f2123; --nl-pop: #232527; --nl-round: #1b1c1e;
-  --nl-line: rgba(255, 255, 255, .085); --nl-hair: rgba(255, 255, 255, .075); --nl-hl: rgba(255, 255, 255, .09);
-  --nl-ink: #f2f3ee; --nl-ink-2: #b9bdb8; --nl-ink-3: #a0a6a1; --nl-title-2: #7e8380;
-  --nl-quiet: rgba(255, 255, 255, .07); --nl-quiet-hover: rgba(255, 255, 255, .12); --nl-quiet-line: rgba(255, 255, 255, .09); --nl-field: #1b1c1e;
-  --nl-btn: #ffffff; --nl-btn-ink: #14181a; --nl-btn-hover: #e9ebe6;
-  --nl-blue-btn: linear-gradient(#6a9de0, #5487cd); --nl-blue-btn-hover: linear-gradient(#78a8e6, #5f92d6); --nl-blue-btn-ink: #0c1420;
-  /* the bright ones: circles, dots, bars and lines. Dark words on them */
-  --nl-red: #e0604c; --nl-blue: #5b8fd4; --nl-yellow: #dbb84b; --nl-green: #6db33f; --nl-orange: #d4904a; --nl-gray: #a9ada6; --nl-purple: #a493e6; --nl-on: #14181a;
-  /* the fills: number cards, people cards, labels, calls on the calendar. White words on them */
-  --nl-red-1: #a34f43; --nl-blue-1: #4a6f9f; --nl-yellow-1: #84732f; --nl-green-1: #587f38; --nl-orange-1: #a26337; --nl-gray-1: #5b615d; --nl-purple-1: #6b5aa6;
-  --nl-red-2: #6c342d; --nl-blue-2: #34506f; --nl-yellow-2: #5f5424; --nl-green-2: #3b5727; --nl-orange-2: #70452a; --nl-gray-2: #434845; --nl-purple-2: #483d72;
-  --nl-fill-ink: #ffffff; --nl-fill-ink-2: #ffffff; --nl-fill-line: rgba(255, 255, 255, .14); --nl-fill-in: rgba(0, 0, 0, .16); --nl-fill-hl: rgba(255, 255, 255, .16); --nl-fill-shadow: 0 12px 24px -16px rgba(0, 0, 0, .7);
-  --nl-white: #ffffff; --nl-white-2: #e9ebe6; --nl-white-ink: #14181a; --nl-tag: rgba(255, 255, 255, .92); --nl-tag-ink: #14181a;
-  --nl-good: #8fd35f; --nl-bad: #ff9d8a;
-  --nl-paper-1: #f1ead9; --nl-paper-2: #e2d8c1; --nl-paper-3: #c9bda3; --nl-paper-back: #6f6a5e; --nl-paper-ink: #23302d; --nl-paper-ink-2: #5c564a; --nl-paper-line: #a79d88; --nl-paper-mark: #0f8f7c; --nl-paper-sign: #1f3f7a;
+  --nl-shell: linear-gradient(112deg, #1c447f 0, #142f58 26%, #0d1a30 62%, #0a101b 100%); --nl-shell-1: #1c447f; --nl-edge: rgba(120, 160, 220, .13); --nl-shell-m: linear-gradient(165deg, #1c447f 0, #142f58 40%, #0d1a30 100%);
+  --nl-out: #121519; --nl-panel: #121519; --nl-card: #1a1e24; --nl-pop: #1a1e24; --nl-round: #1a1e24; --nl-soft: #242a32; --nl-soft-2: #2e353f; --nl-pick: #3a434f;
+  --nl-line: rgba(255, 255, 255, .085); --nl-hair: rgba(255, 255, 255, .075); --nl-hl: rgba(255, 255, 255, .06);
+  --nl-ink: #f1f3f6; --nl-ink-2: #adb5c0; --nl-ink-3: #929cab; --nl-title-2: #929cab;
+  --nl-acc: #5b93dd; --nl-acc-2: #6ea1e4; --nl-on: #0b1626; --nl-accink: #8db7ee; --nl-tint: #1d2b40; --nl-tint-2: #263956;
+  --nl-good: #86cf7a; --nl-bad: #f0897a; --nl-dot: #8791a0;
+  --nl-top: rgba(255, 255, 255, .13); --nl-top-2: rgba(255, 255, 255, .22); --nl-top-ink: #ffffff; --nl-lift: 0 14px 30px -20px rgba(0, 0, 0, .8); --nl-lift-2: 0 24px 60px -30px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .06);
 }
 html[data-look='new'][data-theme='light'] {
-  --nl-out: #eceeeb; --nl-panel: #f7f8f6; --nl-card: #ffffff; --nl-pop: #ffffff; --nl-round: #ffffff;
-  --nl-line: rgba(20, 24, 26, .1); --nl-hair: rgba(20, 24, 26, .085); --nl-hl: rgba(255, 255, 255, .9);
-  --nl-ink: #14181a; --nl-ink-2: #454b48; --nl-ink-3: #5a605c; --nl-title-2: #6c726e;
-  --nl-quiet: rgba(20, 24, 26, .06); --nl-quiet-hover: rgba(20, 24, 26, .11); --nl-quiet-line: rgba(20, 24, 26, .1); --nl-field: #ffffff;
-  --nl-btn: #14181a; --nl-btn-ink: #ffffff; --nl-btn-hover: #2b3134;
-  --nl-red: #dd6a59; --nl-blue: #5f93dc; --nl-yellow: #c9a436; --nl-green: #6fae45; --nl-orange: #dc9450; --nl-gray: #a3aaa5; --nl-purple: #a99ce6;
-  --nl-red-1: #e27a6a; --nl-blue-1: #6b9ce0; --nl-yellow-1: #d2af45; --nl-green-1: #7cb854; --nl-orange-1: #e09e5f; --nl-gray-1: #aeb4b0; --nl-purple-1: #b3a7ea;
-  --nl-red-2: #dd6a59; --nl-blue-2: #5f93dc; --nl-yellow-2: #c9a436; --nl-green-2: #6fae45; --nl-orange-2: #dc9450; --nl-gray-2: #a3aaa5; --nl-purple-2: #a99ce6;
-  --nl-fill-ink: #14181a; --nl-fill-ink-2: #14181a; --nl-fill-line: rgba(20, 24, 26, .1); --nl-fill-in: rgba(255, 255, 255, .24); --nl-fill-hl: rgba(255, 255, 255, .35); --nl-fill-shadow: 0 12px 22px -18px rgba(20, 24, 26, .4);
-  --nl-good: #3b6a1e; --nl-bad: #9e3f2e;
+  --nl-shell: linear-gradient(112deg, #1b4788 0, #2b62ad 32%, #5a92da 68%, #93bff0 100%); --nl-shell-1: #1b4788; --nl-edge: rgba(255, 255, 255, .42); --nl-shell-m: linear-gradient(165deg, #1b4788 0, #2b62ad 60%, #3a74c2 100%);
+  --nl-out: #f5f6f8; --nl-panel: #f5f6f8; --nl-card: #ffffff; --nl-pop: #ffffff; --nl-round: #ffffff; --nl-soft: #eceff3; --nl-soft-2: #e1e6ec; --nl-pick: #ffffff;
+  --nl-line: rgba(20, 30, 48, .1); --nl-hair: rgba(20, 30, 48, .09); --nl-hl: rgba(255, 255, 255, .9);
+  --nl-ink: #141a22; --nl-ink-2: #55606e; --nl-ink-3: #606a77; --nl-title-2: #606a77;
+  --nl-acc: #2b66b8; --nl-acc-2: #2459a4; --nl-on: #ffffff; --nl-accink: #2560b0; --nl-tint: #e7effa; --nl-tint-2: #d7e5f8;
+  --nl-good: #2f7d3b; --nl-bad: #b93f31; --nl-dot: #6d7784;
+  --nl-top: rgba(255, 255, 255, .92); --nl-top-2: #ffffff; --nl-top-ink: #17407c; --nl-lift: 0 10px 24px -18px rgba(20, 40, 80, .35); --nl-lift-2: 0 24px 60px -30px rgba(0, 10, 30, .7);
 }
-/* What each color fills. .is-red … on anything says which one it is. */
-html[data-look='new'] :is(.nl-red, .nl-blue, .nl-yellow, .nl-green, .nl-orange, .nl-gray, .nl-purple) { --f: linear-gradient(160deg, var(--f1), var(--f2)); }
-html[data-look='new'] .nl-red { --b: var(--nl-red); --f1: var(--nl-red-1); --f2: var(--nl-red-2); }
-html[data-look='new'] .nl-blue { --b: var(--nl-blue); --f1: var(--nl-blue-1); --f2: var(--nl-blue-2); }
-html[data-look='new'] .nl-yellow { --b: var(--nl-yellow); --f1: var(--nl-yellow-1); --f2: var(--nl-yellow-2); }
-html[data-look='new'] .nl-green { --b: var(--nl-green); --f1: var(--nl-green-1); --f2: var(--nl-green-2); }
-html[data-look='new'] .nl-orange { --b: var(--nl-orange); --f1: var(--nl-orange-1); --f2: var(--nl-orange-2); }
-html[data-look='new'] .nl-gray { --b: var(--nl-gray); --f1: var(--nl-gray-1); --f2: var(--nl-gray-2); }
-html[data-look='new'] .nl-purple { --b: var(--nl-purple); --f1: var(--nl-purple-1); --f2: var(--nl-purple-2); }
+html[data-look='new'], html[data-look='new'][data-theme='light'] {
+  --nl-white: #ffffff; --nl-white-ink: #17407c; --nl-white-2: #e9f1fc; --nl-line-ink: rgba(255, 255, 255, .95); --nl-line-c: rgba(255, 255, 255, .88);
+  --nl-quiet: var(--nl-soft); --nl-quiet-hover: var(--nl-soft-2); --nl-quiet-line: transparent; --nl-field: var(--nl-card);
+  --nl-btn: var(--nl-acc); --nl-btn-ink: var(--nl-on); --nl-btn-hover: var(--nl-acc-2); --nl-blue-btn: var(--nl-acc); --nl-blue-btn-hover: var(--nl-acc-2); --nl-blue-btn-ink: var(--nl-on);
+  --nl-red: var(--nl-bad); --nl-blue: var(--nl-acc); --nl-green: var(--nl-good); --nl-yellow: var(--nl-dot); --nl-orange: var(--nl-dot); --nl-gray: var(--nl-dot); --nl-purple: var(--nl-dot);
+  --nl-fill-ink: var(--nl-ink); --nl-fill-ink-2: var(--nl-ink-2); --nl-fill-line: var(--nl-line); --nl-fill-in: var(--nl-soft); --nl-fill-hl: transparent; --nl-fill-shadow: var(--nl-lift);
+  --nl-tag: var(--nl-tint); --nl-tag-ink: var(--nl-accink);
+  --nl-paper-1: #fdfcf6; --nl-paper-2: #f8f6ec; --nl-paper-3: #f1eee0; --nl-paper-back: #e6e3d5; --nl-paper-ink: #24303c; --nl-paper-ink-2: #4a5560; --nl-paper-line: #9aa3a8; --nl-paper-mark: #2b66b8; --nl-paper-sign: #1f4e92;
+}
+html[data-look='new'][data-theme='dark'] { --nl-paper-1: #eae6d8; --nl-paper-2: #e5e1d2; --nl-paper-3: #dcd8c7; --nl-paper-back: #c9c5b4; }
+/* What each word's dot is. Nothing is filled with it. */
+html[data-look='new'] :is(.nl-red, .nl-blue, .nl-yellow, .nl-green, .nl-orange, .nl-gray, .nl-purple) { --f: var(--nl-card); --f1: var(--nl-card); --f2: var(--nl-card); --b: var(--nl-dot); }
+html[data-look='new'] .nl-red { --b: var(--nl-bad); }
+html[data-look='new'] .nl-blue { --b: var(--nl-acc); }
+html[data-look='new'] .nl-green { --b: var(--nl-good); }
 
 /* The shell's own colors, with the new values --------------------------------------------------------------------------------------- */
 html[data-look='new'], html[data-look='new'][data-theme='light'] {
   --sh-ink: var(--nl-ink); --sh-ink-2: var(--nl-ink-2); --sh-ink-3: var(--nl-ink-2); --sh-ink-4: var(--nl-ink-3); --sh-ink-5: var(--nl-ink-3);
-  --sh-base: var(--nl-out); --sh-deep: var(--nl-out); --sh-surface: var(--nl-pop); --sh-card: var(--nl-card); --sh-edge: var(--nl-line); --sh-line: var(--nl-hair); --sh-hl: transparent;
+  --sh-base: var(--nl-panel); --sh-deep: var(--nl-panel); --sh-surface: var(--nl-pop); --sh-card: var(--nl-card); --sh-edge: var(--nl-line); --sh-line: var(--nl-hair); --sh-hl: transparent;
   --sh-glass-panel: var(--nl-card); --sh-glass-panel-deep: var(--nl-card); --sh-glass-edge: var(--nl-line); --sh-glass-hl: transparent; --sh-glass-blur: none; --sh-deep-panel: var(--nl-card); --sh-deep-ink: var(--nl-ink);
   --sh-bd-image: none; --sh-bd-dim: transparent; --sh-glow: 0;
-  --sh-f-sky: var(--nl-blue); --sh-f-butter: var(--nl-yellow); --sh-f-sage: var(--nl-green); --sh-f-apricot: var(--nl-orange); --sh-f-coral: var(--nl-red); --sh-f-stone: var(--nl-gray); --sh-f-lilac: var(--nl-purple);
+  --sh-f-sky: var(--nl-acc); --sh-f-butter: var(--nl-dot); --sh-f-sage: var(--nl-good); --sh-f-apricot: var(--nl-dot); --sh-f-coral: var(--nl-bad); --sh-f-stone: var(--nl-dot); --sh-f-lilac: var(--nl-dot);
   --sh-fi-sky: var(--nl-on); --sh-fi-butter: var(--nl-on); --sh-fi-sage: var(--nl-on); --sh-fi-apricot: var(--nl-on); --sh-fi-coral: var(--nl-on); --sh-fi-stone: var(--nl-on); --sh-fi-lilac: var(--nl-on);
-  --sh-cf-sky: var(--nl-blue-1); --sh-cf-butter: var(--nl-yellow-1); --sh-cf-sage: var(--nl-green-1); --sh-cf-apricot: var(--nl-orange-1); --sh-cf-coral: var(--nl-red-1); --sh-cf-stone: var(--nl-gray-1); --sh-cf-lilac: var(--nl-purple-1);
-  --sh-ci: var(--nl-fill-ink); --sh-card-edge: var(--nl-fill-line); --sh-card-hl: var(--nl-fill-hl);
-  --sh-acc: var(--nl-blue); --sh-acc-hover: color-mix(in srgb, var(--nl-blue) 88%, white); --sh-on-accent: var(--nl-blue-btn-ink); --sh-acc-line: var(--nl-blue);
-  --sh-sel: var(--nl-quiet-hover); --sh-on-sel: var(--nl-ink); --sh-sel-edge: transparent; --sh-count: var(--nl-blue); --sh-count-ink: var(--nl-blue-btn-ink);
+  --sh-cf-sky: var(--nl-card); --sh-cf-butter: var(--nl-card); --sh-cf-sage: var(--nl-card); --sh-cf-apricot: var(--nl-card); --sh-cf-coral: var(--nl-card); --sh-cf-stone: var(--nl-card); --sh-cf-lilac: var(--nl-card);
+  --sh-ci: var(--nl-ink); --sh-card-edge: var(--nl-line); --sh-card-hl: transparent;
+  --sh-acc: var(--nl-acc); --sh-acc-hover: var(--nl-acc-2); --sh-on-accent: var(--nl-on); --sh-acc-line: var(--nl-acc);
+  --sh-sel: var(--nl-soft-2); --sh-on-sel: var(--nl-ink); --sh-sel-edge: transparent; --sh-count: var(--nl-acc); --sh-count-ink: var(--nl-on);
+  --sh-sky: var(--nl-accink); --sh-butter: var(--nl-ink-2); --sh-sage: var(--nl-good); --sh-apricot: var(--nl-ink-2); --sh-coral: var(--nl-bad); --sh-stone: var(--nl-ink-2); --sh-lilac: var(--nl-ink-2);
+  --sh-scrim: rgba(5, 12, 26, .48); --sh-glass-hi: var(--nl-ink);
 }
-html[data-look='new'] {
-  --sh-sky: #8db8ee; --sh-butter: #e6cb6c; --sh-sage: #8fd35f; --sh-apricot: #eaae73; --sh-coral: #ff9d8a; --sh-stone: #b9bdb8; --sh-lilac: #c1b4f3; --sh-scrim: rgba(6, 7, 8, .62); --sh-glass-hi: #f2f3ee;
-}
-html[data-look='new'][data-theme='light'] {
-  --sh-sky: #2c5c98; --sh-butter: #6a5310; --sh-sage: #3b6a1e; --sh-apricot: #804a17; --sh-coral: #9e3f2e; --sh-stone: #565b57; --sh-lilac: #533d8f; --sh-scrim: rgba(20, 24, 26, .34); --sh-glass-hi: #ffffff;
+
+/* P1298 — how a call went: plain buttons, the picked one blue. The words say which is which. */
+html[data-look='new'], html[data-look='new'][data-theme='dark'], html[data-look='new'][data-theme='light'] {
+  --rb-sold-b: var(--nl-card); --rb-none-b: var(--nl-card); --rb-follow-b: var(--nl-card); --rb-no-b: var(--nl-card); --rb-booked-b: var(--nl-card);
+  --rb-sold-h: var(--nl-soft); --rb-none-h: var(--nl-soft); --rb-follow-h: var(--nl-soft); --rb-no-h: var(--nl-soft); --rb-booked-h: var(--nl-soft);
+  --rb-sold-i: var(--nl-ink); --rb-none-i: var(--nl-ink); --rb-follow-i: var(--nl-ink); --rb-no-i: var(--nl-ink); --rb-booked-i: var(--nl-ink);
+  --rb-sold-o: var(--nl-acc); --rb-none-o: var(--nl-acc); --rb-follow-o: var(--nl-acc); --rb-no-o: var(--nl-acc); --rb-booked-o: var(--nl-acc);
+  --rb-sold-oi: var(--nl-on); --rb-none-oi: var(--nl-on); --rb-follow-oi: var(--nl-on); --rb-no-oi: var(--nl-on); --rb-booked-oi: var(--nl-on);
 }

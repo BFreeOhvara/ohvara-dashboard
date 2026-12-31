@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { useAccount } from '../kit'
 import { usePhone } from '../m/phone'
 import PayPage from '../Pay1243'
 import { day, dollars } from './book.js'
+import Carriers from './Carriers'
 import Check from './Check'
 import { Card, Page } from './ui'
 import { useInAgency } from './useAgency'
@@ -13,6 +14,9 @@ import { useBook } from './useBook'
 // P1296 — Pay: the month as it is today (Pay1243, Mine and Team too), and beside it the next days money comes in with the check for the first one.
 // The same policies and numbers as Clients.
 export default function Pay() {
+  return new URLSearchParams(useLocation().search).get('view') === 'carriers' ? <Carriers /> : <Money />
+}
+function Money() {
   const phone = usePhone(), { days } = useBook(), two = useRef(null)
   useBeside(two)
   return (

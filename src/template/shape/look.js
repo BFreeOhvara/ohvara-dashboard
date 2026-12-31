@@ -15,6 +15,7 @@ export const KEEP = ['look', 'teammember', 'agency', 'eterna', 'servicing', 'pro
 const WHO = ['teammember', 'agency']
 export const PEOPLE = [
   { key: 'agent', label: 'Agent', at: 'teammember=house' },
+  { key: 'new', label: 'New agent', at: 'teammember=house&products=none' },
   { key: 'leader', label: 'Team Leader', at: 'agency=house' },
   { key: 'recruit', label: 'Recruit', at: 'teammember=house' },
 ]
@@ -30,7 +31,7 @@ export function carry(search = '', from = win?.location?.search || '') {
 // Somebody else's portal, or the other version: the page has to load again, because the sample reads both once.
 export function changes(search = '', from = win?.location?.search || '') {
   const to = read(search), now = read(from)
-  return ['look', ...WHO].some(k => to.get(k) !== now.get(k))
+  return ['look', 'products', ...WHO].some(k => to.get(k) !== now.get(k))
 }
 
 const STAGE = { needs: 'needs_attention', waiting: 'working', force: 'protected', closed: 'closed' } // Clients' tabs, by today's names
@@ -42,7 +43,9 @@ export function swap(path, search, to) {
   if (to === 'old') {
     if (/^\/clients\/sd-/.test(p) || p === '/carriers') p = '/'             // a deal they submitted and their carriers have no page of their own today
     if (p === '/calls') p = '/leads'                                       // the call log is on Leads today
+    if (p === '/outreach') { p = '/leads'; const calls = q.get('show') === 'calls'; q.delete('show'); q.set('tab', 'outreach'); q.set('show', calls ? 'calls' : 'all'); q.delete('list') }
     if (p === '/leads') q.delete('live')
+    if (p === '/leads' && q.get('tab') === 'list') q.delete('tab')
     if (p === '/leads' && ['booked', 'follow', 'no_show', 'sold', 'not_interested'].includes(q.get('tab'))) q.delete('tab')
     if (p === '/clients' && STAGE[q.get('show')]) { q.set('stage', STAGE[q.get('show')]); q.delete('show') }
     if (p === '/leads' && q.has('list')) { q.delete('list'); q.set('tab', 'outreach'); q.set('show', 'all') }
@@ -55,10 +58,10 @@ export function asPerson(key, path, search, look = LOOK) {
   const who = PEOPLE.find(x => x.key === key) || PEOPLE[0], q = read(search)
   if (key === 'recruit') return `/template/recruit/day5/today?look=${look}&${who.at}`
   const p = path.startsWith('/recruit/') ? '/' : path
-  for (const k of [...WHO, 'person', 'recruit', 'marcus', 'as', 'look']) q.delete(k)
+  for (const k of [...WHO, 'products', 'person', 'recruit', 'marcus', 'as', 'look']) q.delete(k)
   return `/template${p === '/' ? '' : p}?look=${look}&${who.at}${String(q) ? `&${q}` : ''}`
 }
-export const personAt = (path, search) => (path.startsWith('/recruit/') ? 'recruit' : read(search).get('teammember') || !read(search).get('agency') ? 'agent' : 'leader')
+export const personAt = (path, search) => (path.startsWith('/recruit/') ? 'recruit' : read(search).get('teammember') && read(search).get('products') === 'none' ? 'new' : read(search).get('teammember') || !read(search).get('agency') ? 'agent' : 'leader')
 
 const at = q => `${win.location.pathname}?${q}${win.location.hash}`
 if (LOOK) {
@@ -75,7 +78,7 @@ export function seed(...ask) {
   if (!LOOK) return
   const was = win.location.href, q = read(win.location.search)
   // In the new one a Team Leader has Mine and Team on Pay, as in the real portal since P1286. The old one stays as it was.
-  for (const [k, v] of [['pay', LOOK === 'new' && q.get('agency') && !q.get('teammember') ? 'lead' : 'on'], ['a1235', 'closed']]) if (!q.has(k)) q.set(k, v)
+  for (const [k, v] of [['pay', LOOK === 'new' && q.get('agency') && !q.get('teammember') ? 'lead' : 'on'], ['a1235', 'closed'], ...(LOOK === 'new' && q.get('products') === 'none' ? [['deals', 'none']] : [])]) if (!q.has(k)) q.set(k, v)
   win.history.replaceState(win.history.state, '', at(q))
   ask.forEach(f => f())
   win.history.replaceState(win.history.state, '', was)

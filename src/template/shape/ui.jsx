@@ -1,33 +1,67 @@
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { PillTabs } from '../kit'
-import { usePhone } from '../m/phone'
-import { useExit } from '../motion'
+import { still, useExit } from '../motion'
+import { Dot } from './bits'
+import { fadeIn } from './move'
 
-// P1293 — the few pieces every page of the new version is made of. Rules they hold for the page: one title, one white button at most (main),
-// everything else quiet (Btn), one row of tabs (Tabs). Start calling, on the bar, is the only blue one.
+// P1293 — the few pieces every page of the new version is made of. P1298: a page opens with its name, one blue card at most (Stat one, or .nw-one),
+// and two or three blocks. What's looked at now and then is one tap deeper (Deep opens it as a sheet over the page). One blue button (main),
+// everything else quiet (Btn), one row of tabs (Tabs).
 
-// One page: its name with one more fact in gray (n), what it does on the right, then what's on it. main = the one white button. On a phone the
-// bar on top says the name, so a page off the menu shows its name only to screen readers.
-export function Page({ title, n = null, sub = null, tools = null, main = null, back = null, tabbed = true, className = '', children }) {
-  const phone = usePhone(), bare = phone && tabbed && !back
+const Words = ({ children }) => (typeof children !== 'string' ? children : <>{children.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="nw-w"><span data-word="">{w}</span></span></Fragment>)}</>)
+
+// One page: its name with one more fact in gray (n), what it does on the right, then what's on it. main = the one blue button. view = which tab, day or
+// filter shows: when it changes, what's under the name gets one short fade.
+export function Page({ title, n = null, sub = null, tools = null, main = null, back = null, view = null, className = '', children }) {
+  const body = useRef(null), was = useRef(view), to = typeof back === 'string' ? { to: back, label: 'Back' } : back
+  useLayoutEffect(() => { if (was.current !== view) { was.current = view; fadeIn(body.current) } }, [view])
   return (
-    <div className={`nw-page ${className}`}>
-      <header className={`nw-head${bare ? ' is-bare' : ''}${bare && !tools && !main && !n && !sub ? ' is-none' : ''}`}>
-        <div className="nw-title"><h1 className={bare ? 'sr-only' : 'nw-h1'}>{title}{n && <> <span>{n}</span></>}</h1>{bare && n && <p className="nw-h-n" aria-hidden="true">{n}</p>}{sub && <p>{sub}</p>}</div>
+    <div className={`nw-page ${className}`} data-lay="">
+      <header className="nw-head">
+        {to && <Link to={to.to} className="nw-back" aria-label={`Back to ${to.label}`}><ArrowLeft size={19} aria-hidden="true" /></Link>}
+        <div className="nw-title"><h1 className="nw-h1"><Words>{title}</Words>{n && <> <small>{n}</small></>}</h1>{sub && <p>{sub}</p>}</div>
         {(tools || main) && <div className="nw-tools">{tools}{main}</div>}
       </header>
-      {children}
+      <div className="nw-body" ref={body} data-pieces="">{children}</div>
     </div>
   )
 }
 
-// A number, filled with what it means. to / onClick = it opens what's behind it.
-export function Stat({ color, title, fig, small, to = null, onClick = null, className = '', children = null, ...rest }) {
-  const cls = `nl-fill nl-${color} nw-st ${className}`, inner = <><span className="nw-st-l">{title}</span><span className="nw-fig">{fig}</span><span className="nw-mini">{small}</span>{children}</>
+// A number that counts up the first time it's seen, and never again on this visit. k = which number it is.
+const seen = new Set()
+export function Count({ k, value, format = n => Math.round(n).toLocaleString('en-US') }) {
+  const to = Number(value) || 0, [run, setRun] = useState(() => !seen.has(k) && !still() && !document.hidden), [n, setN] = useState(0)
+  useEffect(() => {
+    seen.add(k)
+    if (!run) return undefined
+    let raf = 0; const t0 = performance.now(), end = () => setRun(false), tick = t => { const q = Math.min(1, Math.max(0, (t - t0) / 720)); if (q >= 1) { end(); return } setN(1 - (1 - q) ** 4); raf = requestAnimationFrame(tick) }
+    raf = requestAnimationFrame(tick); const land = setTimeout(end, 800)
+    return () => { cancelAnimationFrame(raf); clearTimeout(land) }
+  }, [k, run])
+  return run ? <><span className="sr-only">{format(to)}</span><span aria-hidden="true">{format(to * n)}</span></> : <>{format(to)}</>
+}
+
+// A number card with one way on at its foot (go). one = the page's blue card. color = a dot, when the word says where somebody stands.
+export function Stat({ one = false, color = null, title, fig, small, to = null, onClick = null, go = null, className = '', children = null, ...rest }) {
+  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-l">{color && !one && <Dot color={color} />}{title}</span><span className="nw-fig">{fig}</span>{small && <span className="nw-st-s">{small}</span>}{children}</span>{go && <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>}</>
   if (to) return <Link to={to} className={cls} {...rest}>{inner}</Link>
   return onClick ? <button type="button" className={cls} onClick={onClick} {...rest}>{inner}</button> : <section className={cls} aria-label={title} {...rest}>{inner}</section>
+}
+// Numbers in one line. rows: [value, word, key, to, on]
+export const Quick = ({ rows, label, ...rest }) => (
+  <ul className="nw-quick" aria-label={label} {...rest}>{rows.filter(Boolean).map(([v, l, k, to, on]) => { const inner = <><b>{v}</b> {l}</>; return <li key={k || l}>{to ? <Link to={to} className={on ? 'is-on' : ''} aria-current={on ? 'true' : undefined} data-quick={k}>{inner}</Link> : <span data-quick={k}>{inner}</span>}</li> })}</ul>
+)
+
+// What's one tap deeper: a quiet tile with what's behind it. rows: { k, icon, label, line, to | onClick, dot }
+export function Deep({ rows, label = 'More' }) {
+  const list = rows.filter(Boolean)
+  return list.length > 0 && <nav className="nw-deep" aria-label={label} data-pieces="">{list.map(({ k, icon: Icon, label: l, line, to, onClick, dot }) => {
+    const inner = <><Icon size={19} aria-hidden="true" /><span><b>{l}{dot && <i className="nw-dot" role="img" aria-label="New" />}</b><small>{line}</small></span><ChevronRight size={16} aria-hidden="true" /></>
+    return to ? <Link key={k} to={to} data-deep={k}>{inner}</Link> : <button key={k} type="button" aria-haspopup="dialog" onClick={onClick} data-deep={k}>{inner}</button>
+  })}</nav>
 }
 
 export const Card = ({ title, aside = null, sub = null, className = '', children, ...rest }) => (
@@ -37,7 +71,7 @@ export const Card = ({ title, aside = null, sub = null, className = '', children
   </section>
 )
 
-// A quiet button, or (blue) the one the page or the panel is for: white, dark in light mode.
+// A quiet button, or (blue) the one the page or the panel is for.
 export function Btn({ blue = false, icon: Icon, children, to, className = '', ...rest }) {
   const cls = `${blue ? 'tp-primary fx-accent' : 'tp-btn ov-ghost'} nw-b ${className}`, inner = <>{Icon && <Icon size={16} aria-hidden="true" />}{children}</>
   return to ? <Link to={to} className={cls} {...rest}>{inner}</Link> : <button type="button" className={cls} {...rest}>{inner}</button>

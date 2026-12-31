@@ -5,23 +5,18 @@ import { teamTabFor } from '../../lib/team1120.js'
 export const TABS = [
   { key: 'overview', to: '/', label: 'Overview' },
   { key: 'leads', to: '/leads', label: 'Leads' },
+  { key: 'outreach', to: '/outreach', label: 'Outreach' },
   { key: 'clients', to: '/clients', label: 'Clients' },
   { key: 'calendar', to: '/calendar', label: 'Calendar' },
   { key: 'pay', to: '/pay', label: 'Pay' },
-  { key: 'team', to: '/team', label: 'Team', leader: true },
+  { key: 'team', to: '/team', label: 'Team' },
+  { key: 'activity', to: '/activity', label: 'Activity' },
 ]
-// P1296 — what each page is called on the bar on top, and which line of the left menu is lit.
-const NAMES = { overview: 'Overview', leads: 'Leads', clients: 'Clients', client: 'Clients', calendar: 'Calendar', pay: 'Pay', messages: 'Messages', activity: 'Activity', calls: 'Call log', carriers: 'Carriers', billing: 'Billing', settings: 'Settings', submit: 'Clients' }
-const TEAM_NAMES = { agents: 'Agents', recruit: 'Recruiting', board: 'Leaderboard' }
-export const LIVE = '/leads?live=1', TRAINING = '/calendar?show=training'
-export function lineOf(path, search = '', leader = false) {
-  const p = pageOf(path), q = new URLSearchParams(search)
-  if (p === 'team') return leader ? teamPlace(search).tab : 'board'
-  if (p === 'leads' && q.get('live') === '1') return 'live'
-  if (p === 'calendar' && q.get('show') === 'training') return 'training'
-  return p === 'client' || p === 'submit' ? 'clients' : p
-}
-export const nameOf = (path, search, leader) => { const l = lineOf(path, search, leader); return TEAM_NAMES[l] || { live: 'Live transfers', training: 'Training' }[l] || NAMES[l] || 'Overview' }
+// P1298 — the eight lines of the left menu (Side.jsx), and which one is lit. What moved under another page lights that page's line; Messages,
+// Billing and Settings aren't in the menu, so nothing is lit there.
+const UNDER = { client: 'clients', submit: 'clients', calls: 'outreach', carriers: 'pay', messages: null, billing: null, settings: null }
+export const LIVE = '/leads?live=1', TRAINING = '/calendar?show=training', CARRIERS = '/pay?view=carriers', CALLS_LOG = '/calls'
+export const lineOf = path => { const p = pageOf(path); return p in UNDER ? UNDER[p] : p }
 export const pageOf = path => {
   const p = path.length > 1 ? path.replace(/\/$/, '') : path
   if (p === '/') return 'overview'
@@ -29,20 +24,29 @@ export const pageOf = path => {
   if (/^\/clients\/./.test(p)) return 'client'
   return p.slice(1).split('/')[0]
 }
-export const tabOf = (path, leader) => { const p = pageOf(path) === 'client' ? 'clients' : pageOf(path); return TABS.some(t => t.key === p && (!t.leader || leader)) ? p : p === 'submit' ? 'clients' : null }
 
-// Leads: one row of tabs, and today's Outreach addresses. call = the calling panel is what they came for. list = one of their lists.
-export const LEAD_TABS = [
-  { key: 'all', label: 'All' }, { key: 'hot', label: 'Hot' }, { key: 'booked', label: 'Booked' }, { key: 'follow', label: 'Follow up' },
-  { key: 'no_show', label: 'No show' }, { key: 'sold', label: 'Sold' }, { key: 'not_interested', label: 'Not interested' },
-]
+// Leads: everybody in columns, who's hot, or one list with where they stand. Today's Outreach addresses go to Outreach (outreachFrom).
+export const LEAD_TABS = [{ key: 'all', label: 'Everyone' }, { key: 'hot', label: 'Hot' }, { key: 'list', label: 'As a list' }]
+export const STANDS = [['all', 'Everybody'], ['booked', 'Booked'], ['follow', 'Follow up'], ['no_show', 'No show'], ['sold', 'Sold'], ['not_interested', 'Not interested']]
 export function leadsPlace(search) {
-  const q = new URLSearchParams(search), t = q.get('tab'), show = q.get('show')
-  const out = t === 'outreach'
-  return { tab: LEAD_TABS.some(x => x.key === t) ? t : 'all', call: q.get('call') === '1' || (out && show === 'calls'), lists: out && show !== 'calls', list: q.get('list'), add: q.get('add') === '1' || q.get('react') === '1', type: q.get('type'), live: q.get('live') === '1', spend: q.get('spend') === '1', board: q.get('view') === 'board' || (q.get('view') !== 'list' && !LEAD_TABS.some(x => x.key === t)), find: q.get('q') || '' }
+  const q = new URLSearchParams(search), t = q.get('tab'), stand = STANDS.some(([k]) => k === t) && t !== 'all' ? t : 'all'
+  return { tab: t === 'hot' ? 'hot' : t === 'list' || stand !== 'all' || q.get('view') === 'list' ? 'list' : 'all', stand, add: q.get('add') === '1' || q.get('react') === '1', type: q.get('type'), live: q.get('live') === '1', spend: q.get('spend') === '1', find: q.get('q') || '' }
 }
-export const CALL = '/leads?tab=outreach&show=calls'          // today's Dialer address, so nothing that points at it changes
-export const LISTS = '/leads?tab=outreach&show=all'
+// Outreach: calls and texts beside each other. call = they came for the calls. list = one of their lists, opened.
+export const CALL = '/outreach?show=calls', LISTS = '/outreach'
+export function outreachPlace(search) {
+  const q = new URLSearchParams(search)
+  return { call: q.get('show') === 'calls', list: q.get('list'), add: q.get('add') === '1' || q.get('react') === '1' }
+}
+// An address of today's that's on Outreach now: /leads?tab=outreach&show=calls, ?tab=dialer, ?tab=campaigns, /leads?list=…, /dialer. null = it isn't one.
+export function outreachFrom(search) {
+  const q = new URLSearchParams(search), t = q.get('tab'), list = q.get('list')
+  if (!['outreach', 'dialer', 'campaigns'].includes(t) && !list) return null
+  const show = t === 'dialer' || q.get('call') === '1' ? 'calls' : q.get('show')
+  for (const k of ['tab', 'show', 'call', 'list', 'view']) q.delete(k)
+  if (show === 'calls') q.set('show', 'calls'); if (list) q.set('list', list)
+  return `/outreach${String(q) ? `?${q}` : ''}`
+}
 export const TEAM_TABS = [{ key: 'agents', label: 'Agents' }, { key: 'recruit', label: 'Recruiting' }, { key: 'board', label: 'Leaderboard' }]
 // Team's links from today (?tab=recruiting, =leaderboard, =invite, =live, =billing …) keep their meaning. page = a page of its own under Team,
 // open = the pop-up it opens.

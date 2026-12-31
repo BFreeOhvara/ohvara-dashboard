@@ -18,23 +18,27 @@ import { keeps } from './keeps'
 import { answers } from './answers'
 import { noServicing } from './noServicing'
 import { SERVICING } from './switches'
-import { CALL } from './where'
+import { seed } from './look'
+import { sampleDeals } from '../dealsSample1282'
+import { SAMPLE_CLIENTS } from '../data'
+import { CALL, CARRIERS } from './where'
 import Frame from './Frame'
 import Overview from './Overview'
 import Leads from './Leads'
+import Outreach from './Outreach'
 import Clients from './Clients'
 import Client from './Client'
 import Calendar from './Calendar'
 import Pay from './Pay'
 import Team from './Team'
 import Messages from './Messages'
-import Carriers from './Carriers'
 import Activity from './Activity'
 import CallLog from './CallLog'
 import { Billing, Settings, Submit } from './Reused'
 import '@fontsource/urbanist/400.css'
 import './shape.css'
 import './leads.css'
+import './outreach.css'
 import './over.css'
 import './clients.css'
 import './reused.css'
@@ -51,6 +55,8 @@ moveToSampleDay(sampleTracker())
 if (SERVICING) document.documentElement.dataset.servicing = 'on'   // reused.css and team.css hide its plan and its words without this
 else noServicing()
 setClock()
+if (/[?&]products=none\b/.test(window.location.search)) SAMPLE_CLIENTS.length = 0   // somebody new: nothing sold yet, on Pay and for Athena too
+seed(sampleDeals)
 const HOUSE = /[?&](teammember|agency)=house\b/.test(window.location.search)   // our own team: the only one with the agency's things
 samePay(HOUSE)
 keeps(HOUSE)
@@ -71,12 +77,13 @@ export default function ShapeApp() {
           <Route element={<PreviewWho><IntroProvider><Frame /></IntroProvider></PreviewWho>}>
             <Route index element={<Overview />} />
             <Route path="leads/:id?" element={<Leads />} />
+            <Route path="outreach" element={<Outreach />} />
             <Route path="clients" element={<Clients />} />
             <Route path="clients/:id" element={<Client />} />
             <Route path="calendar" element={<Calendar />} />
             <Route path="pay" element={<Pay />} />
             <Route path="team" element={<Team />} />
-            <Route path="carriers" element={<Carriers />} />
+            <Route path="carriers" element={<Navigate to={CARRIERS} replace />} />
             <Route path="messages" element={<Messages />} />
             <Route path="activity" element={<Activity />} />
             <Route path="calls" element={<CallLog />} />

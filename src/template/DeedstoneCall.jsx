@@ -4,7 +4,7 @@ import { Drawer, useNote } from './kit'
 import { useDeedstone, useDataSource, useSampleLeads } from './data'
 import { telOf, phoneDigits } from './phoneMask.js'
 import { callOutcomeOf, callLen, isShortCall, noAnswerWords, leadForCall } from '../lib/callBridge1190'
-import { DeedstoneCallCtx as Ctx, useDeedstoneCall } from './deedstoneCtx'
+import { DeedstoneCallCtx as Ctx, DeedstoneNowCtx, useDeedstoneCall } from './deedstoneCtx'
 import { CellVerify } from './DeedstonePhone'
 import { OutcomePrompt } from './LeadOutcome'
 import { agentStatusOf, FINAL_STATUSES } from './agentView'
@@ -156,9 +156,10 @@ export function DeedstoneCallProvider({ children }) {
       footer = <button type="button" className="tp-primary fx-accent" onClick={close}>Done</button>
     }
   }
+  const hidden = cur && !cur.open && !cur.verify && !cur.err && !ended && (cur.id || cur.starting) ? { name: t?.name || '', talking: row?.status === 'live', show: () => setCur(c => (c ? { ...c, open: true } : c)) } : null
   return (
     <Ctx.Provider value={start}>
-      {children}
+      <DeedstoneNowCtx.Provider value={hidden}>{children}</DeedstoneNowCtx.Provider>
       <Drawer open={!!cur?.open} onClose={close} center title={title} sub={sub} footer={footer}>
         <div data-testid="call-sheet" data-call={cur?.verify ? 'verify' : cur?.err ? 'error' : ended ? kind : row?.status || 'starting'}>
           {body}
