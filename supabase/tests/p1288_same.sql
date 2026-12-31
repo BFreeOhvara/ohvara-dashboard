@@ -99,7 +99,7 @@ select is((select is_on from public.athena_people where agent_id = pg_temp.id('0
 select is(pg_temp.ask('01', 'select concat(public.my_deals() ->> ''on'', public.my_deals() ->> ''team'')'), 'truetrue', 'e7 and has the team''s form');
 
 -- f. the page that says who has what, and the one switch back -------------------------------------------------------------------------------------------
-select is(pg_temp.ask('ad', 'select (public.admin_whats_new() -> ''all'')::text')::jsonb - 'sheet' - 'licensed' - 'delete', '{"charges": true, "same": true, "athena": true, "deals": true}'::jsonb, 'f1 everyone has them, and no charges after a delete');
+select is(pg_temp.ask('ad', 'select (public.admin_whats_new() -> ''all'')::text')::jsonb - 'sheet' - 'licensed' - 'delete', '{"charges": true, "same": true, "oldcall": true, "athena": true, "deals": true}'::jsonb, 'f1 everyone has them, and no charges after a delete');
 update public.deal_teams set form_on = false where team_id = pg_temp.lou();
 select is(pg_temp.ask('ad', 'select public.admin_whats_new() -> ''all'' ->> ''deals'''), 'false', 'f2 one team without it: the teams are named instead');
 update public.app_settings set same_for_all = false where id = 1;

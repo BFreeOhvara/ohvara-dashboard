@@ -32,7 +32,10 @@ begin
     ('public.admin_clients_alone()', 'and call_sheet_is_on(p.id))', 'and old_policy_on(p.id))', 1, 16),
     ('public.admin_give_old_policy(uuid,uuid)', 'if not call_sheet_is_on(p_agent) or', 'if not old_policy_on(p_agent) or', 1, 17),
     ('public.team_start_with(uuid)', 'if k = ''house'' then', 'insert into old_call_teams (team_id, is_on) values (p_team, true) on conflict do nothing;                       -- P1281
-  if k = ''house'' then', 1, 18)
+  if k = ''house'' then', 1, 18),
+    ('public.admin_whats_new(text)', '(''sheet'', t.call_sheets_on),', '(''sheet'', t.call_sheets_on),
+          (''oldcall'', exists (select 1 from old_call_teams z where z.team_id = t.id and z.is_on)),       -- P1281', 1, 19),
+    ('public.admin_whats_new(text)', '''same'', s.same_for_all, ''athena'',', '''same'', s.same_for_all, ''oldcall'', s.same_for_all and not exists (select 1 from agent_teams t where t.active and not exists (select 1 from old_call_teams z where z.team_id = t.id and z.is_on)), ''athena'',', 1, 20)
   ) x(fn, was, now, times, k);
   for f in select fn from p1281 group by fn order by min(k) loop
     d := replace(pg_get_functiondef(to_regprocedure(f.fn)), E'\r', '');
