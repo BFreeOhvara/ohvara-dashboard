@@ -1,4 +1,5 @@
-import { useEffect } from 'react'
+import { LOOK, seed } from './shape/look' // P1293: ?look=new|old. First, before a page asks the address who the sample person is
+import { Fragment, Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './template.css'
@@ -30,6 +31,11 @@ import { DeedstoneCallProvider } from './DeedstoneCall'
 import { CallSheets } from './CallSheet1241'
 import { DealHost } from './SubmitDeal1282'
 import LookBack from './LookBack1285'
+import Carry from './shape/Carry'
+import Strip from './shape/Strip'
+import { withTheirs } from './shape/theirs'
+import { payOn } from './paySample1243.js'
+import { sceneName } from './athenaScenes1235.js'
 // P908: the phone screens load last so the desktop CSS order stays as it was.
 import MOverview from './m/MOverview'
 import MLeads from './m/MLeads'
@@ -44,6 +50,13 @@ const VA = { live: false, name: ME.name, signOut: null, DeleteDialog: null }
 // P1023: the bell hooks read through react-query; the preview has no backend, so this client never fetches.
 const previewQueries = new QueryClient()
 
+// P1293: the new shape of the whole portal, at /template?look=new only. Plain /template is today's, with nothing added.
+const Shape = lazy(() => import('./shape/ShapeApp'))
+seed(payOn, sceneName)
+if (LOOK) withTheirs()
+
+const Kept = LOOK ? Carry : Fragment // keeps ?look= on every link
+
 export default function TemplateApp() {
   useEffect(() => {
     const tag = document.createElement('meta')
@@ -56,9 +69,10 @@ export default function TemplateApp() {
   return (
     <QueryClientProvider client={previewQueries}>
     <BrowserRouter basename="/template">
+      <Kept>
       <NoteProvider>
-        <LookBack />
-        <DeedstoneCallProvider>
+        {LOOK ? <Strip /> : <LookBack />}
+        {LOOK === 'new' ? <Suspense fallback={null}><Shape /></Suspense> : <DeedstoneCallProvider>
         <Routes>
           <Route path="signup" element={<Signup />} />
           <Route path="welcome" element={<Welcome />} />
@@ -94,8 +108,9 @@ export default function TemplateApp() {
         </Routes>
         <CallSheets />
         <DealHost />
-        </DeedstoneCallProvider>
+        </DeedstoneCallProvider>}
       </NoteProvider>
+      </Kept>
     </BrowserRouter>
     </QueryClientProvider>
   )

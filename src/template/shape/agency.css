@@ -1,0 +1,52 @@
+/* P1293 — the homes for what an agent on our team used to look up in their agency's portal (agency.js). */
+/* Your carriers: name, your number, your states, what it pays you. The same four columns on every line. */
+.nw-carriers .nw-cols, .nw-carr:not(.is-open) { display: grid; grid-template-columns: minmax(0, 1.1fr) 150px 170px minmax(0, 1.5fr); align-items: center; gap: 0 24px; }
+.nw-carriers .nw-cols { margin-top: 10px; padding-bottom: 8px; }
+.nw-carriers .nw-cols span:first-child { grid-column: auto; }
+.nw-carriers .nw-cols :nth-child(n + 3) { text-align: left; }
+.nw-carr-n { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--ov-hi); white-space: nowrap; }
+.nw-carr-n .nw-copy { margin: 0; }
+.nw-carr-s { font-size: 13.5px; color: var(--ov-mid); }
+.nw-carr-p { display: flex; flex-wrap: wrap; gap: 2px 20px; font-size: 13.5px; color: var(--ov-mid); }
+.nw-carr-p li { white-space: nowrap; }
+.nw-carr-p b { margin-left: 6px; font-weight: 600; color: var(--ov-hi); }
+
+/* Calls today, policies that stay, news, trainings, contests, leads they ordered */
+.nw-card[data-contests] .nw-row .nw-row-t small { display: block; }
+.nw-callbox { display: flex; flex-direction: column; gap: 20px; }
+.nw-callbox .nw-row { min-height: 46px; padding: 8px 0; font-size: 14px; }
+.nw-callbox .nw-row small { flex: none; font-size: 13px; color: var(--ov-mid); }
+.nw-call-t { flex: none; width: 72px; color: var(--ov-mid); }
+.nw-callbox .nw-row-t { color: var(--ov-hi); font-weight: 600; }
+.nw-kept { margin-top: 8px; border-top: 1px solid var(--nw-hair); font-size: 14px; }
+.nw-kept .nw-row-t { color: var(--ov-mid); }
+.nw-kept > b { font-weight: 600; color: var(--ov-hi); }
+.nw-keptbox .r70-h { display: none; }
+html[data-look='new'] .nw-keptbox .r70-mine.r70-mine { padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
+.nw-news { font-size: 15px; line-height: 1.55; color: var(--ov-hi); text-wrap: pretty; }
+.nw-news + .nw-quiet { margin-top: 10px; }
+.nw-place { flex: none; text-align: right; }
+.nw-place b { display: block; font-size: 14.5px; font-weight: 600; color: var(--ov-hi); }
+.nw-place small { font-size: 13px; color: var(--ov-mid); }
+.nw-orders .nw-row > b { flex: none; }
+.nw-days .nw-all { margin: 12px 0 0; }
+.tp-dot.training { background: var(--ov-mute); }
+html[data-look='new'] .nw .fx-week .tp-ev.tp-ev.training { --cf: var(--sh-cf-stone); --ci: var(--sh-ci); --c: var(--ov-mute); }
+
+@media (max-width: 1099.98px) and (min-width: 768px) {
+  .nw-carriers .nw-cols, .nw-carr:not(.is-open) { grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1.4fr); }
+  .nw-carriers .nw-cols > :nth-child(3), .nw-carr-s { display: none; }
+}
+@media (max-width: 767.98px) {
+  .nw-carr:not(.is-open) { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; }
+  .nw-carr-p { grid-column: 1 / -1; font-size: 14px; }
+  .nw-carr-n { font-size: 15px; gap: 0; }
+  .nw-carr-n .nw-copy { margin: -10px -12px -10px 0; }
+  .nw-carr.is-open { flex-wrap: wrap; }
+  .nw-carr.is-open .nw-row-t { flex: 1 0 100%; }
+  .nw-carr.is-open .nw-b { width: 100%; }
+  .nw-callbox .nw-row, .nw-kept { font-size: 16px; min-height: 52px; }
+  .nw-callbox .nw-row small, .nw-call-t, .nw-place small { font-size: 14px; }
+  .nw-call-t { width: 78px; }
+  .nw-news { font-size: 17px; }
+}

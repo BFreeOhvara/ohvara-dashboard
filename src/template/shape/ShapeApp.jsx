@@ -1,0 +1,85 @@
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { DataProvider } from '../data'
+import { IntroProvider } from '../../components/agent/intro/IntroPlayer'
+import { DeedstoneCallProvider } from '../DeedstoneCall'
+import { CallSheets } from '../CallSheet1241'
+import { DealHost } from '../SubmitDeal1282'
+import { PreviewWho } from '../RecruitLead1246'
+import Signup from '../screens/Signup'
+import Welcome from '../screens/Welcome'
+import RecruitPreview from '../RecruitPreview1246'
+import Deedstone from '../client/Deedstone'
+import { IMPL } from './impl'
+import { moveToSampleDay, setClock } from './clock'
+import { sampleTracker } from '../trackerSample1223.js'
+import { samePay } from './samePay'
+import { keeps } from './keeps'
+import { answers } from './answers'
+import { noServicing } from './noServicing'
+import { SERVICING } from './switches'
+import { CALL } from './where'
+import Frame from './Frame'
+import Overview from './Overview'
+import Leads from './Leads'
+import Clients from './Clients'
+import Client from './Client'
+import Calendar from './Calendar'
+import Pay from './Pay'
+import Team from './Team'
+import Messages from './Messages'
+import Carriers from './Carriers'
+import { Activity, Billing, Settings, Submit } from './Reused'
+import './shape.css'
+import './leads.css'
+import './over.css'
+import './clients.css'
+import './reused.css'
+import './team.css'
+import './agency.css'
+
+// The sample team is made on the real day, so it moves with the clock. What Eterna has about them is made when it's first asked for, after that.
+moveToSampleDay(sampleTracker())
+if (SERVICING) document.documentElement.dataset.servicing = 'on'   // reused.css and team.css hide its plan and its words without this
+else noServicing()
+setClock()
+const HOUSE = /[?&](teammember|agency)=house\b/.test(window.location.search)   // our own team: the only one with the agency's things
+samePay(HOUSE)
+keeps(HOUSE)
+answers(HOUSE)
+
+// P1293 — the new shape of the whole portal, on the sample only (/template?look=new). Same addresses as today; the ones that joined another
+// page go there. Nothing here is in the real portal: it's to click through first, then it gets built page by page.
+export default function ShapeApp() {
+  return (
+    <DataProvider impl={IMPL}>
+      <DeedstoneCallProvider>
+        <Routes>
+          <Route path="signup" element={<Signup />} />
+          <Route path="welcome" element={<Welcome />} />
+          <Route path="recruit/:who/:tab?/:at?" element={<RecruitPreview />} />
+          <Route path="d/:page" element={<Deedstone />} />
+          <Route path="dialer" element={<Navigate to={CALL} replace />} />
+          <Route element={<PreviewWho><IntroProvider><Frame /></IntroProvider></PreviewWho>}>
+            <Route index element={<Overview />} />
+            <Route path="leads/:id?" element={<Leads />} />
+            <Route path="clients" element={<Clients />} />
+            <Route path="clients/:id" element={<Client />} />
+            <Route path="calendar" element={<Calendar />} />
+            <Route path="pay" element={<Pay />} />
+            <Route path="team" element={<Team />} />
+            <Route path="carriers" element={<Carriers />} />
+            <Route path="messages" element={<Messages />} />
+            <Route path="activity" element={<Activity />} />
+            <Route path="billing" element={<Billing />} />
+            <Route path="settings" element={<Settings />} />
+            <Route path="submit" element={<Submit />} />
+            <Route path="request-service" element={<Navigate to="/clients" replace />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <CallSheets />
+        <DealHost />
+      </DeedstoneCallProvider>
+    </DataProvider>
+  )
+}
