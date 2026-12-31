@@ -31,7 +31,7 @@ const PHONE = who => [...AGENT(who), ['/agent/more', 'Account'], ...words('searc
 const PANEL = '[role="dialog"] h3'   // the person's page is open, with its parts on it
 const TEAMS = p => [
   ['/agent/team?tab=agents', 'Team, Agents'], ['/agent/team?tab=agents&saving=1', 'Team, Agents, Policies that need saving', '[data-saving-team]'], ...[['board', 'Leaderboard'], ['retention', 'Retention'], ['recruit', 'Recruiting']].map(([k, name]) => [`/agent/team?tab=${k}`, `Team, ${name}`, `[data-tab="${k}"]`]),
-  ['/agent/team?tab=settings', 'Team, Team settings'], ['/agent/team?tab=invite', 'Team, Invite'], ['/agent/pay?who=team', 'Pay, Team', '[data-pay-team]'], [`/agent/pay?who=${p.far}`, 'the pay of one person on the team', '[data-pay-lead]'],
+  ['/agent/team?tab=settings', 'Team, Team settings'], ['/agent/team?tab=invite', 'Team, Invite'], ['/agent/pay?who=team', 'Pay, Team', '[data-pay-team]'], [`/agent/pay?who=${p.eterna}`, 'the pay of one person from Eterna', '[data-pay-lead]'],
   [`/agent/team?tab=agents&person=${p.sent}`, 'a person who was sent a portal and has not agreed to share', PANEL], [`/agent/team?tab=agents&person=${p.blank}`, 'a person with nothing filled in', PANEL],
   [`/agent/team?tab=agents&person=${p.far}`, 'a person who is far along', PANEL],
   [`/agent/team?tab=agents&person=${p.early}`, 'a person who ticked chapters before saying the course started', PANEL],
@@ -426,7 +426,7 @@ export async function people(ctx) {
   good(await page(far, { info: { first: 'Robot', last: 'Far', street: '1 Test St', city: 'Austin', state: 'TX', zip: '78701', npn: '20010046' }, agreed_at: ago(2), agreed_words: 'Robot test', course: { at: ago(3), final: 'passed', list: chapters(12) } }), 'far along page')
   good(await page(early, { course: { at: ago(1), list: chapters(3) } }), 'early page')
   // P1289: the way the door adds somebody who's only in Eterna: set aside, with what they sold
-  good(await db.from('team_people').update({ out: 'eterna', eterna_new: ago(1), step: 'selling', program: 'Limitless', states: ['TX'] }).eq('id', eterna.person).eq('team_id', TEAM), 'from Eterna')
+  good(await db.from('team_people').update({ out: 'eterna', eterna_new: ago(1), eterna_seen: { contracting: ago(1) }, step: 'selling', program: 'Limitless', states: ['TX'] }).eq('id', eterna.person).eq('team_id', TEAM), 'from Eterna')
   good(await db.from('save_policies').insert({ team_id: TEAM, person_id: eterna.person, key: `RBW${run.id}`.toUpperCase(), num: `RB-W-${run.id}`, first: 'Robot Uma', last1: 'K', carrier: 'Americo', product: 'Robot Term', st: 'TX', ap: 1440, word: 'Active', cls: 'ok', cls_on: day(3), sold_on: day(9), times: 0, worst: 0 }), 'their policy')
   return { sent, blank: blank.person, far: far.person, early: early.person, eterna: eterna.person }
 }
