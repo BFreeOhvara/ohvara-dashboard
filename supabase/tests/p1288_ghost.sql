@@ -6,7 +6,7 @@ update public.app_settings set same_for_all = false where id = 1;   -- P1288: a 
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 
--- Lee owns Saint Imperial, Ross co-leads and has nothing of his own, Ben is on it, Cara only has a row on the list. Tess owns the test team.
+-- Lee owns Cedar House, Ross co-leads and has nothing of his own, Ben is on it, Cara only has a row on the list. Tess owns the test team.
 -- Olly is Ohvara's owner (an admin), Ada another admin, Vera a VA. Gus is the look-only account.
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email, 'old-hash-' || u.name,
@@ -47,7 +47,7 @@ insert into public.agent_team_settings (id) values (true) on conflict do nothing
 insert into public.agency_settings (id) values (true) on conflict do nothing;
 update public.agent_teams set active = false;
 insert into public.agent_teams (id, name, leader_id, created_by, kind, status, active, is_test, created_at) values
-  ('b1288000-0000-4000-8000-000000000001', 'Saint Imperial', pg_temp.id('0a'), pg_temp.id('0a'), 'house', 'active', true, false, now() - interval '1 year'),
+  ('b1288000-0000-4000-8000-000000000001', 'Cedar House', pg_temp.id('0a'), pg_temp.id('0a'), 'house', 'active', true, false, now() - interval '1 year'),
   ('b1288000-0000-4000-8000-000000000002', 'CC Test Agency', pg_temp.id('0f'), pg_temp.id('0f'), 'house', 'active', true, true, now() - interval '2 years');
 select public.agent_team_put(pg_temp.id('0a'), 'b1288000-0000-4000-8000-000000000001', 'leader', pg_temp.id('0a'));
 select public.agent_team_put(pg_temp.id('0c'), 'b1288000-0000-4000-8000-000000000001', 'admin', pg_temp.id('0a'));
@@ -110,7 +110,7 @@ select is(pg_temp.ask('0a', 'select public.ghost_open()::text') || pg_temp.ask('
 -- b. opened by a new password, for sign-ins from after it ----------------------------------------------------------------------------
 update auth.users set encrypted_password = 'a-new-one' where id = pg_temp.id('ee');
 select is(pg_temp.ask('ee', 'select public.ghost_open()::text'), 'true', 'b1 a new password opens it');
-select is(pg_temp.ask('ee', 'select public.team_page() #>> ''{team,name}'''), 'Saint Imperial', 'b2 and there''s the team');
+select is(pg_temp.ask('ee', 'select public.team_page() #>> ''{team,name}'''), 'Cedar House', 'b2 and there''s the team');
 select ok(pg_temp.ask('ee', 'select public.team_page()::text', now() - interval '1 minute') like 'NO 42501%' and pg_temp.ask('ee', 'select public.team_page()::text', null) like 'NO 42501%', 'b3 not on a sign-in from before, or one that doesn''t say when');
 select is(pg_temp.ask('ee', 'select public.my_pay()::text', now() - interval '1 minute'), null, 'b4 nor the pay page');
 select ok(not (select public.profile_sees_sample(p) from public.profiles p where id = pg_temp.id('ee')), 'b5 real is what it opens on');
