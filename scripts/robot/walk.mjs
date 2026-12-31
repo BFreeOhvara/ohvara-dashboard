@@ -426,7 +426,8 @@ export async function people(ctx) {
   good(await page(far, { info: { first: 'Robot', last: 'Far', street: '1 Test St', city: 'Austin', state: 'TX', zip: '78701', npn: '20010046' }, agreed_at: ago(2), agreed_words: 'Robot test', course: { at: ago(3), final: 'passed', list: chapters(12) } }), 'far along page')
   good(await page(early, { course: { at: ago(1), list: chapters(3) } }), 'early page')
   // P1289: the way the door adds somebody who's only in Eterna: set aside, with what they sold
-  good(await db.from('team_people').update({ out: 'eterna', eterna_new: ago(1), eterna_seen: { contracting: ago(1) }, step: 'selling', program: 'Limitless', states: ['TX'] }).eq('id', eterna.person).eq('team_id', TEAM), 'from Eterna')
+  // a last name of their own: a name like a Team Leader's stays off Team on Pay (P1286), and everybody else here has the run's word. clean.sql still finds it
+  good(await db.from('team_people').update({ name: 'Robot Eterna Kettle', out: 'eterna', eterna_new: ago(1), eterna_seen: { contracting: ago(1) }, step: 'selling', program: 'Limitless', states: ['TX'] }).eq('id', eterna.person).eq('team_id', TEAM), 'from Eterna')
   good(await db.from('save_policies').insert({ team_id: TEAM, person_id: eterna.person, key: `RBW${run.id}`.toUpperCase(), num: `RB-W-${run.id}`, first: 'Robot Uma', last1: 'K', carrier: 'Americo', product: 'Robot Term', st: 'TX', ap: 1440, word: 'Active', cls: 'ok', cls_on: day(3), sold_on: day(9), times: 0, worst: 0 }), 'their policy')
   return { sent, blank: blank.person, far: far.person, early: early.person, eterna: eterna.person }
 }
