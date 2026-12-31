@@ -41,4 +41,5 @@
 .e89-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
 .e89-in { gap: 6px; } .e89-in .tp-chip, .e89-quiet + p .tp-chip { margin-right: 6px; } .e89-in .t23-src, .e89-fresh { overflow-wrap: anywhere; }
 .e89-fresh { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+@media (max-width: 767.98px) { .t30t .t23-clear { min-height: 44px; } }
 @media (max-width: 767.98px) { .fx-tile.e89-came { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; padding: 12px 8px 12px 16px; } .e89-came .e89-x { grid-area: 1 / 2; align-self: start; margin-top: -6px; } .e89-came .fx-pillbtn { grid-area: 2 / 1; justify-self: start; min-height: 44px; } }
