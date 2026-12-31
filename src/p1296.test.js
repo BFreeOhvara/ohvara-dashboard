@@ -9,7 +9,7 @@ import { STATUS, WAY, colorOf, wayOf } from './template/shape/tones.js'
 import { bookOf, last12 } from './template/shape/book.js'
 import { KINDS, monthsOf } from './template/shape/months.js'
 import { swap } from './template/shape/look.js'
-import { LIVE, TRAINING, lineOf, nameOf } from './template/shape/where.js'
+import { lineOf } from './template/shape/where.js'
 import { SAMPLE_CLIENTS } from './template/data/index.js'
 import { sampleDeals } from './template/dealsSample1282.js'
 
@@ -41,8 +41,8 @@ test('the numbers list says what the real portal doesn’t have, and where it co
   for (const n of NUMBERS) assert.ok(n.what && n.from.length > 8, n.what)
 })
 
-test('one color, one meaning', () => {
-  const want = { hot: 'red', booked: 'blue', follow: 'yellow', sold: 'green', no_show: 'gray', not_interested: 'orange' }
+test('blue is the only color: red needs you, green is sold, everything else has a gray dot', () => {
+  const want = { hot: 'red', booked: 'blue', follow: 'gray', sold: 'green', no_show: 'gray', not_interested: 'gray' }
   for (const [k, c] of Object.entries(want)) assert.equal(STATUS[k], c, k)
   for (const [k, , c] of KINDS) assert.equal(c, STATUS[k], `the big chart says ${k} in the same color`)
   assert.equal(colorOf('nothing we know'), 'gray')
@@ -71,8 +71,7 @@ test('leads by month add up to the numbers next to it', () => {
   assert.equal(m.rows.length, m.names.length); assert.equal(m.total, m.rows.flat().reduce((a, b) => a + b, 0)); assert.deepEqual(m.rows.at(-1), [5, 2, 2, 1]); assert.equal(m.more, m.total - m.was)
 })
 test('the left menu lights the page you’re on, and Old / New knows the pages only one has', () => {
-  assert.deepEqual([lineOf('/'), lineOf('/leads', LIVE.split('?')[1]), lineOf('/calendar', TRAINING.split('?')[1]), lineOf('/clients/x'), lineOf('/team', '?tab=recruit', true), lineOf('/team', '', false), lineOf('/calls')], ['overview', 'live', 'training', 'clients', 'recruit', 'board', 'calls'])
-  assert.equal(nameOf('/calls'), 'Call log'); assert.equal(nameOf('/team', '', false), 'Leaderboard')
+  assert.deepEqual(['/', '/leads', '/calendar', '/clients/x', '/team', '/calls', '/carriers', '/messages'].map(lineOf), ['overview', 'leads', 'calendar', 'clients', 'team', 'outreach', 'pay', null])
   assert.match(swap('/calls', '?look=new&agency=house', 'old'), /^\/template\/leads\?look=old/)
   assert.doesNotMatch(swap('/leads', '?look=new&find=leads-3&live=1', 'old'), /find|live=/)
 })

@@ -61,3 +61,4 @@ html[data-look='new'], html[data-look='new'][data-theme='dark'], html[data-look=
   --rb-sold-o: var(--nl-acc); --rb-none-o: var(--nl-acc); --rb-follow-o: var(--nl-acc); --rb-no-o: var(--nl-acc); --rb-booked-o: var(--nl-acc);
   --rb-sold-oi: var(--nl-on); --rb-none-oi: var(--nl-on); --rb-follow-oi: var(--nl-on); --rb-no-oi: var(--nl-on); --rb-booked-oi: var(--nl-on);
 }
+html[data-look='new'] { --nl-mark-2: #a9ccf6; --nl-badge: #c2493a; }

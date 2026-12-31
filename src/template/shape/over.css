@@ -72,3 +72,4 @@ html[data-look='new'] .tp .nw-row.is-done .tp-av.tp-av.tp-av.tp-av { color: var(
   .nw-leg b, .nw-rank { font-size: 13px; }
   .nw-worked text { font-size: 12px; }
 }
+.nw-worked .is-line.is-no_show { stroke-dasharray: 2 6; }

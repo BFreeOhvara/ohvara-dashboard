@@ -19,7 +19,7 @@ export default function Worked({ m }) {
         <defs>{seen.map(k => <linearGradient key={k} id={`${id}${k}`} x1="0" x2="0" y1="0" y2="1" className={`nl-${KINDS[k][2]}`}><stop offset="0" stopColor="var(--b)" stopOpacity={k ? .1 : .24} /><stop offset="1" stopColor="var(--b)" stopOpacity="0" /></linearGradient>)}</defs>
         {Array.from({ length: max / step + 1 }, (_, k) => k * step).map(v => <g key={v}><path d={`M${L} ${y(v)}H${w}`} className="is-grid" /><text x={L - 10} y={y(v) + 4} textAnchor="end">{v}</text></g>)}
         {seen.map(k => <path key={k} d={`${curve(m.rows.map((r, j) => [x(j), y(r[k])]))}L${x(last)} ${base}L${x(0)} ${base}Z`} fill={`url(#${id}${k})`} />)}
-        {[...seen].reverse().map(k => <path key={k} d={curve(m.rows.map((r, j) => [x(j), y(r[k])]))} className={`is-line nl-${KINDS[k][2]}`} />)}
+        {[...seen].reverse().map(k => <path key={k} d={curve(m.rows.map((r, j) => [x(j), y(r[k])]))} className={`is-line is-${KINDS[k][0]} nl-${KINDS[k][2]}`} />)}
         {m.names.map((n, k) => <text key={n} x={x(k)} y={base + 20} textAnchor="middle" className={k === i ? 'is-at' : ''}>{n}</text>)}
         {seen.slice(0, 3).map((k, j) => <path key={k} d={curve(m.before.map((r, q) => [x(q), down(r[k])]))} className="is-was" style={{ opacity: [.5, .36, .24][j] }} />)}
         <text x={x(0)} y={all - 4}>the 8 months before</text>

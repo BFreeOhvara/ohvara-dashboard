@@ -4,7 +4,7 @@ import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
 import { dirname, posix } from 'node:path'
 import { KEEP, PEOPLE, asPerson, carry, changes, personAt, swap } from './template/shape/look.js'
 import { BOOK_TABS, bookOf, bookTab, payDays, payOf, slipOf } from './template/shape/book.js'
-import { CALL, LEAD_TABS, LISTS, TABS, leadsPlace, pageOf, tabOf, teamPlace } from './template/shape/where.js'
+import { CALL, LEAD_TABS, TABS, leadsPlace, lineOf, outreachFrom, outreachPlace, pageOf, teamPlace } from './template/shape/where.js'
 import { ASKS, CALLS, CONTEST, NEWS, ORDERS, TRAININGS, answerTo, carriersOf, trainingIn } from './template/shape/agency.js'
 import { RINGS, ringsFor } from './template/shape/rings.js'
 import { SERVICING } from './template/shape/switches.js'
@@ -82,23 +82,23 @@ test('Old / New goes to the same page', () => {
   assert.equal(q(swap('/more', '?look=old', 'new')).pathname, '/template')
   assert.match(asPerson('leader', '/leads', '?tab=hot&look=new&teammember=house', 'new'), /^\/template\/leads\?look=new&agency=house&tab=hot$/)
   assert.match(asPerson('recruit', '/leads', '?look=new', 'new'), /^\/template\/recruit\/day5\/today\?look=new/)
-  assert.deepEqual(PEOPLE.map(p => p.label), ['Agent', 'Team Leader', 'Recruit'])
+  assert.deepEqual(PEOPLE.map(p => p.label), ['Agent', 'New agent', 'Team Leader', 'Recruit'])
   assert.deepEqual([personAt('/', '?look=new&teammember=house'), personAt('/', '?look=new&agency=house'), personAt('/recruit/day5/today', '')], ['agent', 'leader', 'recruit'])
 })
 
 // ── The map ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test('today’s addresses open the page that has the same thing now', () => {
-  assert.deepEqual(TABS.map(t => t.label), ['Overview', 'Leads', 'Clients', 'Calendar', 'Pay', 'Team'])
-  assert.deepEqual([tabOf('/team', false), tabOf('/team', true), tabOf('/activity', true), tabOf('/billing', true), tabOf('/clients/sample-client-7'), tabOf('/leads/abc'), tabOf('/')], [null, 'team', null, null, 'clients', 'leads', 'overview'])
+  assert.deepEqual(TABS.map(t => t.label), ['Overview', 'Leads', 'Outreach', 'Clients', 'Calendar', 'Pay', 'Team', 'Activity'])
+  assert.deepEqual(['/team', '/activity', '/billing', '/calls', '/clients/sample-client-7', '/leads/abc', '/'].map(lineOf), ['team', 'activity', null, 'outreach', 'clients', 'leads', 'overview'])
   assert.deepEqual([pageOf('/leads/abc'), pageOf('/clients'), pageOf('/clients/abc'), pageOf('/billing/')], ['leads', 'clients', 'client', 'billing'])
-  assert.equal(leadsPlace(new URL(CALL, 'http://x').search).call, true)
-  assert.equal(leadsPlace(new URL(LISTS, 'http://x').search).lists, true)
+  assert.equal(outreachPlace(new URL(CALL, 'http://x').search).call, true)
+  assert.match(outreachFrom('?tab=outreach&show=calls'), /^\/outreach\?.*show=calls/); assert.match(outreachFrom('?tab=outreach&show=texts'), /^\/outreach/); assert.match(outreachFrom('?list=rl-1'), /^\/outreach\?.*list=rl-1/); assert.equal(outreachFrom('?tab=hot'), null)
   assert.equal(leadsPlace('?tab=hot').tab, 'hot')
-  assert.equal(leadsPlace('?tab=outreach&show=texts').lists, true)
+  assert.deepEqual(['?tab=booked', '?tab=list', ''].map(s => [leadsPlace(s).tab, leadsPlace(s).stand]), [['list', 'booked'], ['list', 'all'], ['all', 'all']])
   assert.equal(leadsPlace('?type=final_expense').type, 'final_expense')
   assert.deepEqual(['?stage=needs_attention', '?stage=working', '?stage=protected', '?closed=1&stage=closed', '?old=1', '?show=waiting', ''].map(bookTab), ['needs', 'waiting', 'force', 'closed', 'needs', 'waiting', 'all'])
   assert.deepEqual(['?tab=agents', '?tab=recruiting', '?tab=leaderboard', '?tab=board', ''].map(s => teamPlace(s).tab), ['agents', 'recruit', 'board', 'board', 'agents'])
-  assert.equal(LEAD_TABS.length, 7)
+  assert.equal(LEAD_TABS.length, 3)
 })
 
 // ── The same person says the same thing everywhere ────────────────────────────────────────────────────────────────────────────────────

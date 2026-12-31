@@ -5,7 +5,7 @@ const PAST = {   // [booked, follow up, sold, no show], Apr to Oct
   now: [[4, 3, 1, 1], [5, 4, 1, 2], [7, 4, 2, 1], [6, 5, 2, 2], [9, 6, 3, 1], [8, 5, 3, 2], [12, 7, 4, 2]],
   before: [[3, 2, 1, 1], [4, 2, 1, 1], [3, 3, 1, 1], [5, 3, 2, 1], [4, 4, 1, 2], [6, 3, 2, 1], [6, 5, 2, 1], [7, 5, 3, 1]],
 }
-export const KINDS = [['booked', 'Booked', 'blue'], ['follow', 'Follow up', 'yellow'], ['sold', 'Sold', 'green'], ['no_show', 'No show', 'gray']]
+export const KINDS = [['booked', 'Booked', 'blue'], ['follow', 'Follow up', 'gray'], ['sold', 'Sold', 'green'], ['no_show', 'No show', 'gray']]
 const NAMES = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']
 const sum = l => l.flat().reduce((a, b) => a + b, 0)
 export function monthsOf(by) {
