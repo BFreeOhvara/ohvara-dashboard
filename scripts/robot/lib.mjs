@@ -90,7 +90,7 @@ export async function make(run, kind, { as = kind, account = true } = {}) {
   if (AGENTS[kind]) {
     await read(db.rpc('agent_team_put', { p_agent: who.id, p_team: TEAM, p_how: 'admin', p_by: TEST_AGENT }), 'team')
     if (kind === 'leader') await read(db.from('agent_team_members').update({ role: 'leader' }).eq('agent_id', who.id).eq('team_id', TEAM), 'leader')
-    if (kind !== 'empty') await read(db.from('athena_people').insert({ agent_id: who.id, is_on: true, cap_cents: 20 }), 'Athena')
+    if (kind !== 'empty') await read(db.from('athena_people').upsert({ agent_id: who.id, is_on: true, cap_cents: 20 }), 'Athena')
   }
   if (kind === 'full') await fill(run, who)
   return who

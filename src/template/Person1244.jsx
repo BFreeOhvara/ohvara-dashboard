@@ -51,6 +51,8 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
   // P1246: a recruit with a portal has one list, the seven steps in it. The Tracker's own list and its Move button step aside.
   const portal = !!p?.portal && !!api?.portal && !p.out
   const ready = portal && missingFor(p, rules).length === 0
+  // P1289: already licensed and nobody made them a portal link yet, like most people from Eterna: their step and their numbers come first, the way in is at the end
+  const lic = who.view === 'lic', mate = portal && lic && !p.path_link
   const result = !!p && wantsResult(p)
   const to = p ? nextStep(p.step) : null
   const left = list?.now.length || 0
@@ -63,9 +65,8 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'failed' }, `${first} is back at Studying`)}>Failed</button>
     <button type="button" className="tp-btn ov-ghost" disabled={busy} onClick={() => change({ result: 'no_show' }, `${first} is back at Studying`)}>Didn’t show</button>
   </> : to && !portal ? <button type="button" className={left ? 'tp-btn ov-ghost' : 'tp-primary fx-accent'} disabled={busy} onClick={() => change({ step: to }, `${first} moved to ${stepWord(to)}`)} data-move={to}>Move to {stepWord(to)}<ArrowRight size={15} aria-hidden="true" /></button> : null
-  const sub = [leader ? leaderWord(a || { leader: true }, house) : portal ? 'Getting licensed' : p ? `${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}` : null, from,
+  const sub = [leader ? leaderWord(a || { leader: true }, house) : portal && !mate ? 'Getting licensed' : p ? `${stepWord(p.step)}${p.step_at ? ` · day ${Math.max(0, daysSince(p.step_at))}` : ''}` : null, from,
     a ? `last active ${a.last_active ? ago(a.last_active).toLowerCase() : 'not yet'}` : numbers.length ? 'WhatsApp, no portal account' : null].filter(Boolean).join(' · ')
-  const lic = who.view === 'lic'
   const part = (name, draw) => <Part key={name} name={name} of={who.row || who.id}>{draw}</Part> // one that fails says so in its own place
   const money = part('sales', () => (a || numbers.length > 0 || p?.sales || p?.stats || p?.step === 'selling') && <Numbers who={who} d={d} rules={rules} />)
   const saving = part('policies that need saving', () => (extra?.keeps ? extra.keeps(who, row && <PersonSaving person={row.id} />) : row && <PersonSaving person={row.id} />))
@@ -118,7 +119,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
           <a className="tp-btn ov-ghost" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>
           <a className="tp-btn ov-ghost" href={`sms:${tel}`}><MessageSquare size={15} aria-hidden="true" />Text</a>
         </div>}
-        {portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, eterna, saving] : lic ? [saving, money, eterna, calls, needs, cars, path] : [course, needs, path, cars, money, calls, eterna, saving]}
+        {mate ? [saving, money, eterna, calls, cars, their, forms] : portal ? [forms, their, course, ready ? null : part('what’s in the way', () => p.step === 'studying' && !failedExam(p) && <Studying key={`s${p.id}`} p={p} busy={busy} change={change} />), cars, money, calls, eterna, saving] : lic ? [saving, money, eterna, calls, needs, cars, path] : [course, needs, path, cars, money, calls, eterna, saving]}
 
         {portal && told}
         {part('who’s handling them', () => p && <section className="t23-sec" aria-labelledby="t23-hand"><h3 id="t23-hand">Who’s handling {first}</h3>
