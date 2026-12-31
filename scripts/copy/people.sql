@@ -13,6 +13,17 @@ begin
   return p_id;
 end $$;
 
+-- An account that only looks (P1288), with its real side open, as if somebody had set its new password. Nobody knows that password: sign in with a one-time link.
+create or replace function copy.looks(p uuid) returns void language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if to_regprocedure('public.ghost_arm(uuid)') is null then return; end if;   -- an older copy
+  perform ghost_arm(p);
+  update auth.users set encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf', 4)) where id = p;
+  update ghost_keys set armed_at = now() - interval '1 minute' where profile_id = p;
+  update profiles set ghost_real_at = now() where id = p;
+  insert into athena_people (agent_id, is_on) values (p, true) on conflict (agent_id) do update set is_on = true, solo = false, team_id = null;
+end $$;
+
 -- 555-01xx in thirty area codes: three thousand numbers nobody has
 create or replace function copy.phone(i int) returns text language sql immutable as $$
   select '+1' || (array[205,210,214,303,305,312,404,407,480,501,502,512,513,602,615,702,704,713,770,801,803,813,816,832,843,901,904,915,919,972])[1 + (i / 100) % 30] || '55501' || lpad((i % 100)::text, 2, '0')

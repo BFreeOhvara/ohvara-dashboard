@@ -10,6 +10,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store } from './core.ts'
 import { pdbRegistry } from './registry.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
@@ -52,4 +53,4 @@ const registry = pdbRegistry({
   url: Deno.env.get('NIPR_PDB_URL'),
 })
 
-Deno.serve(req => handle(req, store, registry))
+Deno.serve(lookOnly(req => handle(req, store, registry)))

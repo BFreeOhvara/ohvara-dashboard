@@ -7965,7 +7965,7 @@ const HELP = [
 		when: (c) => c.deals,
 		q: "How do I submit a deal?",
 		words: "submit deal sale sold post whatsapp discord leaderboard ap annual premium win approved waiting carrier",
-		a: (c) => say(`Tap Submit a deal on ${homeName(c)} or Leads. Start typing the name and tap the right person, or just type somebody new. Add the AP, the carrier and the first draft date, then Submit.`, typeof c.deals === "string" ? `It counts right away and we post it to ${c.deals} for you, without the client’s name.` : "It counts on your team’s leaderboard right away.")
+		a: (c) => say(`Tap Submit a deal on ${homeName(c)} or Leads. Start typing the name and tap the right person, or just type somebody new. Add the AP, the carrier and the first draft date, then Submit.`, typeof c.deals === "string" ? `It counts right away and we post it to ${c.deals} for you, without the client’s name.` : c.alone ? "It’s with your sales right away, and under Your deals." : "It counts on your team’s leaderboard right away.")
 	},
 	{
 		id: "dealwait",
@@ -8307,7 +8307,8 @@ const faqFor = (f) => {
 		house: !!f?.team,
 		portal: !!f?.portal,
 		member: !!f?.on_team,
-		deals: !!f?.deals
+		deals: !!f?.deals,
+		alone: !!f?.alone
 	};
 	const mine = new Set(HELP.filter((h) => h.her).map((h) => h.id));
 	return helpFor(c).filter((h) => mine.has(h.id)).map((h) => [h.q, h.a]);

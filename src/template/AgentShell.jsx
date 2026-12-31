@@ -36,6 +36,7 @@ import { DealHost } from './SubmitDeal1282'
 import { IntroProvider } from '../components/agent/intro/IntroPlayer'
 import { ArrivalGetApp } from '../components/shared/ArrivalGetApp'
 import { ServicingGate } from './Products955'
+import { OnlyLooks } from '../components/agent/OnlyLooks'
 
 // P956: no payments inside the phone app (P775 rule). Billing there is one line: it's managed on the website.
 function NativeBilling() {
@@ -64,6 +65,8 @@ export default function AgentShell({ account }) {
   const live = useMemo(() => ({ ...account, view: { mode, canPreview, setView } }), [account, mode, canPreview, setView])
   return (
     <AccountProvider value={live}>
+      {/* P1288: only for an account that only looks */}
+      <OnlyLooks real={real} />
       <DataProvider key={mode} impl={real ? REAL : null}>
         <NoteProvider>
           {/* P916: every Call in the agent portal goes through Kinward (one call sheet for the whole portal). */}

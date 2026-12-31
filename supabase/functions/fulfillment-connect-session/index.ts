@@ -10,6 +10,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store } from './core.ts'
 import { stripeClient } from '../_shared/fulfillmentPayouts.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const KEY = Deno.env.get('STRIPE_SECRET_KEY') || ''
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
@@ -33,7 +34,7 @@ const store: Store = {
   },
 }
 
-Deno.serve(req => handle(req, store, stripeClient(KEY), {
+Deno.serve(lookOnly(req => handle(req, store, stripeClient(KEY), {
   configured: !!KEY,
   publishableKey: Deno.env.get('STRIPE_PUBLISHABLE_KEY') || null,
-}))
+})))

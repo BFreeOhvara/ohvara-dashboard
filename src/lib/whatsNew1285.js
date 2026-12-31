@@ -5,13 +5,14 @@
 //   at    when it went live, Central time
 //   has   who has it. Never typed in as a name: 'everyone', 'vas' (our VAs), or the name of its switch. The server reads the switch itself
 //         (admin_whats_new, migration 410: ours, sheet, pay, retention, saving, deals, eterna, forms, handbook, ideas, athena, asks, path, own,
-//         news, licensed, delete, charges), so the row is right by itself when a switch changes. A new switch gets its line there first.
+//         news, licensed, delete, charges; and same, migration 415), so the row is right by itself when a switch changes. A new switch gets its line there first.
 //   to    the page that shows it with sample information, as an address under /template
 //   see   only when it's further down that page: the words it starts with there. The page brings it into view (template/LookBack1285.jsx)
 //   name  what it's called on the page; text = one plain sentence
 // No React, no imports: it runs under node --test (src/p1285.test.js checks every row).
 export const WHATS_NEW = [
-  { id: 'eterna-all', at: '2026-12-30T16:45-06:00', has: 'eterna', to: '/team?agency=house&tab=agents&eterna=on', name: 'Everybody in Eterna', text: 'Everyone there is on the Agents list, with their contracts, every policy and what they submitted.' },
+  { id: 'eterna-all', at: '2026-12-30T20:30-06:00', has: 'eterna', to: '/team?agency=house&tab=agents&eterna=on', name: 'Everybody in Eterna', text: 'Everyone there is on the Agents list, with their contracts, every policy and what they submitted.' },
+  { id: 'same', at: '2026-12-30T19:00-06:00', has: 'same', to: '/?deals=alone', name: 'Everybody starts with the same', text: 'A new team, or an agent on their own, has Athena and Submit a deal from the first day.' },
   { id: 'pay-eterna', at: '2026-12-30T04:30-06:00', has: 'pay', to: '/pay?pay=real', name: 'Pay fills itself', text: 'Comp levels, products and payments come from Eterna, and nearly every carrier has a number now.' },
   { id: 'ask-eterna', at: '2026-12-29T21:10-06:00', has: 'handbook', to: '/?a1235=h-ask', name: 'Athena asks Eterna', text: 'When it isn’t in her notes, she asks, and the answer comes back in the same chat with the page it’s from.' },
   { id: 'charges', at: '2026-12-29T18:32-06:00', has: 'charges', to: '/settings?set=account', see: 'Delete', name: 'No charges after a delete', text: 'Deleting an account stops every charge first, and says so before they do it.' },

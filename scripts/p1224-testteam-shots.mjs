@@ -15,7 +15,7 @@ await Promise.all([['desktop', 1440, 900], ['phone', 390, 844]].flatMap(v => ['l
   await p.waitForSelector('[data-test-team]'); await p.waitForTimeout(900)
   const m = await p.evaluate(() => { const bs = [...document.querySelectorAll('[data-test-team] button')].map(e => { const r = e.getBoundingClientRect(); return { t: e.innerText, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), cut: e.scrollWidth > e.clientWidth } }); return { bs, side: document.scrollingElement.scrollWidth - innerWidth } })
   ok(`${n} no sideways scroll`, m.side <= 0); ok(`${n} two equal buttons`, m.bs.length === 2 && m.bs[0].w === m.bs[1].w && m.bs[0].y === m.bs[1].y && m.bs.every(x => !x.cut && x.h >= 32), JSON.stringify(m.bs))
-  await p.click('[data-test-team] button:has-text("answers first")'); await p.waitForSelector('[data-tt-said]'); ok(`${n} says who answered`, /Casey Rivers answered/.test(await p.textContent('[data-tt-said]')))
+  await p.click('[data-test-team] button:has-text("Answer one for them")'); await p.waitForSelector('[data-tt-said]'); ok(`${n} says who answered`, /Casey Rivers answered/.test(await p.textContent('[data-tt-said]')))
   await p.screenshot({ path: `${OUT}/${n}.png` })
   await p.click('[data-test-team] button:has-text("Reset test team")'); await p.waitForTimeout(400); ok(`${n} reset clears it`, !(await p.$('[data-tt-said]'))); ok(`${n} no errors`, !errs.length, errs.join('|'))
   await p.close()

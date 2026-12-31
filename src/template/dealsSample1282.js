@@ -11,17 +11,18 @@ const seed = () => [
 function sampleApi() {
   const q = new URLSearchParams(globalThis.window?.location?.search || '')
   let rows = q.get('deals') === 'none' ? [] : seed()
-  const wa = q.get('wa') !== 'off'                                        // ?wa=off: a team the bot doesn't post for sees its exact message
+  const alone = q.get('deals') === 'alone'                                 // ?deals=alone (P1288): an agent with no team
+  const wa = !alone && q.get('wa') !== 'off'                                        // ?wa=off: a team the bot doesn't post for sees its exact message
   const wait = async () => { await new Promise(r => setTimeout(r, 220)); if (globalThis.navigator?.onLine === false) throw Object.assign(new Error('No connection'), { offline: true }) }
-  const out = d => ({ lead_id: null, policy_id: null, to_service: false, ...structuredClone(d), whatsapp_text: d.draft ? waText(d, NAME) : null })
-  const posting = d => ({ ...d, status: 'approved', at: new Date().toISOString(), discord: 'posting', whatsapp: wa ? 'posting' : 'off', till: Date.now() + 5000 })
+  const out = d => ({ lead_id: null, policy_id: null, to_service: false, ...structuredClone(d), whatsapp_text: d.draft && !alone ? waText(d, NAME) : null })
+  const posting = d => ({ ...d, status: 'approved', at: new Date().toISOString(), discord: alone ? 'off' : 'posting', whatsapp: wa ? 'posting' : 'off', till: Date.now() + 5000 })
   // Both posts land a few seconds later, like the bot does it.
-  const now = d => { if (d.till && Date.now() > d.till) Object.assign(d, { discord: 'posted', whatsapp: wa ? 'posted' : 'off', till: 0 }); return d }
+  const now = d => { if (d.till && Date.now() > d.till) Object.assign(d, { discord: alone ? 'off' : 'posted', whatsapp: wa ? 'posted' : 'off', till: 0 }); return d }
   const one = id => { const d = rows.find(x => x.id === id); if (!d) throw Object.assign(new Error('That deal isn’t there any more'), { code: 'P0002' }); return now(d) }
   const put = d => { rows = [d, ...rows.filter(x => x.id !== d.id)]; return out(d) }
   return {
     list: async () => ({ on: q.get('deals') !== 'off' && ['deals', 'teammember', 'agency'].some(k => q.has(k)),   // like the real one: only on a team it's on for
-      name: NAME, servicing: false, discord: true, whatsapp: wa, deals: rows.map(d => out(now(d))), sheets: [] }),
+      name: NAME, team: !alone, servicing: false, discord: !alone, whatsapp: wa, deals: rows.map(d => out(now(d))), sheets: [] }),
     get: async id => out(one(id)),
     submit: async (id, p) => { await wait(); const had = rows.find(x => x.id === id); if (had) return { ...out(had), again: true }; const d = { ...p, id, created_at: new Date().toISOString() }; return put(p.approved ? posting(d) : { ...d, status: 'waiting', at: null, discord: 'waiting', whatsapp: wa ? 'waiting' : 'off' }) },
     approved: async (id, draft) => { await wait(); return put(posting({ ...one(id), draft })) },

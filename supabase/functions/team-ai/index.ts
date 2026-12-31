@@ -20,6 +20,7 @@ import { isCron } from '../_shared/cronAuth.ts'
 import { handle, tick } from './core.js'
 import { hook, dueCalls, callNow, setup } from './calls.js'
 import { vcard } from '../_shared/athenaCall1228.js'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const service = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -60,7 +61,7 @@ const call = async (body: unknown) => {
   }
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const q = new URL(req.url).searchParams
   if (req.method === 'GET' && q.has('card')) {
@@ -98,4 +99,4 @@ Deno.serve(async req => {
     if (!x?.shown) console.error('[team-ai]', x?.raw || x?.message || e)
     return json({ error: x?.shown ? x.message : 'That didn’t work. Try again.', code: x?.code }, 400)
   }
-})
+}))

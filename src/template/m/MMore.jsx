@@ -7,6 +7,7 @@ import { useAccount, useNote, initials } from '../kit'
 import { avatarHue } from '../avatarHue'
 import { SpendSliders } from '../PlanBuilder'
 import { LiveSwitchPanel } from '../LiveToggle'
+import ViewToggle from '../ViewToggle'
 import { dailyTotal, openSlotsPerWeek, spendOk, planOf, bandOf } from '../spendPlan'
 import { usd } from '../motion'
 import { paths, isTemplateAddress } from '../paths'
@@ -58,6 +59,9 @@ export default function MMore() {
         <span className="tp-grow"><b>{account.name}</b><small>{roleLabel(teamTab)}</small></span>
         <button type="button" className="mx-ib is-soft" aria-label={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}</button>
       </section>
+
+      {/* P1288: real or sample, only for an account that only looks */}
+      <ViewToggle phone />
 
       {/* P1126: the live-transfer switch, in place (not a link to Settings) */}
       <section className="mx-card"><LiveSwitchPanel /></section>

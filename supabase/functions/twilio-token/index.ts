@@ -22,6 +22,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isLockedSelfSignup, LOCKED_MESSAGE } from '../_shared/portalAccess.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -80,7 +81,7 @@ async function buildAccessToken(opts: {
   return `${signingInput}.${b64urlBytes(new Uint8Array(sig))}`
 }
 
-Deno.serve(async (req) => {
+Deno.serve(lookOnly(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -140,4 +141,4 @@ Deno.serve(async (req) => {
   return new Response(JSON.stringify({ token, identity: user.id }), {
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
-})
+}))

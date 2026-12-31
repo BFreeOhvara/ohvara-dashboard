@@ -3,7 +3,7 @@ import { eternaWord } from './doorPolicies1240.js'
 import { dollars, lostOf } from './saving1240.js'
 import { looksLike } from './names1289.js'
 
-// P1289 — everybody in Eterna, on the Agents page. e = team_tracker()'s `eterna` (migration 414), null where Eterna updates are off.
+// P1289 — everybody in Eterna, on the Agents page. e = team_tracker()'s `eterna` (migration 416), null where Eterna updates are off.
 // The people in it came in by themselves and quietly: they're never in teamPeople(), so no count, status, filter, off-track number or team
 // size has them. They have their own rows here until a leader taps Follow them, or they sign up.
 

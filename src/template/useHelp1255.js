@@ -36,15 +36,15 @@ export function useHelp(phone = false) {
   const { has, serve } = useProducts(), leads = has('leads'), serveOpen = useServicingOpen()
   const { show: leader, kind, member, loading } = useTeamTab()
   const { on: sheets } = useCallSheets(), { on: her, data: herData } = useAthena35(), teamAthena = useTeamAthenaOn()
-  const dl = useDeals(), deals = dl.on && (placesOf(dl) || true)
+  const dl = useDeals(), deals = dl.on && (placesOf(dl) || true), alone = dl.on && dl.team === false
   const news = useNews(false, on), saving = !!useMySaving(on).data, old = !!useOldPolicies(on).data, pay = usePayOn()
   const retention = useRetentionOn(on && kind === 'house').data || null // P1270: 'team' | 'own'
   const own = useMyStep().on, asks = useTrackerAsks()
   const { on: newsOn, recruits } = news
   const house = kind === 'house', athena = her ? 'all' : teamAthena ? 'team' : null
   const ideas = her && !!herData?.ideas, eterna = her && !!herData?.thumbs, theirs = !!asks.home?.own
-  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
-    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, athena, eterna, ideas, saving, old, pay, retention, theirs, own])
+  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
+    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, theirs, own])
   return { on, list }
 }
 // What the box in Help finds, best first; with nothing typed, everything in its groups: [[title, rows]].

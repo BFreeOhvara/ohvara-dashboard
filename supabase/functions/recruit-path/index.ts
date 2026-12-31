@@ -10,6 +10,7 @@ import { handle, makeAccount, originOk } from './core.js'
 import { overLimit } from '../_shared/rateHit.ts'
 import { passwordSession } from '../_shared/signedIn.ts'
 import { isCron } from '../_shared/cronAuth.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const service = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -25,7 +26,7 @@ const rpcOf = (db: any) => async (fn: string, args: Record<string, unknown> = {}
   return data
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   const origin = req.headers.get('origin')
   const headers = { 'Access-Control-Allow-Origin': origin && originOk(origin) ? origin : 'https://portal.ohvara.com', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Cache-Control': 'no-store', Vary: 'Origin' }
@@ -81,4 +82,4 @@ Deno.serve(async req => {
     if (!x?.shown) console.error('[recruit-path]', x?.raw || x?.message || String(e))
     return json({ error: x?.shown ? x.message : 'That didn’t work. Try again in a minute.', code: x?.code }, 400)
   }
-})
+}, b => ['look', 'form_pic', 'leader_file', 'agent_look', 'file', 'back_file'].includes(b?.action)))

@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js'
 import Anthropic from 'npm:@anthropic-ai/sdk'
 import { isLockedSelfSignup, LOCKED_MESSAGE } from '../_shared/portalAccess.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 // Prompt 728 — a carrier's policyholder service hours, so Book a call only
 // offers times the carrier the client is leaving is open (the Fulfillment
@@ -188,7 +189,7 @@ async function lookup(name: string, aliases: string[], model: string) {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(lookOnly(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
 
@@ -281,7 +282,7 @@ Deno.serve(async (req) => {
     carrier: strip(saved), looked_up: true, error,
     ...(isAdmin ? { model: result.model, usage: result.usage, note: typeof checked === 'string' ? null : checked.note, raw: result.answer ?? null } : {}),
   })
-})
+}))
 
 function strip(c: any) {
   if (!c) return c

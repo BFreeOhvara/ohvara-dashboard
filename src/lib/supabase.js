@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { Capacitor } from '@capacitor/core'
 import { guardedFetch } from './deviceGuard'
+import { lookFetch } from './onlyLooks1288'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -40,7 +41,8 @@ const authStorage = {
 }
 
 // P1172: every answer passes through guardedFetch, which spots the "signed in on another device" 401 (lib/deviceGuard).
+// P1288: and through lookFetch, which only does something for an account that only looks.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { storage: authStorage },
-  global: { fetch: guardedFetch((...a) => fetch(...a)) },
+  global: { fetch: guardedFetch(lookFetch((...a) => fetch(...a))) },
 })

@@ -9,6 +9,7 @@
 // CALLER_ID_TWILIO_AUTH_TOKEN (already set).
 import { createClient } from 'npm:@supabase/supabase-js'
 import { verifyAction, Refusal, type VerifyApi, type VerifyStore } from '../_shared/cellVerify.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const SID = Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
 const TOKEN = Deno.env.get('CALLER_ID_TWILIO_AUTH_TOKEN')
@@ -37,7 +38,7 @@ const api: VerifyApi = async (path, params) => {
   return { status: res.status, data: await res.json().catch(() => ({})) }
 }
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405)
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')
@@ -56,4 +57,4 @@ Deno.serve(async req => {
     console.error('cell-verify', (e as Error).message)
     return json({ error: 'Something went wrong. Try again.' }, 500)
   }
-})
+}))

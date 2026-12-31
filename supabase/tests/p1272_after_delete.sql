@@ -1,6 +1,7 @@
 -- p1272_after_delete — pgTAP checks for 407: nobody is charged after they delete, and a client between two policies stays protected and gets an agent.
 -- RUN: `npm run test:sql -- supabase/tests/p1272_after_delete.sql` (PGlite, in memory). Never against live.
 begin;
+update public.app_settings set same_for_all = false, delete_stops_charges = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 alter default privileges grant select on tables to authenticated, service_role;     -- for the scratch tables below

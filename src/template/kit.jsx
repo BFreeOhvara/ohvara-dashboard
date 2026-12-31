@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { X, Check, ArrowLeft, AlertCircle } from 'lucide-react'
+import { X, Check, ArrowLeft, AlertCircle, Eye } from 'lucide-react'
 import { useStretchPill } from '../hooks/useStretchPill'
 import { useFitTabs, MoreTab } from './m/FitTabs'
 import { usePhone } from './m/phone'
@@ -9,6 +9,7 @@ import { hueFor, avatarHue, isSupportPerson } from './avatarHue'
 import { SupportAvatar } from '../components/ui/SupportAvatar'
 import { useExit, still } from './motion'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
+import { LOOK_ONLY, onLookNo, ownWords } from '../lib/onlyLooks1288'
 
 // Small pieces every template screen shares. Drawers, modals and the note are portaled to document.body: the
 // page ease-in wrapper keeps a transform, which would pin position: fixed to the wrapper instead of the window.
@@ -28,17 +29,19 @@ export function AccountProvider({ value, children }) {
 
 export function NoteProvider({ children }) {
   const [note, setNote] = useState(null)
-  const say = useCallback((text, bad = false) => setNote({ text, bad, k: Date.now() }), [])
+  const say = useCallback((text, bad = false) => ownWords(() => setNote({ text, bad, k: Date.now() })), [])
+  // P1288: an account that only looks tapped something that would save, send, call or message. That sentence, not the button's own.
+  useEffect(() => onLookNo(() => setNote({ text: LOOK_ONLY, look: true, k: Date.now() })), [])
   const show = useMemo(() => Object.assign(text => say(text), { bad: text => say(text, true) }), [say])
   useEffect(() => {
     if (!note) return undefined
-    const t = setTimeout(() => setNote(null), note.bad ? 6000 : 3200) // longer when there's something to do about it
+    const t = setTimeout(() => setNote(null), note.bad || note.look ? 6000 : 3200) // longer when there's something to do about it
     return () => clearTimeout(t)
   }, [note])
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {note && createPortal(<div className={`tp tp-note-toast${note.bad ? ' is-bad' : ''}`} role={note.bad ? 'alert' : 'status'} key={note.k}>{note.bad ? <AlertCircle size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}{note.text}</div>, document.body)}
+      {note && createPortal(<div className={`tp tp-note-toast${note.bad ? ' is-bad' : ''}`} role={note.bad ? 'alert' : 'status'} key={note.k}>{note.look ? <Eye size={16} aria-hidden="true" /> : note.bad ? <AlertCircle size={16} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}{note.text}</div>, document.body)}
     </ToastCtx.Provider>
   )
 }

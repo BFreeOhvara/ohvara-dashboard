@@ -1,5 +1,5 @@
 -- P1289. Everybody in Eterna is in Ohvara, with all their numbers: whoever is on Contracting, in Onboarding (never an Invalid one) or on a policy gets a row on the
--- Agents page by itself. Add-only. Undo: supabase/undo/414_undo.sql
+-- Agents page by itself. Add-only. Undo: supabase/undo/416_undo.sql
 --
 -- They come in quietly: out = 'eterna'. Everything that emails, texts, reminds, asks, alerts or counts a team already goes by "out is null", so none of it sees them.
 -- That stays so until a leader taps "Follow them" or they sign up. Submitted and Retention count them. Comp level is never on a row here (see pay_*).
@@ -199,7 +199,7 @@ begin
     -- an account that hasn't confirmed its email yet: the question says so
     'open', coalesce((select jsonb_agg(p.id) from team_people p where p.team_id = p_team and p.out is null and p.agent_id is not null and p.email is not null and account_email(p.agent_id) is null), '[]'::jsonb),
     -- how many came in with the first read, once, until each leader closes it
-    'came', case when d.came is not null and not coalesce(d.came -> 'seen' ? me::text, false) and (d.came ->> 'at')::timestamptz > now() - interval '30 days' then
+    'came', case when not is_ghost(me) and d.came is not null and not coalesce(d.came -> 'seen' ? me::text, false) and (d.came ->> 'at')::timestamptz > now() - interval '30 days' then
         nullif((select count(*) from team_people where team_id = p_team and eterna_new between (d.came ->> 'at')::timestamptz - interval '1 minute' and (d.came ->> 'at')::timestamptz + interval '2 days'), 0) end,
     'people', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', q.id, 'name', q.name, 'npn', q.npn, 'email', q.email, 'step', q.step, 'program', q.program, 'states', cardinality(q.states), 'done', (select count(*) from jsonb_array_elements(q.carriers) c where c ->> 'status' = 'Completed'),
           'sent', (select count(*) from jsonb_array_elements(q.carriers) c where c ->> 'status' in ('Sent to Producer', 'Sent to Carrier')), 'part', (select jsonb_agg(c ->> 'name') from jsonb_array_elements(q.carriers) c where c ->> 'status' = 'Partial'), 'status', q.eterna ->> 'status', 'at', q.eterna ->> 'at', 'moved', q.moved_on, 'sold', q.last_on, 'gone', q.eterna_gone, 'only', case when not q.eterna_seen ? 'contracting' and q.last_on is null then true end,
@@ -218,7 +218,7 @@ begin
 end $$;
 -- follow: they're on the team's list like everybody else from now on. off: they stay off. quiet: undo of either.
 create or replace function public.eterna_set(p_id uuid, p_what text) returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare tid uuid := team_tracker_scope(); me uuid := auth.uid(); who text; p team_people;
+declare ghost_ boolean := public.ghost_guard(); tid uuid := team_tracker_scope(); me uuid := auth.uid(); who text; p team_people;
 begin
   perform pg_advisory_xact_lock(hashtext('team_people:' || tid));
   select * into p from team_people where id = p_id and team_id = tid for update;
@@ -244,7 +244,7 @@ begin
   return jsonb_build_object('ok', true, 'id', p.id);
 end $$;
 create or replace function public.eterna_line_seen() returns void language plpgsql security definer set search_path to 'public' as $$
-declare tid uuid := team_tracker_scope();
+declare ghost_ boolean := public.ghost_guard(); tid uuid := team_tracker_scope();
 begin
   update door_teams set came = jsonb_set(came, '{seen}', coalesce(came -> 'seen', '[]'::jsonb) || to_jsonb(auth.uid()::text)) where team_id = tid and came is not null and not coalesce(came -> 'seen' ? auth.uid()::text, false);
 end $$;
@@ -262,7 +262,7 @@ create or replace function public.door_for(p_team uuid) returns jsonb language s
       'options', jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', o.id, 'name', o.name, 'left', case when o.gone then true end, 'typed', case when o.typed then true end, 'end', right(o.npn, 4))) order by o.gone, o.name, o.npn))) j
       from o group by o.ask, o.nm, o.which, o.pages) z), '[]'::jsonb)) end from door_teams d where d.team_id = p_team $$;
 create or replace function public.door_ask_answer(p_ask uuid, p_person uuid) returns jsonb language plpgsql security definer set search_path to 'public' as $$
-declare tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person; ids uuid[]; two boolean; nobody boolean;
+declare ghost_ boolean := public.ghost_guard(); tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person; ids uuid[]; two boolean; nobody boolean;
 begin
   perform pg_advisory_xact_lock(hashtext('team_people:' || tid));   -- P1264
   select * into a from door_asks where id = p_ask and team_id = tid for update;
@@ -506,17 +506,4 @@ begin
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f);
   end loop;
   grant execute on function public.eterna_person(uuid), public.eterna_set(uuid, text), public.eterna_line_seen() to authenticated;   -- each checks that it's a leader of that team
-end $do$;
-
--- 9. An account that only looks (P1288) ---------------------------------------------------------------------------------------------------------------
--- It saves nothing here either, and the one line for leaders isn't for it. This is for when that change is in already; if it comes later, its own list has these.
-do $do$
-declare f text; s text;
-begin
-  if to_regprocedure('public.ghost_guard()') is null then return; end if;
-  foreach f in array array['public.eterna_set(uuid,text)', 'public.eterna_line_seen()', 'public.door_ask_answer(uuid,uuid)'] loop
-    select prosrc into s from pg_proc where oid = f::regprocedure; continue when position('public.ghost_guard()' in s) > 0;
-    execute replace(pg_get_functiondef(f::regprocedure), s, regexp_replace(s, '^(\s*declare)\M', '\1 ghost_ boolean := public.ghost_guard();', 'i'));
-  end loop;
-  execute replace(pg_get_functiondef('public.eterna_people_json(uuid)'::regprocedure), $a$'came', case when d.came is not null$a$, $b$'came', case when not public.is_ghost(me) and d.came is not null$b$);
 end $do$;

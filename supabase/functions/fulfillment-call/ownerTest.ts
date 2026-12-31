@@ -1,6 +1,6 @@
 // fulfillment-call, P1279 — "Tests that need you" (Admin): one tap by the person whose test it is, and their own phone rings.
 //   test_ready   could it go right now? Rings nobody. Asks Twilio whether the robot's number is still ours and still answers by itself.
-//   test_call    I'm ready: the same Call an agent makes (agentCall.ts ringAgent, then help-voice), from Test Agent to the robot.
+//   test_call    I'm ready: the same Call an agent makes (agentCall.ts ringAgent, then help-voice), from the made-up team's leader to the robot.
 // Which phone and which number come from the database (owner_test_setup), never from the browser. A second tap while a call is going gets that
 // same call back. It ends by itself after 5 minutes. The page reads how it went from Ohvara's own records (owner_tests).
 import type { Twilio } from './core.ts'
@@ -17,7 +17,7 @@ export interface OwnerStore {
 
 const WORDS: Record<string, string> = {
   not_set_up: 'This test rings one person\'s own phone, and it isn\'t set up for yours.',
-  cell_changed: 'Test Agent\'s verified phone isn\'t yours any more, so nothing was called. Tell Claude.',
+  cell_changed: 'The made-up team\'s verified phone isn\'t yours any more, so nothing was called. Tell Claude.',
   no_robot: 'The robot this test calls is gone. Tell Claude.',
   not_ours: 'The robot\'s number isn\'t Ohvara\'s any more, so there\'s nothing safe to call. Tell Claude.',
   silent: 'The robot\'s number has nothing on it that answers. Tell Claude.',

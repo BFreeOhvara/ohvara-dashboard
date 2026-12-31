@@ -18,6 +18,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isLockedSelfSignup, LOCKED_MESSAGE } from '../_shared/portalAccess.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -42,7 +43,7 @@ async function stripe(path: string, key: string, body?: Record<string, string>) 
   return data
 }
 
-Deno.serve(async (req) => {
+Deno.serve(lookOnly(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
@@ -110,4 +111,4 @@ Deno.serve(async (req) => {
     console.error('[stripe-connect-onboard]', msg)
     return json({ error: msg }, 500)
   }
-})
+}))

@@ -90,6 +90,7 @@ import '@fontsource/urbanist/500.css'
 import '@fontsource/urbanist/600.css'
 import '@fontsource/urbanist/700.css'
 import { usePresence } from '../hooks/usePresence'
+import ViewToggle from './ViewToggle'
 
 // The shell: glass pill tabs for the pages up top, a floating rail of actions on the left, the big rolling title
 // with three headline numbers, and the page. On a phone the rail is a bottom bar. Sample info only.
@@ -380,6 +381,7 @@ function AccountMenu({ open, onClose, theme, setTheme, onApp, onHelp }) {
       <section className="fx-menu" role="dialog" aria-label="Your account">
         <header className="fx-menu-h"><span className={`fx-av av-${avatarHue(account.name, account.id)}`}>{initials(account.name).toUpperCase()}</span><span className="tp-grow"><b>{account.name}</b><small data-role>{role}</small></span></header>
         <button type="button" className="fx-mrow" data-row="theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button>
+        <ViewToggle />
         <i className="fx-mline" />
         {links.map(go)}
         {!isNativeApp() && <button type="button" className="fx-mrow" data-row="app" onClick={() => { onClose(); onApp() }}><Smartphone size={17} aria-hidden="true" /><b className="tp-grow">Get the phone app</b><ChevronRight size={15} aria-hidden="true" /></button>}

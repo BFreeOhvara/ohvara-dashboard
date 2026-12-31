@@ -16,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, type Store, type Twilio } from './core.ts'
 import type { LineStore } from './lines.ts'
 import type { AgentStore } from './agentCall.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const SID = Deno.env.get('CALLER_ID_TWILIO_ACCOUNT_SID')
 const TOKEN = Deno.env.get('CALLER_ID_TWILIO_AUTH_TOKEN')
@@ -198,7 +199,7 @@ const twilio: Twilio = async (method, path, params) => {
   return { status: res.status, data }
 }
 
-Deno.serve(req => handle(req, store, twilio, {
+Deno.serve(lookOnly(req => handle(req, store, twilio, {
   from: FROM,
   voiceUrl: `${SUPABASE_URL}/functions/v1/fulfillment-voice`,
   holdUrl: `${SUPABASE_URL}/functions/v1/help-voice?event=music`,   // P932: our hold music on a merge-call hold
@@ -217,4 +218,4 @@ Deno.serve(req => handle(req, store, twilio, {
     target: async (adminId, test) => (await rpc('owner_test_target', { p_admin: adminId, p_test: test })) ?? { ok: false },
     begin: async (adminId, test) => (await rpc('owner_test_begin', { p_admin: adminId, p_test: test })) ?? { ok: false },
   },
-}))
+})))

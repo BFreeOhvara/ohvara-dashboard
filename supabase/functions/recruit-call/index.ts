@@ -16,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, originOk, type Deps } from './core.ts'
 import { overLimit } from '../_shared/rateHit.ts'
 import { isCron } from '../_shared/cronAuth.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const cors = (origin: string | null) => ({
   'Access-Control-Allow-Origin': origin && originOk(origin) ? origin : 'https://saintimperialgroup.com',
@@ -33,7 +34,7 @@ const SITE = Deno.env.get('SITE_URL') || 'https://saintimperialgroup.com'
 
 const clientIp = (h: Headers) => h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('cf-connecting-ip') || h.get('x-real-ip') || null
 
-Deno.serve(async req => {
+Deno.serve(lookOnly(async req => {
   const headers = cors(req.headers.get('origin'))
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
   if (req.method === 'OPTIONS') return new Response('ok', { headers })
@@ -70,4 +71,4 @@ Deno.serve(async req => {
     console.error('[recruit-call]', err instanceof Error ? err.message : String(err))
     return json({ error: 'Something went wrong. Try again in a minute.' }, 500)
   }
-})
+}, b => ['view'].includes(b?.action)))

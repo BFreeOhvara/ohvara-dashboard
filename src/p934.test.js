@@ -42,7 +42,8 @@ test('agents and VAs have no Sample / Real view; admins get one Sample info pill
   assert.equal(canPreviewReal({ role: 'agent' }), false)
   assert.equal(canPreviewReal({ role: 'fulfillment' }), false)
   assert.equal(canPreviewReal({ role: 'admin' }), true)
-  assert.doesNotMatch(src('./template/TemplateFrame.jsx'), /<ViewToggle/)
+  // P1288: the agents' menu has it too, for an account that only looks. It draws nothing for anybody canPreviewReal says no to.
+  assert.match(src('./template/ViewToggle.jsx'), /if \(!view\?\.canPreview\) return null/)
   assert.doesNotMatch(src('./template/ful/FulFrame.jsx'), /<ViewToggle/)
   assert.match(src('./template/ViewToggle.jsx'), /Sample info/)
 })

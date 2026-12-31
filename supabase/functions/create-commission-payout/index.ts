@@ -13,6 +13,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js'
 import { isLockedSelfSignup, LOCKED_MESSAGE } from '../_shared/portalAccess.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,7 +24,7 @@ const json = (body: unknown, status = 200) =>
 
 const COMMISSION_RATE = 0.10 // 10% of the deal total — North Star commission math
 
-Deno.serve(async (req) => {
+Deno.serve(lookOnly(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
 
@@ -92,4 +93,4 @@ Deno.serve(async (req) => {
   if (insertError) return json({ error: insertError.message }, 500)
 
   return json({ success: true, payout_id: inserted.id, amount_cents: amountCents })
-})
+}))

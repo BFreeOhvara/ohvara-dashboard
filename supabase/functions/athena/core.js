@@ -5,7 +5,7 @@
 import { faqFor } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub, named, isOut, opted, nextUp, ask } from './desk.js'
 import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
-import { sent, runTool, out, PAGES } from './tools.js'
+import { sent, runTool, out, PAGES, LOOK_ONLY } from './tools.js'
 import { RETENTION_RULE } from '../_shared/retention1270.js'
 import { wrong, settle } from './say.js'
 import { ideaRules, ideasText } from './ideas.js'
@@ -25,6 +25,15 @@ export async function handle(body, ctx) {
 
 // P1243: only for someone whose Pay page is on.
 export const PAY_RULE = '- Their pay: numbers about pay, every time, also “when do I get paid” and “what will this one pay”. Give the amount and the day with “about”: anything not paid yet is an estimate, and Eterna or the carrier pays it, never Ohvara. If it says not checked yet, say so. A deal without a number: say the reason you were given and stop, don’t work one out, not even as a what-if. You only have their own. Anybody else’s pay, comp level or balance, also someone on their team: “I can only see your own pay.” Who can see theirs: who_sees_this.'
+
+// P1288: the account only looks. Whatever is said above it, this goes last and wins.
+export const LOOKS_RULE = `
+THIS SIGN-IN ONLY LOOKS
+- It reads real information and changes nothing. You have no tool here that saves, sends, books, starts, invites, asks or passes on anything, whatever is said above. Answer every question the way you would for any Team Leader.
+- Asked to do one of those, or told something to write down: say exactly “${LOOK_ONLY}” and nothing else about it. No offer, no text written for them, no “I’ll let them know”, no “I’ll check”.
+- Something you don’t have: say so in one sentence and stop. Nothing goes on to anybody.
+- Light or dark, and which alerts they get, are their own: those you do change.
+`
 
 // ── Who she is and what she may do ─────────────────────────────────────────────────────────────────────────────────
 export function systemText(f, team = '', aloud = false) {
@@ -65,16 +74,16 @@ HOW OHVARA WORKS
 - Red is something that needs them now. If they ask why someone has a colour or a status, look the person up and say the real reason.
 - Campaigns are lists of their own past leads: Ohvara texts them, or the Dialer calls them. Replies become hot leads. New bookings show on the calendar and people get texts by themselves.
 ${faqFor(f).map(([q, a]) => `- ${q} ${a}`).join('\n')}
-${f.retention ? `${RETENTION_RULE}\n` : ''}${f.pay ? `${PAY_RULE}\n` : ''}${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team, aloud) : ''}${team}`
+${f.retention ? `${RETENTION_RULE}\n` : ''}${f.pay ? `${PAY_RULE}\n` : ''}${f.handbook ? '' : `${noHandbook}\n`}${f.ideas ? ideaRules : ''}${f.handbook ? handbookRules(f.handbook, f.handbook.team, aloud) : ''}${team}${f.ghost ? LOOKS_RULE : ''}`
 }
 // A leader's Tracker: the same rules, words and list the Tracker's own assistant has, cut to what fits here.
-export function trackerText(t, cfg, now, tz) {
+export function trackerText(t, cfg, now, tz, looks = false) {
   const s = systemFor({ team: cfg.team, people: t.people, rules: t.rules, cfg: cfg.cfg, leaders: t.leaders, imports: t.imports }, now, tz)
   const part = (a, b) => { const i = s.indexOf(a); const j = b ? s.indexOf(b, i) : s.length; if (i < 0 || j < 0) throw new Error(`the Tracker rules moved: ${a}`); return s.slice(i, j) }
   return `
 THE TRACKER (they lead ${plain(cfg.team, 80)})
-What follows is about recruits and agents on their team, never about leads or clients. Use the tracker_ tools for it, by these names with "tracker_" in front. It is the Agents list on the Team page (they may call it the Tracker; you say "the Agents list"), and it saves small changes at once. If a name could be a teammate or a lead, ask which. On a lead's or client's page, "they", "him" or "her" is that lead or client: answer about them.
-${part('SAVING WHAT LEADERS TELL YOU', 'ANSWERING').replace(/^- If the leader is answering one of the open questions.*\n/m, '')}${part('THE TEAM\n')}`
+What follows is about recruits and agents on their team, never about leads or clients. Use the tracker_ tools for it, by these names with "tracker_" in front. It is the Agents list on the Team page (they may call it the Tracker; you say "the Agents list"), ${looks ? 'and you only read it here.' : 'and it saves small changes at once.'} If a name could be a teammate or a lead, ask which. On a lead's or client's page, "they", "him" or "her" is that lead or client: answer about them.
+${looks ? '' : part('SAVING WHAT LEADERS TELL YOU', 'ANSWERING').replace(/^- If the leader is answering one of the open questions.*\n/m, '')}${part('THE TEAM\n')}`
 }
 
 const age = (iso, now) => { const m = Math.max(0, Math.round((now - new Date(iso)) / 6e4)); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
@@ -112,7 +121,7 @@ export async function deskOf({ me, db, admin, wake, log, now, page = null, text 
     f.on_team || f.team ? db.rpc('handbook_mine').catch(e => { log?.('[athena] handbook', e?.raw || e?.message); return null }) : null, (f.on_team || f.team) && msg && !tapping ? db.rpc('handbook_talk', { p_msg: msg }).catch(() => null) : null,
     (f.on_team || f.team) && !voice ? db.rpc('retention_on').catch(() => null) : null])   // P1270: 'team', 'own' or null. Out loud she has no tool for it
   f.retention = ['team', 'own'].includes(keeps) ? keeps : null
-  f.handbook = handbook || null; if (handbook && talk?.length > history.length) history = talk
+  f.handbook = handbook && f.ghost ? { ...handbook, live: false, quiet: true } : handbook || null; if (handbook && talk?.length > history.length) history = talk
   f.ideas = !!ideas
   f.portal = !!T?.paths   // P1278: their team has the recruit portal (team_tracker only sends `paths` where it's on)
   const desk = { f, ideas, me, db, admin, wake, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
@@ -120,14 +129,18 @@ export async function deskOf({ me, db, admin, wake, log, now, page = null, text 
   // P1241: the call sheet on their screen. The database checks it is theirs before anything is written.
   f.pay = page?.pay === true   // P1243: their Pay page is on. Only decides what she offers: my_pay itself answers for the person signed in, or not at all
   f.deals = page?.deals === true   // P1282: Submit a deal is on for them. She fills it in, they submit it
+  f.alone = f.deals && page?.alone === true   // P1288: with no team, so no leaderboard and nothing posted
   f.sheets = page?.sheets === true; desk.sheet = f.sheets && /^[0-9a-f-]{36}$/.test(page?.sheet || '') ? page.sheet : null
   desk.trackerFacts = T
+  if (f.ghost) desk.missed = true   // P1288: a question she has no answer to stays with her
   // Whose number is on the opt-out list: anyone this message is about, and anyone she might offer to call next.
   if (!tapping) await Promise.all([...new Set([...named(desk), ...desk.people.filter(p => p.ref === desk.page?.ref), ...nextUp(desk).slice(0, 4).map(x => x.p)])].slice(0, 10).map(p => out(desk, p).catch(e => log?.('[athena] opted out?', e?.raw || e?.message))))
   // The Tracker's own desk, opened only when she touches it: her words land in that log too, as they always did.
   let open = null
   if (T && !voice) desk.tracker = async () => {
     if (open) return open
+    // P1288: it reads the list, so there is nothing to open in the Tracker's log
+    if (f.ghost) { open = deskFor({ t: T, s: { tz: f.tz, cfg: f.team.cfg, history: [] }, me, rpc: db.rpc, now }); open.text = text; return open }
     const s = await db.rpc('team_ai_say', { p_text: text.slice(0, 2000), p_tz: f.tz })
     open = deskFor({ t: T, s: { ...s, history: history.map(m => ({ ...m, cards: (m.cards || []).filter(c => c.person_id) })) }, me, rpc: db.rpc, now, msg: s.id }); open.text = text; open.say = s
     desk.trackerOpen = open
@@ -195,7 +208,7 @@ async function sayIt(body, c) {
   const bill = (u, model = MODEL) => (micros(u, model) > 0 ? admin('athena_post', { p: { agent_id: me, usage: { kind: 'chat', model, tokens: u, micros: micros(u, model) } } }) : null)
   try {
     desk = await deskOf({ me, db, admin, wake, log, now, page: body.page, text, history: s.history || [], msg: s.id, pick: pickFor(s.history, body.pick) })
-    const team = desk.trackerFacts ? trackerText(desk.trackerFacts, { team: desk.f.team.name, cfg: desk.f.team.cfg }, now, desk.f.tz) : ''
+    const team = desk.trackerFacts ? trackerText(desk.trackerFacts, { team: desk.f.team.name, cfg: desk.f.team.cfg }, now, desk.f.tz, !!desk.f.ghost) : ''
     r = await converse(desk, systemText(desk.f, team), call, { bill })
     if (!r.failed) r.text = await saidMissing(desk, r.text)
     if (r.failed) { why = r.failed; log('[athena] say', why.raw || why.message) }
@@ -203,7 +216,7 @@ async function sayIt(body, c) {
   const t = desk?.trackerOpen
   if (t) try { await closeAnswered({ me, admin, now }, t.say, t); await finish({ me, admin, log, now }, t.say, t, { text: r.text, usage: null }) } catch (e) { log('[athena] tracker', e?.raw || e?.message) }
   await admin('athena_post', { p: { agent_id: me, text: r.text, cards: desk ? [...cardsOf(desk), ...(r.failed ? [] : bookOf(desk, r))] : []} })
-  if (r.failed) try { await alarm(c, desk?.f?.name, why) } catch (e) { log('[athena] alarm', e?.raw || e?.message) }
+  if (r.failed && !desk?.f?.ghost) try { await alarm(c, desk?.f?.name, why) } catch (e) { log('[athena] alarm', e?.raw || e?.message) }
   return { ok: true, ...(desk?.open ? { open: desk.open } : {}), ...(desk?.theme ? { theme: desk.theme } : {}) }
 }
 // P1229: the pages her answer rests on.
@@ -233,7 +246,7 @@ async function tap(body, { me, db, admin, log, now }) {
   let desk
   try {
     if (!kind) throw sayErr('That card is old. Ask me again')
-    desk = await deskOf({ me, db, admin, log, now, msg: a.message_id, tapping: true }); desk.tapping = true   // what they typed was checked when the card was made
+    desk = await deskOf({ me, db, admin, log, now, msg: a.message_id, tapping: true }); if (desk.f.ghost) throw sayErr(LOOK_ONLY); desk.tapping = true   // what they typed was checked when the card was made
     c = await kind.build(desk, a.payload)
   } catch (e) { await settle('failed'); throw e }
   if (c.error) { await settle('stale'); await admin('athena_post', { p: { agent_id: me, text: `Nothing was done. ${userWords(c.error)}`, cards: c.go ? cardsOf({ ...desk, goes: new Set([c.go]) }) : [] } }); return { ok: false } }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { BadgeCheck, CalendarClock, Check, ChevronRight, CloudOff, ListChecks, Pencil, Phone, Plus, Trophy, Undo2, UserRound } from 'lucide-react'
 import { apWords, PRODUCT_CHOICES } from './saleAp1169.js'
-import { dayWords, digits, formOf, moving, nameOf, placeLine, placesOf, sameName, sent, splitName, statusLine, today, wrong } from '../lib/deals1282.js'
+import { countsWhere, dayWords, digits, formOf, moving, nameOf, placeLine, placesOf, sameName, sent, splitName, statusLine, today, wrong } from '../lib/deals1282.js'
 import { useAllAgain } from '../hooks/callSheetReal1241'
 import { Chip, Drawer, Field, Seg, useNote } from './kit'
 import { Select } from './Select'
@@ -70,7 +70,7 @@ function startOf(open) {
   return formOf(open.fill || {})
 }
 function Form({ open, deals }) {
-  const { store, real, whatsapp } = deals
+  const { store, real, whatsapp, team } = deals
   const { data: leads } = useSampleLeads(); const { data: clients } = useSampleClients()
   const { moveLead } = useSampleActions(); const again = useAllAgain(); const place = useTeamPlace(); const note = useNote()
   const old = open.deal || null; const edit = !!old && !old.keep
@@ -168,7 +168,7 @@ function Form({ open, deals }) {
         </div>}
         {bad && <p className="sd-bad" role="alert" data-deal-bad={bad[0]}>{bad[1]}</p>}
         {(edit || old?.keep) && (back
-          ? <div className="sd-ask" data-take-back-ask><b>{old.keep ? 'Delete it? It was never sent.' : 'Take this deal back?'}</b>{!old.keep && old.status === 'approved' && <small>It stops counting and comes off the leaderboard and Discord{whatsapp ? ', and off WhatsApp if WhatsApp still allows it' : ''}.</small>}
+          ? <div className="sd-ask" data-take-back-ask><b>{old.keep ? 'Delete it? It was never sent.' : 'Take this deal back?'}</b>{!old.keep && old.status === 'approved' && <small>It stops counting{team === false ? '' : ' and comes off the leaderboard and Discord'}{whatsapp ? ', and off WhatsApp if WhatsApp still allows it' : ''}.</small>}
             <div className="sd-row"><button type="button" className="tp-btn ov-ghost tp-danger" onClick={take} disabled={busy} data-take-back-yes>{old.keep ? 'Delete it' : 'Take it back'}</button><button type="button" className="tp-btn ov-ghost" onClick={() => setBack(false)}>Keep it</button></div></div>
           : <button type="button" className="sd-more" onClick={() => setBack(true)} data-take-back><Undo2 size={15} aria-hidden="true" />{old.keep ? 'Delete this deal' : 'Take this deal back'}</button>)}
       </form>
@@ -189,7 +189,7 @@ function useFollow(store, deal) {
 }
 function Line({ deal, className = '' }) {
   const Icon = deal.keep ? CloudOff : deal.status === 'waiting' ? CalendarClock : moving(deal) ? CalendarClock : Check
-  return <p className={`sd-line${deal.keep ? ' is-off' : ''} ${className}`.trim()} role="status" data-deal-line><Icon size={16} aria-hidden="true" /><span>{statusLine(deal)}</span></p>
+  return <p className={`sd-line${deal.keep ? ' is-off' : ''} ${className}`.trim()} role="status" data-deal-line><Icon size={16} aria-hidden="true" /><span>{statusLine(deal, useDeals().team)}</span></p>
 }
 
 // ── after Submit ──
@@ -257,7 +257,7 @@ function DealList({ deals }) {
         <WaitingList deals={deals} />
         {rest.length > 0 && <div className="sd-waits"><h3>Submitted</h3><ul>{rest.map(d => (
           <li key={d.id}><button type="button" className="sd-row-b" onClick={() => store.open({ deal: d })} data-deal-row={d.keep ? 'kept' : d.status}>
-            <span><b>{nameOf(d)}</b><small><span className="tp-money">{apWords(d.ap)}</span> AP, {d.carrier}{d.draft ? `, drafts ${dayWords(d.draft)}` : ''}</small><small className={d.keep ? 'is-off' : ''}>{statusLine(d)}</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
+            <span><b>{nameOf(d)}</b><small><span className="tp-money">{apWords(d.ap)}</span> AP, {d.carrier}{d.draft ? `, drafts ${dayWords(d.draft)}` : ''}</small><small className={d.keep ? 'is-off' : ''}>{statusLine(d, deals.team)}</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
         ))}</ul></div>}
         {!all.length && !deals.waiting.length && <p className="sd-note">Nothing yet. Every deal you submit shows here, and you can change it or take it back.</p>}
       </div>
@@ -272,7 +272,7 @@ export function DealCard({ phone = false }) {
   const where = placesOf(deals)
   return (
     <section className={`${phone ? 'ma-glass ma-rise is-phone' : 'fx-tile'} sd-card`} aria-label="Submit a deal" data-deal-card>
-      <div className="sd-card-h"><span><h2>Sold one?</h2><p>{where ? `Fill it in once. It counts right away and we post it to ${where} for you.` : 'Fill it in once. It counts on your team’s leaderboard right away.'}</p></span></div>
+      <div className="sd-card-h"><span><h2>Sold one?</h2><p>{where ? `Fill it in once. It counts right away and we post it to ${where} for you.` : `Fill it in once. ${countsWhere(deals.team)} right away.`}</p></span></div>
       <div className="sd-row"><DealButton className={`tp-primary fx-accent sd-main${phone ? ' is-wide' : ''}`} />{all.length > 0 && <button type="button" className="tp-btn ov-ghost sd-mine" onClick={() => store.showList(true)} data-my-deals><ListChecks size={16} aria-hidden="true" />Your deals</button>}</div>
       {deals.kept.length > 0 && <p className="sd-line is-off" data-deals-kept><CloudOff size={16} aria-hidden="true" /><span>{deals.kept.some(k => k.error) ? 'A deal wasn’t sent. Open Your deals to fix it' : `${deals.kept.length === 1 ? 'A deal is' : `${deals.kept.length} deals are`} kept here and sent when your internet is back`}</span></p>}
       <WaitingList deals={deals} />

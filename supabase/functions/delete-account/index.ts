@@ -9,13 +9,14 @@ import { createClient } from 'npm:@supabase/supabase-js'
 import { stripeClient } from '../_shared/fulfillmentPayouts.ts'
 import { stopCharges } from '../_shared/stopCharges.ts'
 import { batches, handle, stripeCancel } from './core.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
 const KEY = Deno.env.get('STRIPE_SECRET_KEY')
 // One slow answer from Stripe never leaves them waiting: after 20 seconds it counts as not reached.
 const stripe = KEY ? stripeClient(KEY, (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(20_000) })) : null
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
-Deno.serve(req => handle(req, {
+Deno.serve(lookOnly(req => handle(req, {
   async userFromJwt(jwt) {
     const { data } = await admin.auth.getUser(jwt)
     return data.user?.id ?? null
@@ -69,4 +70,4 @@ Deno.serve(req => handle(req, {
     const { error } = await admin.auth.admin.deleteUser(id, true)
     if (error) throw new Error(error.message)
   },
-}))
+})))

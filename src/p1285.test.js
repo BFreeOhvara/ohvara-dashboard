@@ -35,6 +35,8 @@ test('who has it is a switch the server reads, never a name typed in here', () =
   const sql = readFileSync(new URL(last, dir), 'utf8').split('function public.admin_whats_new(')[1].split('$$;')[0]
   const on = [...sql.matchAll(/^\s*\('(\w+)', /gm)].map(m => m[1]), all = [...sql.split("'all', jsonb_build_object(")[1].matchAll(/'(\w+)', coalesce/g)].map(m => m[1])
   assert.ok(on.length > 12 && all.length >= 4, last)
+  // a later change can add names to it as it is (415): what it writes there counts too
+  for (const f of readdirSync(dir)) for (const m of readFileSync(new URL(f, dir), 'utf8').matchAll(/\('public\.admin_whats_new\(text\)', .*/g)) all.push(...[...m[0].matchAll(/''(\w+)'', s\./g)].map(x => x[1]))
   for (const r of WHATS_NEW) assert.ok(['everyone', 'vas', ...on, ...all].includes(r.has), `${r.id}: ${r.has} isn't in ${last}`)
 })
 test('who has it: everyone, the teams that have it, or nobody yet', () => {

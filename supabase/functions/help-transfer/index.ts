@@ -10,5 +10,6 @@
 // Needs the P880 migration (transfer_checks, transfer_readiness, transfer_reach_for) and transfer-voice deployed.
 import { handle } from './core.ts'
 import { store, twilio, env } from './wiring.ts'
+import { lookOnly } from '../_shared/ghost.ts'
 
-Deno.serve(req => handle(req, store, twilio, env))
+Deno.serve(lookOnly(req => handle(req, store, twilio, env)))

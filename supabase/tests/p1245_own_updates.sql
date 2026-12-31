@@ -1,6 +1,7 @@
 -- p1245_own_updates — pgTAP checks for 390: agents update themselves, leaders just look.
 -- RUN: `npm run test:sql -- supabase/tests/p1245_own_updates.sql` (PGlite, in memory). Never against live.
 begin;
+update public.app_settings set same_for_all = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 grant usage on schema extensions to recruit;

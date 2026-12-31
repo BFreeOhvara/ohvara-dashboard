@@ -3,6 +3,7 @@
 --
 -- RUN: `npm run test:sql -- supabase/tests/p1246_recruit.sql` (PGlite, in memory). Never against live.
 begin;
+update public.app_settings set same_for_all = false where id = 1;   -- P1288: a new team starts with everything on; this file turns on its own
 create extension if not exists pgtap with schema extensions;
 select no_plan();
 grant usage on schema extensions to recruit;   -- the test tool lives there; in this test only

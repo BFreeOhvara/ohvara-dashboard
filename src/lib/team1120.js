@@ -169,7 +169,7 @@ export const teamApi = db => ({
     },
     // P1237: Eterna updates (migration 382, eterna-door). Admins only; doorAsk is a leader's answer to "Is that one of yours?"
     doorAsk: (id, person) => rpc(db, 'door_ask_answer', { p_ask: id, p_person: person }),
-    // P1289: everybody Eterna has (migration 414). One person's policies and numbers, Follow them / Take off the list, and the line leaders read once
+    // P1289: everybody Eterna has (migration 416). One person's policies and numbers, Follow them / Take off the list, and the line leaders read once
     eterna: { person: id => rpc(db, 'eterna_person', { p_id: id }), set: (id, what) => rpc(db, 'eterna_set', { p_id: id, p_what: what }), seen: () => rpc(db, 'eterna_line_seen') },
     door: {
       home: () => rpc(db, 'door_admin'),

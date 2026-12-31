@@ -59,7 +59,7 @@ from wipe_agent_sample import (
     check_no_secrets, strip_comments,
 )
 
-TEST_AGENT = '3f2b2df7-40b1-4921-80e2-09981c819642'
+TEST_AGENT = '7e570000-0000-4000-8000-000000000002'  # P1288: Casey Rivers, who leads the test team
 AGENT_ALLOWLIST = {TEST_AGENT}
 CHECK_FULFILLMENT_ID = '00000000-0000-4000-8000-00000000f001'  # placeholder for --check only
 NS = uuid.UUID('6d1f6f0e-6a53-5c8e-9a4e-0a7a5e5a0001')

@@ -36,7 +36,7 @@ BEGIN
       '00000000-0000-0000-0000-000000000000',
       gen_random_uuid(), 'authenticated', 'authenticated',
       'nate44@ohvara.internal',
-      crypt('Nate2026!', gen_salt('bf')),
+      crypt(gen_random_uuid()::text, gen_salt('bf')),
       now(),
       '{"provider":"email","providers":["email"]}'::jsonb,
       '{"full_name":"Nate","role":"closer","username":"nate44"}'::jsonb,

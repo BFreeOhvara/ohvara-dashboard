@@ -1,158 +1,195 @@
--- Undo for 414 (P1289: everybody in Eterna is on the Agents page). Run whole. Put the server function eterna-door of before P1289 back first
--- (git show <the commit before P1289>:supabase/functions/eterna-door, deployed with --no-verify-jwt), then this, then the page (git revert).
---
--- After it nobody comes in from Eterna by themselves any more, and the page's data, the questions, Pay's check for two people with one name and Activity are what they were.
--- Nothing is deleted: whoever came in stays, set aside. No list, count, alert or search of the team has them (the few lines in save_open, save_json, retention_json,
--- team_people_json, team_paths_json, team_people_found, team_people_sync, team_people_merge, team_people_news, team_tracker_import, leader_link_apply, licensed_place, account_people,
--- account_name_alone and account_clear_person that keep it so stay as well), and running 414 again brings everything back. Somebody a leader followed or who signed up by then is on the team, and stays on it.
+-- Undo for 414 (P1288). Every function goes back word for word, then the flag, its table, its triggers and its rules on files go.
+-- The account itself stays a made-up one (is_test), so it sees sample numbers only. Its old password doesn't come back.
 begin;
 set local lock_timeout = '4s';
-do $do$
-declare r record; d text;
+
+-- 1. The guard out of every function that writes
+do $$
+declare fn text; own boolean; s text; call_ text; new_ text; oid_ oid;
+  guard constant text := $l$
+    accept_signup_terms(text) | add_inbound_note(uuid,text) | add_servicing_note(uuid,text) | admin_add_client(uuid,jsonb,boolean) | admin_agency_set(uuid,text) | admin_agency_settings_save(jsonb) | admin_ai_caller_save(jsonb)
+    admin_assign_lead(uuid,uuid) | admin_bank_number_set(uuid,text,boolean,text) | admin_bank_settings_save(jsonb) | admin_bank_suggestion_dismiss(uuid) | admin_billing_max_daily_set(uuid,integer)
+    admin_billing_plan_set(uuid,text,text) | admin_billing_settings_save(jsonb) | admin_billing_setup_set(uuid,text,integer,integer) | admin_coverage_type_order(text[]) | admin_coverage_type_popular(text)
+    admin_coverage_type_save(text,text,text,text,boolean) | admin_creative_save(jsonb) | admin_creative_status(uuid,text) | admin_deedstone_number_save(uuid,text,text,text,text,boolean,text) | admin_deedstone_settings(integer,integer)
+    admin_dialer_save(jsonb) | admin_fresh_leads_open(boolean) | admin_give_call(uuid,uuid) | admin_give_old_policy(uuid,uuid) | admin_lead_spend_adjust(uuid,integer,text) | admin_lead_split_lock(uuid,boolean,integer,text)
+    admin_lead_split_rules_save(jsonb) | admin_licence_review_decide(uuid,boolean,jsonb,text) | admin_map_campaign(text,uuid,text) | admin_mark_live(uuid) | admin_meta_live_set(boolean) | admin_meta_retry(uuid)
+    admin_meta_settings_save(jsonb) | admin_number_bank() | admin_place_test_call(uuid) | admin_price_book_save(jsonb,date,text) | admin_reactivation_pause(uuid,boolean)
+    admin_reactivation_settings_save(integer,integer,numeric,integer,integer,integer,integer,integer,integer,integer,integer) | admin_reactivation_waive(uuid) | admin_servicing_open(boolean)
+    admin_set_check_settings(integer,integer,integer) | admin_set_desk(boolean) | admin_set_hold_line(jsonb) | admin_set_invite_role(uuid,text) | admin_set_number_pod(uuid,uuid[])
+    admin_set_state_rule(text,time without time zone,time without time zone,time without time zone,time without time zone,integer,text,boolean,text) | admin_set_user_access(uuid,boolean,boolean)
+    admin_set_user_role(uuid,text,boolean) | admin_setup_tick(uuid,text,boolean) | admin_sms_engine_save(integer,boolean,integer,integer,integer) | admin_swap_decide(bigint,boolean) | admin_team_decide(uuid,boolean)
+    admin_team_leader_set(uuid,boolean,text) | admin_team_member_set(uuid,uuid) | admin_team_settings_save(jsonb) | admin_test_team_answer() | admin_test_team_reset() | admin_turn_campaign_on(uuid) | admin_upgrade_nudge_set(integer)
+    admin_upload_type_texts(text,boolean) | admin_whats_new_seen(text) | advance_policy_lapse_check(uuid) | agency_cancel() | agency_keep() | agency_retry() | agency_sponsor_set(text,uuid,boolean)
+    agency_start(text,text,text,boolean,text) | agent_accept_transfer(uuid) | agent_add_client_note(uuid,text) | agent_add_clients(jsonb,boolean) | agent_block_day(date,uuid[])
+    agent_book_client_call(uuid,timestamp with time zone,text) | agent_book_lead(uuid,timestamp with time zone) | agent_books_check(date,uuid[],uuid[]) | agent_cant_make_it(uuid)
+    agent_change_booking(uuid,text,text,text,text,text,text,uuid,timestamp with time zone) | agent_confirm_recovery_number(uuid,text) | agent_mark_lapsed(uuid) | agent_missed_transfer(uuid) | agent_move_appointments(uuid[],text)
+    agent_policy_details(uuid,integer,numeric,text,text,text,integer) | agent_rebook_call(uuid,timestamp with time zone) | agent_servicing_clear_sent(uuid,text) | agent_set_booking_carrier(uuid,uuid)
+    agent_set_sms_consent(uuid,boolean) | agent_submit_deal(text,text,text,text,text,text,uuid,text,boolean,uuid,timestamp with time zone,text,boolean,date) | agent_submit_service_request(uuid,text,text,text) | agent_unblock_day(date)
+    athena_set(uuid,jsonb) | athena_team_set(uuid,boolean) | athena_todo_add(text,text,boolean) | athena_todo_done(uuid,boolean) | athena_todo_drop(uuid) | billing_accept_paid(text,text) | billing_cancel_plan(text)
+    billing_keep_plan() | billing_plan_change(text,integer,uuid) | billing_product_keep(text,uuid) | billing_product_remove(text,uuid) | book_link_pick(text,timestamp with time zone) | call_sheet_approved(uuid,date)
+    call_sheet_health_delete(uuid) | call_sheet_not_sold(uuid,text,timestamp with time zone) | call_sheet_save(uuid,jsonb) | call_sheet_sold(uuid,jsonb) | call_sheet_wrong(uuid) | carrier_add(text)
+    carrier_docs_update(uuid,text,text,text,text[],text) | coverage_type_set(text[]) | deal_approved(uuid,date) | deal_change(uuid,jsonb) | deal_submit(uuid,jsonb) | deal_take_back(uuid) | deedstone_code_confirm(text)
+    deedstone_phone_disconnect() | dialer_cancel() | dialer_subscribe() | doc_new_link(uuid) | doc_register_upload(uuid,text,text,text,text,date,uuid,boolean) | doc_request_upload(uuid,text,text,text,uuid)
+    doc_send_confirm(uuid,boolean,text) | doc_send_request(uuid,text,text,uuid) | doc_send_result(uuid,text,text,jsonb,text,integer) | doc_start_signing(uuid,text,text,jsonb,uuid,text,uuid,uuid) | doc_void(uuid,text)
+    door_ask_answer(uuid,uuid) | door_hook_set(uuid,text,text) | door_key_new(uuid) | door_key_off(uuid) | door_run_answer(uuid,boolean) | door_run_undo(uuid) | door_set(uuid,boolean) | forms_auto(uuid,text,boolean)
+    forms_do(uuid,text,text,jsonb) | forms_hook_set(uuid,text,text) | forms_key_new(uuid) | forms_key_off(uuid) | forms_set(uuid,boolean) | fulfillment_assign_unassigned() | fulfillment_correct_result(uuid,text,text)
+    fulfillment_end_call(uuid,text,text) | fulfillment_finish_request(uuid,text,text) | fulfillment_mark_cancelled(uuid,text,boolean,boolean,text,date,boolean) | fulfillment_pass_on(uuid) | fulfillment_save_notes(uuid,text)
+    fulfillment_schedule_request(uuid,timestamp with time zone) | fulfillment_set_reschedule_reason(uuid,text) | fulfillment_start_call(uuid) | handbook_change_answer(uuid,boolean) | handbook_question_drop(uuid)
+    handbook_section_save(uuid,jsonb) | handbook_set(uuid,boolean,text,text) | handbook_teach(uuid,text,text) | handbook_thumb(uuid,boolean) | handbook_undo(uuid) | idea_add_undo(uuid) | idea_bug_undo(uuid) | idea_want(uuid,boolean)
+    ideas_team_set(uuid,boolean) | interview_answer(uuid,text,text) | interview_questions_save(jsonb) | join_team_accept() | join_team_apply(jsonb) | join_team_withdraw() | lead_call_back(uuid) | lead_mark_no_show(uuid)
+    lead_mark_sold(uuid,numeric,text,text,text) | lead_pause_resume() | lead_pause_set(date) | lead_product_set(integer,text,jsonb,text,uuid) | lead_sale_set(uuid,numeric,text,text) | lead_spend_pause(boolean,uuid)
+    lead_spend_retry(uuid) | lead_spend_set(integer,integer,uuid) | lead_undo_no_show(uuid) | leader_link_call(uuid,boolean) | leader_link_set(boolean,boolean) | licence_review_request(text,text[],text,text)
+    log_unknown_carrier(text,text) | mark_do_not_call(text,uuid,uuid,text) | my_call_outcome(uuid,text) | my_call_undo(uuid) | my_next_answer(text,jsonb) | my_next_file_done(uuid) | my_next_file_new(text,text,text)
+    my_next_undo(text) | my_pay_erase(date) | my_pay_mark(text,jsonb,date) | my_pay_real(boolean,date) | my_pay_set(jsonb,date) | notify_live_room() | old_policy_act(uuid,text,jsonb) | owner_test_heard(uuid,boolean) | owner_tests()
+    pay_grid_answer(uuid,boolean) | pay_grid_undo(uuid) | pay_look(uuid,text,date) | pay_real_ok(uuid) | pay_real_set(uuid,boolean) | pay_set(uuid,boolean) | pay_who_set(uuid,boolean) | playbook_save(text,text,jsonb,text)
+    policy_sale_set(uuid,numeric,text) | raven_idea_set(uuid,text,text,text,text) | raven_ideas(boolean) | raven_ideas_live(text,uuid[],text) | reactivate_lapsed_policy(uuid) | reactivation_create(text,jsonb,boolean,text,text,uuid)
+    reactivation_discard(uuid) | reactivation_hot_called(uuid) | reactivation_hot_no_answer(uuid) | reactivation_hot_no_answer_undo(uuid) | reactivation_hot_unreached(uuid) | reactivation_merge(uuid,uuid[])
+    reactivation_set_mode(uuid,text) | recruit_call_answer(uuid,boolean) | recruit_call_claim(uuid) | recruit_call_outcome(uuid,text) | recruit_call_request(uuid) | recruit_fill(uuid,jsonb) | recruit_hours_save(jsonb,text)
+    recruit_lead_file_done(uuid) | recruit_lead_file_new(uuid,text,text,text) | recruit_link(uuid,text,text,boolean) | recruit_news(uuid,boolean) | recruit_nudge(uuid) | recruit_of_app(uuid) | recruit_pace(uuid,boolean)
+    replacement_mark(uuid,text,date,text) | replacement_override(uuid,text) | report_payment_missed(uuid,date,text) | retention_goals_set(integer,integer,integer) | retention_set(uuid,boolean) | rotate_my_payment_intake_address()
+    route_accept(uuid) | route_pass(uuid) | save_act(uuid,text) | save_choose(uuid,text,uuid) | save_days_set(integer,integer,integer) | save_offer_answer(uuid,boolean) | save_set(uuid,boolean) | save_signup_details(jsonb)
+    save_training_video(text,text,real,real,smallint[],boolean) | save_va_training(jsonb) | set_inbound_outcome(uuid,text,text,timestamp with time zone,text) | set_live_transfers(boolean,integer) | set_my_notice_carriers(jsonb)
+    start_my_carrier_email_test() | team_ai_add(uuid,text,text,text,text) | team_ai_answer(text,text,text,jsonb,text,boolean) | team_ai_calls_admin(jsonb,uuid) | team_ai_calls_set(jsonb) | team_ai_confirm(uuid,boolean)
+    team_ai_do(uuid,uuid,jsonb) | team_ai_prefs_set(jsonb) | team_ai_propose(uuid,text,text,uuid,jsonb,text) | team_ai_say(text,text) | team_ai_settings(jsonb,uuid) | team_ai_todo_add(uuid,uuid,text,text,boolean)
+    team_ai_todo_done(uuid,boolean) | team_ai_undo(uuid) | team_ai_unsure(text,text) | team_invite_cancel(uuid) | team_join_link_new() | team_join_link_set(boolean) | team_leader_set(uuid,boolean) | team_leave()
+    team_line_missed_set(text) | team_link_join(text,boolean) | team_listen_stop(uuid) | team_news_delete(uuid) | team_news_end(uuid) | team_news_save(uuid,jsonb) | team_own_confirm(uuid,text) | team_own_nudge(uuid)
+    team_own_rules(jsonb) | team_path_make(uuid,text,boolean) | team_path_rules(jsonb) | team_people_same(uuid,uuid,boolean) | team_recruit_offer(uuid) | team_recruit_update(uuid,text,text,uuid,boolean) | team_remove_member(uuid)
+    team_request_cancel() | team_tracker_add(text,text,text) | team_tracker_ask_undo(text) | team_tracker_change(uuid,jsonb) | team_tracker_import(text,jsonb) | team_tracker_rules(jsonb) | team_wa_link(text,uuid)
+    team_wa_name(text,text) | team_win_delete(uuid) | va_beat(text,jsonb) | va_cancel_day_off(date) | va_claim(uuid) | va_decide_day_off(uuid,boolean) | va_mark_reply_handled(uuid) | va_need_help(uuid)
+    va_overtime_request(uuid,integer) | va_payment_intake_dismiss(uuid) | va_payment_intake_match(uuid,uuid,date) | va_portal_check_done(uuid,text,text,jsonb,text) | va_release(uuid) | va_request_day_off(date,text)
+    va_save_policy_help_lead(text,text,text,text,text,jsonb,text,uuid) | va_servicing_cancel(uuid,text) | va_servicing_claim(uuid) | va_servicing_done(uuid) | va_servicing_outcome(uuid,text,text) | va_servicing_release(uuid)
+    va_servicing_schedule(uuid,timestamp with time zone) | va_servicing_send_to_agent(uuid,text,text) | va_set_lead_outcome(uuid,uuid,text,timestamp with time zone,uuid,jsonb) | va_welcome_text_consent(uuid,boolean)
+    va_wrap_done(text) | va_wrap_more()
+  $l$;
+  mine constant text := $l$
+    device_sign_in(text,text,text) | save_my_profile(jsonb) | save_my_agent_settings(jsonb) | set_my_data_view(text) | notifications_mark_read(uuid[]) | set_notification_email(text,boolean) | set_notification_mute(text,boolean)
+    set_push_enabled(boolean) | push_register(text,text,text) | push_report(text,text,text) | push_unregister(text) | mark_agent_intro(text) | mark_app_arrival(text) | dismiss_upgrade_nudge() | athena_voice_set(boolean)
+    athena_say(text) | team_texts_read()
+  $l$;
 begin
-  for r in select * from (values
-    (1, 'public.door_apply(uuid, text, date, uuid, jsonb, jsonb, uuid)', $b$eterna = n.eterna, stats = n.stats, eterna_seen = case when n.npn = p_row ->> 'npn' then eterna_seen || '{"npn":true}'::jsonb else eterna_seen end,$b$, $a$eterna = n.eterna, stats = n.stats,$a$),
-    (2, 'public.door_run_undo(uuid)', $b$stats = nullif(q.stats, 'null'::jsonb), eterna_seen = case when q.npn is null then t.eterna_seen - 'npn' else t.eterna_seen end, updated_at = now()$b$, $a$stats = nullif(q.stats, 'null'::jsonb), updated_at = now()$a$),
-    (3, 'public.door_ctx(uuid, text, text)', $b$'phone', phone, 'email', case when agent_id is null or exists (select 1 from profiles f where f.id = agent_id and lower(btrim(f.email)) is distinct from lower(btrim(team_people.email))) then email else account_email(agent_id) end, 'typed', (select not x.sure from eterna_proof(team_people) x), 'program', program$b$, $a$'phone', phone, 'email', email, 'program', program$a$),
-    (4, 'public.door_take(uuid, text, text, date, jsonb)', $b$rows = case when a.status = 'open' then a.rows else '{}'::jsonb end || excluded.rows, at = now(), status = 'open', person_id = null, by_id = null, answered_at = null, unsure = false
-        where a.status = 'open' or coalesce((x ->> 'again')::boolean, false);$b$, $a$rows = a.rows || excluded.rows, at = now() where a.status = 'open';$a$),
-    (5, 'public.team_people_json(uuid)', $b$'deals', s.mo_n), 'last', s.last_at)
-                  when p.step = 'selling' and exists (select 1 from door_teams e join team_tracker_settings g on g.team_id = e.team_id where e.team_id = p_team and e.is_on and (g.imports -> 'policies' ->> 'at')::timestamptz > now() - interval '3 days') then
-                    (select jsonb_build_object('week', '{"ap":0,"deals":0}'::jsonb, 'month', '{"ap":0,"deals":0}'::jsonb, 'last', (max(z.sold_on) + time '12:00') at time zone 'America/Chicago', 'from', 'eterna') from save_policies z where z.person_id = p.id having max(z.sold_on) is not null) end,$b$, $a$'deals', s.mo_n), 'last', s.last_at) end,$a$),
-    (6, 'public.door_ctx(uuid, text, text)', $b$    'owner', door_owner(p_team), 'whole', (select w.whole from door_teams w where w.team_id = p_team),   -- P1289
-    'open', coalesce((select jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'of', to_jsonb(options), 'who', to_jsonb(who))) from door_asks where team_id = p_team and status = 'open'), '[]'::jsonb),
-    'others', coalesce((select jsonb_agg(jsonb_build_object('key', o.key, 'npn', o.npn)) from door_others o where o.team_id = p_team and o.npn <> '' and exists (select 1 from team_people t where t.team_id = p_team and o.key = any (t.eterna_as) and t.npn <> o.npn)), '[]'::jsonb),
-    'leaders', coalesce((select$b$, $a$    'leaders', coalesce((select$a$),
-    (7, 'public.activity_take(text, jsonb, jsonb)', $b$    if k = 'import' and n ->> 'by_name' = 'Eterna' then
-      select count(distinct z.person_id) filter (where p.out is null and z.text <> 'Added from Eterna'), count(distinct z.person_id) filter (where z.text = 'Added from Eterna') into num, num2
-        from team_people_log z join team_people p on p.id = z.person_id where p.team_id = per.team_id and z.kind = 'import' and z.by_name = 'Eterna' and z.at = at_;
-      if num + num2 > 0 then perform activity_add('tracker_file', 'file:' || per.team_id || ':' || extract(epoch from at_), at_, 'Eterna', concat_ws(', ', case when num2 > 0 then num2 || ' came in' end, case when num > 0 then num || ' updated' end), p_team => per.team_id, p_meta => '{"link":"team:tracker"}'); end if;
-      return;
-    end if;
-    if k = 'import' then
-      select count(*) filter (where z.text like 'Updated%')$b$, $a$    if k = 'import' then
-      select count(*) filter (where z.text like 'Updated%')$a$),
-    (8, 'public.pay_door(uuid)', $b$jsonb_agg(jsonb_build_array(o.key, o.npn, o.a) order by o.key, o.npn) from (select key, npn, null::uuid a from door_others where team_id = p_team and npn <> '' union select v, q.npn, q.agent_id from team_people q, unnest(q.eterna_as) v where q.team_id = p_team and q.npn is not null and (q.eterna_gone is null or q.eterna_gone > door_today() - 30)) o)$b$, $a$jsonb_agg(jsonb_build_array(o.key, o.npn) order by o.key, o.npn) from door_others o where o.team_id = p_team and o.npn <> '')$a$),
-    (9, 'public.team_tracker()', $b$'door', door_for(tid), 'eterna', eterna_people_json(tid)) ||$b$, $a$'door', door_for(tid)) ||$a$),
-    (10, 'public.save_ctx(uuid)', $b$'st', st, 'prod', product, 'gone',$b$, $a$'st', st, 'gone',$a$),
-    (11, 'public.save_undo(jsonb, uuid)', $b$w.last1, w.carrier, w.product, w.st, w.ap,$b$, $a$w.last1, w.carrier, w.st, w.ap,$a$),
-    (12, 'public.save_undo(jsonb, uuid)', $b$first, last1, carrier, product, st, ap,$b$, $a$first, last1, carrier, st, ap,$a$),
-    (13, 'public.save_apply(uuid, date, uuid, jsonb, uuid)', $b$s.last1, s.carrier, s.product, s.st, s.ap,$b$, $a$s.last1, s.carrier, s.st, s.ap,$a$),
-    (14, 'public.save_apply(uuid, date, uuid, jsonb, uuid)', $b$first, last1, carrier, product, st, ap,$b$, $a$first, last1, carrier, st, ap,$a$),
-    (15, 'public.save_apply(uuid, date, uuid, jsonb, uuid)', $b$s.carrier := left(r ->> 'car', 60); s.product := coalesce(left(r ->> 'prod', 160), s.product);$b$, $a$s.carrier := left(r ->> 'car', 60);$a$),
-    (16, 'public.door_run_undo(uuid)', $b$  if r.kind = 'policies' then   -- P1289: they were only selling because of what just went
-    update team_people q set step = 'contracting', step_at = coalesce((q.step_dates ->> 'contracting')::timestamptz, q.eterna_new, q.step_at), step_dates = (q.step_dates - 'selling') || jsonb_build_object('contracting', coalesce(q.step_dates -> 'contracting', to_jsonb(coalesce(q.eterna_new, q.step_at))))
-     where q.team_id = r.team_id and q.out = 'eterna' and q.step = 'selling' and not exists (select 1 from save_policies s where s.person_id = q.id);
-  end if;
-  with left_ as (delete from team_people q using jsonb_array_elements(coalesce(r.before, '[]'::jsonb)) z where z ? 'new' and q.id = (z ->> 'p')::uuid and q.out = 'eterna' and q.agent_id is null and q.application_id is null
-     and not exists (select 1 from save_policies s where s.person_id = q.id) and not exists (select 1 from jsonb_object_keys(q.eterna_seen) e where e not in (r.kind, 'npn')) returning q.id, q.name, q.npn, q.eterna_as),
-  -- back on the list of who's in Eterna and not here, which also remembers that there are two people with one name
-  out_ as (insert into door_others (team_id, key, npn, name) select distinct on (u.v, coalesce(l.npn, '')) r.team_id, u.v, coalesce(l.npn, ''), left(l.name, 120) from left_ l cross join unnest(l.eterna_as) u(v) order by u.v, coalesce(l.npn, '') on conflict do nothing)
-  -- one of two people with the same name went: the name alone doesn't say it's the other one, so that's asked until Eterna has both again
-  update team_people o set eterna_as = array(select v from unnest(o.eterna_as) v where v <> all (array(select unnest(eterna_as) from left_))) where o.team_id = r.team_id and o.id <> all (array(select id from left_)) and exists (select 1 from left_ l where l.eterna_as && o.eterna_as);
-  update team_people set eterna_gone = null where team_id = r.team_id and eterna_gone >= r.day; update door_teams set whole = whole - r.kind where team_id = r.team_id;
-  ik := case r.kind when 'calls'$b$, $a$  ik := case r.kind when 'calls'$a$),
-    (17, 'public.door_run_undo(uuid)', $b$    if x ? 'new' then continue; end if;   -- P1289
-    if r.kind = 'policies' then kept := kept + save_undo(x, r.id)::int; continue; end if;$b$, $a$    if r.kind = 'policies' then kept := kept + save_undo(x, r.id)::int; continue; end if;$a$),
-    (18, 'public.door_apply(uuid, text, date, uuid, jsonb, jsonb, uuid)', $b$then p_row -> 'onb' ->> 'at' end, d), 'on', d);
-    elsif p.eterna ->> 'at' is null and p_row -> 'onb' ->> 'at' ~ '^\d{4}-\d{2}-\d{2}$' then n.eterna := p.eterna || jsonb_build_object('at', p_row -> 'onb' ->> 'at');   -- P1289: they came in before that date did
-    end if;$b$, $a$then p_row -> 'onb' ->> 'at' end, d), 'on', d);
-    end if;$a$),
-    (19, 'public.door_apply(uuid, text, date, uuid, jsonb, jsonb, uuid)', $b$where id = p_person and team_id = p_team for update;
-  if p.id is null then return null; end if;
-  -- P1289: somebody who left stays as they were. Only their license number is kept, so two people with one name aren't mixed up
-  if p.out = 'left' then p_row := jsonb_build_object('npn', p_row -> 'npn'); r := null; p_words := null; end if;$b$, $a$where id = p_person and team_id = p_team and out is null for update;
-  if p.id is null then return null; end if;$a$),
-    (20, 'public.door_save(uuid)', $b$  end loop;
-  perform team_people_sync(r.team_id);   -- P1289: whoever signed up goes on the row Eterna has for them
-  update door_runs set status = 'saved', before = bef || came,$b$, $a$  end loop;
-  update door_runs set status = 'saved', before = bef,$a$),
-    (21, 'public.door_save(uuid)', $b$i -> 'row', case when not i ? 'new' then i -> 'words' when not came @> jsonb_build_array(jsonb_build_object('p', i ->> 'p')) then (i -> 'words') - 'New from Eterna' end, r.id);$b$, $a$i -> 'row', i -> 'words', r.id);$a$),
-    (22, 'public.door_save(uuid)', $b$  came := door_new(r.id); select * into r from door_runs where id = p_run;   -- P1289
-  if r.kind = 'policies' then bef := save_run(r.id); r.items := '[]';
-    update team_people q set step = 'selling', step_at = now(), step_dates = q.step_dates || jsonb_build_object('selling', now()), updated_at = now() where q.team_id = r.team_id and q.out = 'eterna' and q.step <> 'selling' and exists (select 1 from save_policies s where s.person_id = q.id);
-  end if;$b$, $a$  if r.kind = 'policies' then bef := save_run(r.id); r.items := '[]'; end if;$a$),
-    (23, 'public.door_save(uuid)', $b$bef jsonb := '[]'; came jsonb;
-begin$b$, $a$bef jsonb := '[]';
-begin$a$),
-    (24, 'public.door_take(uuid, text, text, date, jsonb)', $b$    perform eterna_tags(p_team, p_kind, p);   -- P1289
-    update door_teams set last = last || jsonb_build_object(p_kind, now()), stopped = null$b$, $a$    update door_teams set last = last || jsonb_build_object(p_kind, now()), stopped = null$a$),
-    (25, 'public.door_ctx(uuid, text, text)', $b$jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name, 'npn', case when p.npn_status = 'verified' then nullif(btrim(p.npn), '') end, 'mail', account_email(p.id))) from agent_team_members$b$, $a$jsonb_agg(jsonb_build_object('id', p.id, 'name', p.full_name)) from agent_team_members$a$),
-    (26, 'public.door_ctx(uuid, text, text)', $b$jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'person_id', person_id) || jsonb_build_object('of', to_jsonb(options)) || case when unsure then '{"unsure":true}'::jsonb else '{}'::jsonb end) from door_asks$b$, $a$jsonb_agg(jsonb_build_object('key', key, 'npn', npn, 'person_id', person_id)) from door_asks$a$),
-    (27, 'public.door_ctx(uuid, text, text)', $b$'eterna', eterna, 'as', to_jsonb(eterna_as), 'seen', eterna_seen, 'out', out)) from team_people$b$, $a$'eterna', eterna, 'out', out)) from team_people$a$)) v(i, fn, a, b) order by i loop
-    d := replace(pg_get_functiondef(r.fn::regprocedure), chr(13), '');
-    if position(r.a in d) = 0 then raise exception 'P1289 undo: % changed since (%)', r.fn, r.i; end if;
-    execute replace(d, r.a, r.b);
+  for fn, own in select btrim(x, E' \r\n'), false from regexp_split_to_table(guard, '\||\n') x union all select btrim(x, E' \r\n'), true from regexp_split_to_table(mine, '\||\n') x loop
+    if fn = '' then continue; end if;
+    oid_ := to_regprocedure('public.' || fn);
+    if oid_ is null then raise exception 'P1288 undo: % is missing', fn; end if;
+    select prosrc into s from pg_proc where oid = oid_;
+    call_ := case when own then 'public.ghost_own()' else 'public.ghost_guard()' end;
+    if position(call_ in s) = 0 then continue; end if;
+    new_ := replace(replace(replace(s, 'declare ghost_ boolean := ' || call_ || E';\nbegin', 'begin'), ' ghost_ boolean := ' || call_ || ';', ''), E'\n  select ' || call_ || E';\n  ', E'\n  ');
+    if position(call_ in new_) > 0 then raise exception 'P1288 undo: % changed since, put it back by hand', fn; end if;
+    execute replace(pg_get_functiondef(oid_), s, new_);
   end loop;
-end $do$;
-CREATE OR REPLACE FUNCTION public.door_for(p_team uuid)
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-  -- P1283: an option is somebody on the Agents page, or a person on the team who isn't on it yet
-  with o as (select a.id ask, a.name nm, x.id, x.name from door_asks a cross join lateral (
-      select p.id, p.name from team_people p where p.id = any (a.options) and p.out is null
-      union all select f.id, f.full_name from profiles f where f.id = any (a.who) and coalesce(f.is_active, true) and exists (select 1 from agent_team_members m where m.agent_id = f.id and m.team_id = p_team)) x
-    where a.team_id = p_team and a.status = 'open'
-      and not (a.npn is null and exists (select 1 from door_asks z where z.team_id = a.team_id and z.key = a.key and z.status = 'open' and z.npn is not null)))   -- the same name with and without its license number is one question
-  select case when d.is_on then jsonb_build_object('stopped', d.stopped is not null, 'asks', coalesce((select jsonb_agg(z.j order by z.nm) from (select o.nm, jsonb_build_object('id', o.ask, 'name', o.nm, 'options', jsonb_agg(jsonb_build_object('id', o.id, 'name', o.name) order by o.name)) j
-      from o group by o.ask, o.nm) z), '[]'::jsonb)) end from door_teams d where d.team_id = p_team
-$function$;
-CREATE OR REPLACE FUNCTION public.door_ask_answer(p_ask uuid, p_person uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare tid uuid := team_tracker_scope(); a door_asks; b door_asks; k text; v jsonb; who text; me uuid := p_person;
+end $$;
+
+-- 2. The reads, one by one
+do $$
+declare f record; r record; d text; n int;
 begin
-  perform pg_advisory_xact_lock(hashtext('team_people:' || tid));   -- P1264
-  select * into a from door_asks where id = p_ask and team_id = tid for update;
-  if a.id is null or a.status <> 'open' then raise exception 'Someone already answered that' using errcode = 'P0001'; end if;
-  if p_person is not null and p_person = any (a.who) then
-    -- P1283: on the team in Ohvara but not on the Agents page. Their row starts now, so what Eterna says about them has a place.
-    select id into me from team_people where team_id = tid and agent_id = p_person and out is null order by created_at limit 1;
-    if me is null then
-      insert into team_people (team_id, agent_id, name, phone, email, npn, step, step_at, step_dates, confirmed_at, confirmed_by)
-      select tid, p.id, left(btrim(p.full_name), 120), p.phone, p.email, coalesce(nullif(btrim(p.npn), ''), a.npn), 'selling', m.joined_at, jsonb_build_object('selling', m.joined_at), now(), (select full_name from profiles where id = auth.uid())
-        from profiles p join agent_team_members m on m.agent_id = p.id and m.team_id = tid where p.id = p_person and coalesce(p.is_active, true) returning id into me;
-    end if;
-    if me is null then raise exception 'That person is gone' using errcode = 'P0001'; end if;
-  elsif p_person is not null and not (p_person = any (a.options) and exists (select 1 from team_people where id = p_person and team_id = tid and out is null)) then raise exception 'That person is gone' using errcode = 'P0001'; end if;
-  select full_name into who from profiles where id = auth.uid();
-  if p_person = any (a.who) then perform pay_said(tid, p_person, a.key, a.name, a.npn); end if;   -- P1284: an admin picked the account, so Pay knows it too
-  perform pg_advisory_xact_lock(hashtext('team_people:' || tid));
-  update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = a.id;
-  -- P1283: one part of Eterna has the license number, another only the name. The same name is asked once and settled once.
-  for b in select * from door_asks where team_id = tid and key = a.key and status = 'open' and (npn is null or a.npn is null) for update loop
-    a.rows := b.rows || a.rows;
-    update door_asks set status = 'answered', person_id = me, by_id = auth.uid(), answered_at = now(), rows = '{}' where id = b.id;
-    if p_person is null then insert into door_others (team_id, key, npn, name) values (tid, b.key, coalesce(b.npn, ''), b.name) on conflict do nothing;
-    else delete from door_others where team_id = tid and key = b.key and npn = coalesce(b.npn, ''); end if;
-  end loop;
-  if p_person is null then
-    insert into door_others (team_id, key, npn, name) values (tid, a.key, coalesce(a.npn, ''), a.name) on conflict do nothing;
-  else
-    delete from door_others where team_id = tid and key = a.key and npn = coalesce(a.npn, '');
-    perform team_people_say(me, auth.uid(), who, 'note', 'Is ' || a.name || ' in Eterna');
-    -- what Eterna said about that name, saved now (only a kind that already saves by itself; the rest comes with the next OK)
-    for k, v in select * from jsonb_each(a.rows) loop
-      if k in ('contracting', 'onboarding', 'calls') and coalesce((select (oks ->> k)::int from door_teams where team_id = tid), 0) >= 3 then perform door_apply(tid, k, (v ->> 'day')::date, me, v -> 'row', jsonb_build_array('From Eterna'), null); end if;
+  create temp table p1288 on commit drop as select * from (values
+    ('public.admin_test_team_answer()', 'where email = ''test-leader-2@ohvara.internal'';', 'where id = coalesce((select id from profiles where email = ''test-leader-2@ohvara.internal'' and id <> own), own);', 1),
+    ('public.admin_test_team()', '  select id into two from profiles where email = ''test-leader-2@ohvara.internal'';', '  select id into two from profiles where email = ''test-leader-2@ohvara.internal'' and id <> (select leader_id from agent_teams where id = tid);', 2),
+    ('public.test_team_fill()', 'insert into team_ai_prefs (team_id, leader_id, prefs, tz) values (tid, own, prefs, tz), (tid, two, prefs, tz);', 'insert into team_ai_prefs (team_id, leader_id, prefs, tz) select tid, v.a, prefs, tz from (values (own), (two)) v(a) where v.a is not null;', 3),
+    ('public.test_team_fill()', 'case x ->> ''h'' when ''2'' then two_name else own_name end,', 'case x ->> ''h'' when ''2'' then coalesce(two_name, own_name) else own_name end,', 4),
+    ('public.test_team_fill()', 'case x ->> ''h'' when ''1'' then own when ''2'' then two end,', 'case x ->> ''h'' when ''1'' then own when ''2'' then coalesce(two, own) end,', 5),
+    ('public.test_team_fill()', 'values (own, tid, ''leader'', own, ''leader''), (two, tid, ''admin'', own, ''leader'')', 'select v.a, tid, v.h, own, ''leader'' from (values (own, ''leader''), (two, ''admin'')) v(a, h) where v.a is not null', 6),
+    ('public.test_team_fill()', '  select id into two from profiles where email = ''test-leader-2@ohvara.internal'';', '  select id into two from profiles where email = ''test-leader-2@ohvara.internal'' and id <> own;   -- none: the team has one leader', 7),
+    ('public.admin_launch_view()', 'and p.deleted_at is null), ''[]''::jsonb);', 'and p.deleted_at is null and not p.ghost), ''[]''::jsonb);', 8),
+    ('public.admin_device_stats()', 'where limited and (', 'where limited and not is_ghost(user_id) and (', 9),
+    ('public.admin_agent_bills()', 'where p.role = ''agent''), ''[]''::jsonb);', 'where p.role = ''agent'' and not p.ghost), ''[]''::jsonb);', 10),
+    ('public.profiles_demo_locks()', 'new.billing_status := ''exempt'';', 'if not new.ghost then new.billing_status := ''exempt''; end if;', 11),
+    ('public.profiles_demo_locks()', 'new.billing_exempt := true;', 'if not new.ghost then new.billing_exempt := true; end if;', 12),
+    ('public.athena_call_as(uuid,text,jsonb)', 'jsonb_build_object(''sub'', c.agent_id, ''role'', ''authenticated'')::text, true)', 'jsonb_build_object(''sub'', c.agent_id, ''role'', ''authenticated'', ''iat'', floor(extract(epoch from c.at))::bigint)::text, true)', 13),
+    ('public.set_my_data_view(text)', 'if not public.is_admin() then', 'if not public.is_admin() and not exists (select 1 from public.profiles where id = auth.uid() and ghost and ghost_real_at is not null) then', 14),
+    ('public.presence_ping()', 'where id = me and role::text = ''agent'') then return; end if;', 'where id = me and role::text = ''agent'' and not ghost) then return; end if;', 15),
+    ('public.team_news_read(uuid)', 'insert into team_news_reads (', 'if is_ghost() then return; end if; insert into team_news_reads (', 16),
+    ('public.team_news_mine()', 'where r.news_id = n.id and r.profile_id = me),', 'where r.news_id = n.id and r.profile_id = me) or is_ghost(me),', 17),
+    ('public.my_payment_intake_address()', '  return payment_intake_address_for(auth.uid());', '  return case when not is_ghost() or exists (select 1 from payment_intake_addresses where agent_id = auth.uid()) then payment_intake_address_for(auth.uid()) end;', 18),
+    ('public.my_carrier_emails()', '  v_addr := public.payment_intake_address_for(auth.uid());', '  if not is_ghost() or exists (select 1 from payment_intake_addresses where agent_id = auth.uid()) then v_addr := public.payment_intake_address_for(auth.uid()); end if;', 19),
+    ('public.team_join_link()', '  if not exists (select 1 from team_join_links where team_id = tid and retired_at is null) then', '  if not is_ghost(me) and not exists (select 1 from team_join_links where team_id = tid and retired_at is null) then', 20),
+    ('public.leader_link()', '  if lead then l := leader_link_ensure(tid, me); end if;', '  if lead then l := leader_link_ensure(tid, me); elsif ghost_on(me, tid) then lead := true; l.slug := lower(split_part(btrim((select full_name from profiles where id = me)), '' '', 1)); l.is_on := false; l.uses := 0; end if;', 21),
+    ('public.save_takers(uuid,text)', 'then update save_policies set st = p_state where id = s.id returning * into s; end if;', 'then if is_ghost() then s.st := p_state; else update save_policies set st = p_state where id = s.id returning * into s; end if; end if;', 22),
+    ('public.save_takers(uuid,text)', 'select * into s from save_policies where id = p_id and team_id = tid for update;', 'if is_ghost() then select * into s from save_policies where id = p_id and team_id = tid; else select * into s from save_policies where id = p_id and team_id = tid for update; end if;', 23),
+    ('public.team_tracker_asks(text)', 'if is_admin() then pr.tz := coalesce(p_tz, ''America/Chicago'');', 'if is_admin() or is_ghost(me) then pr.tz := coalesce(p_tz, ''America/Chicago'');', 24),
+    ('public.team_ai_home(text)', 'do update set tz = coalesce(p_tz, team_ai_prefs.tz) returning * into pr;', 'do update set tz = coalesce(p_tz, team_ai_prefs.tz) returning * into pr; end if;', 25),
+    ('public.team_ai_home(text)', '  insert into team_ai_prefs (team_id, leader_id, tz) values (tid, me,', '  if is_ghost(me) then pr.tz := coalesce(p_tz, ''America/Chicago''); pr.prefs := ''{}''::jsonb; else insert into team_ai_prefs (team_id, leader_id, tz) values (tid, me,', 26),
+    ('public.team_tracker()', '  perform team_people_sync(tid);', '  if not is_ghost() then perform team_people_sync(tid); end if;', 27),
+    ('public.team_member_page()', 'tz := coalesce(nullif(btrim(pr.timezone), ''''), ''America/Chicago'');', 'tz := coalesce(nullif(btrim(case when ghost_real() then (select f.timezone from profiles f where f.id = t.leader_id) else pr.timezone end), ''''), ''America/Chicago'');', 28),
+    ('public.team_live()', 'case when is_admin() then (select leader_id', 'case when is_admin() or ghost_real() then (select leader_id', 29),
+    ('public.team_page()', 'case when is_admin() then (select leader_id', 'case when is_admin() or ghost_real() then (select leader_id', 30),
+    ('public.save_mine()', 'if t.team_id is null or not save_active(me) then return null; end if;', 'if ghost_real() then select * into t from save_teams where team_id = agent_team_ours() and is_on; elsif not save_active(me) then return null; end if; if t.team_id is null then return null; end if;', 31),
+    ('public.save_mine()', 'declare me uuid := auth.uid();', 'declare me uuid := real_me();', 32),
+    ('public.retention_mine(date)', 'and x.out is null and save_active(me) limit 1;', 'and x.out is null and (m.agent_id is not null and save_active(me) or ghost_real()) limit 1;', 33),
+    ('public.retention_mine(date)', 'from team_people x join agent_team_members m on', 'from team_people x left join agent_team_members m on', 34),
+    ('public.retention_mine(date)', 'declare me uuid := auth.uid();', 'declare me uuid := real_me();', 35),
+    ('public.my_eterna_calls()', 'where p.agent_id = auth.uid() and p.out is null', 'where p.agent_id = real_me() and (m.agent_id is not null or ghost_real()) and p.out is null', 36),
+    ('public.my_eterna_calls()', 't.is_on join agent_team_members m on', 't.is_on left join agent_team_members m on', 37),
+    ('public.my_eterna()', 'where p.agent_id = auth.uid() and p.out is null', 'where p.agent_id = real_me() and (m.agent_id is not null or ghost_real()) and p.out is null', 38),
+    ('public.my_eterna()', 't.is_on join agent_team_members m on', 't.is_on left join agent_team_members m on', 39),
+    ('public.my_pay_products(text)', 'perform pay_me();', 'if pay_team_of(real_me()) is null then perform pay_me(); end if;', 40),
+    ('public.my_pay_grid(integer)', 'led := exists (select 1 from team_leaders(tid) l where l = me);', 'led := team_leads(auth.uid(), tid);', 41),
+    ('public.my_pay_grid(integer)', 'me uuid := auth.uid(); tid uuid := pay_team_of(auth.uid());', 'me uuid := real_me(); tid uuid := pay_team_of(real_me());', 42),
+    ('public.my_pay(date)', 'return pay_of(auth.uid(), p_month);', 'return pay_of(real_me(), p_month);', 43),
+    ('public.join_team_view()', 'ok := not coalesce(p.is_demo, false) and not coalesce(p.is_test, false);', 'ok := not coalesce(p.is_demo, false) and not coalesce(p.is_test, false) or ghost_real();', 44),
+    ('public.handbook_team(uuid)', 'or exists (select 1 from agent_team_members m where m.agent_id = p_agent and m.team_id = t.id))', 'or exists (select 1 from agent_team_members m where m.agent_id = p_agent and m.team_id = t.id) or ghost_on(p_agent, t.id))', 45),
+    ('public.call_sheet_is_on(uuid)', 'or exists (select 1 from agent_team_members m where m.team_id = t.id and m.agent_id = p_user))', 'or exists (select 1 from agent_team_members m where m.team_id = t.id and m.agent_id = p_user) or ghost_on(p_user, t.id))', 46),
+    ('public.deal_team(uuid)', 'or exists (select 1 from agent_team_members m where m.team_id = t.id and m.agent_id = p_user))', 'or exists (select 1 from agent_team_members m where m.team_id = t.id and m.agent_id = p_user) or ghost_on(p_user, t.id))', 47),
+    ('public.handbook_leads(uuid,uuid)', 'p_agent in (select team_leaders(p_team))', 'team_leads(p_agent, p_team)', 48),
+    ('public.team_news_leads(uuid)', 'auth.uid() in (select team_leaders(p_team))', 'team_leads(auth.uid(), p_team)', 49),
+    ('public.team_tracker_asks(text)', 'exists (select 1 from team_leaders(tid) l where l = me)', 'team_leads(me, tid)', 50),
+    ('public.team_ai_scope(boolean)', 'not exists (select 1 from team_leaders(tid) l where l = auth.uid())', 'not team_leads(auth.uid(), tid)', 51),
+    ('public.team_ai_home(text)', 'lead := exists (select 1 from team_leaders(tid) l where l = me);', 'lead := team_leads(me, tid);', 52),
+    ('public.team_ai_calls_home()', 'lead := exists (select 1 from team_leaders(tid) l where l = me);', 'lead := team_leads(me, tid);', 53),
+    ('public.athena_facts()', '''on_team'', exists (select 1 from agent_team_members m where m.agent_id = me));', '''on_team'', exists (select 1 from agent_team_members m where m.agent_id = me) or ghost_real()) || case when is_ghost(me) then jsonb_build_object(''ghost'', true) else ''{}''::jsonb end;', 54),
+    ('public.athena_facts()', 'me in (select team_leaders(t.id))', 'team_leads(me, t.id)', 55),
+    ('public.my_notification_list()', 'exists (select 1 from team_leaders(t.id) l where l = auth.uid())', 'team_leads(auth.uid(), t.id)', 56)
+  ) x(fn, was, now, k);
+  for f in select fn from p1288 group by fn order by min(k) loop
+    d := pg_get_functiondef(to_regprocedure(f.fn));
+    if d is null then raise exception 'P1288 undo: % is missing', f.fn; end if;
+    for r in select * from p1288 where fn = f.fn order by k loop
+      n := (length(d) - length(replace(d, r.now, ''))) / length(r.now);
+      if n <> 1 then raise exception 'P1288 undo: % changed since, put it back by hand: %', r.fn, left(r.now, 80); end if;
+      d := replace(d, r.now, r.was);
     end loop;
-  end if;
-  return jsonb_build_object('ok', true);
-end; $function$;
--- P1288: an account that only looks still answers nothing
-do $do$
-declare s text;
-begin
-  if to_regprocedure('public.ghost_guard()') is null then return; end if;
-  select prosrc into s from pg_proc where oid = 'public.door_ask_answer(uuid,uuid)'::regprocedure;
-  execute replace(pg_get_functiondef('public.door_ask_answer(uuid,uuid)'::regprocedure), s, regexp_replace(s, '^(\s*declare)\M', '\1 ghost_ boolean := public.ghost_guard();', 'i'));
-end $do$;
--- whoever comes in from now on is left out again, the way it was: the page says who
-insert into public.door_others (team_id, key, npn, name, status, seen_at)
-select p.team_id, k.key, coalesce(p.npn, ''), p.name, p.eterna ->> 'status', now() from public.team_people p cross join lateral (select key from unnest(p.eterna_as) key order by 1 limit 1) k where p.out = 'eterna' on conflict do nothing;
+    execute d;
+  end loop;
+  drop table p1288;
+end $$;
+
+-- 3. The questions every team page starts with, and whose view is sample
+create or replace function public.agent_team_led_by(p_user uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select t.id from agent_teams t join profiles p on p.id = p_user
+   where t.active and p.role::text = 'agent' and coalesce(p.is_active, true)
+     and (t.leader_id = p_user
+          or exists (select 1 from agent_team_members m where m.agent_id = p_user and m.team_id = t.id and m.role = 'leader'))
+   order by (t.leader_id = p_user) desc, t.created_at
+   limit 1
+$$;
+create or replace function public.agent_team_of(p_agent uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select m.team_id from agent_team_members m join agent_teams t on t.id = m.team_id and t.active where m.agent_id = p_agent
+$$;
+create or replace function public.agent_team_kind(p_agent uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select t.kind from agent_team_members m join agent_teams t on t.id = m.team_id and t.active where m.agent_id = p_agent
+$$;
+create or replace function public.profile_sees_sample(p public.profiles) returns boolean
+language sql stable set search_path = public as $$
+  select p.deleted_at is null and (coalesce(p.is_test, false) or (p.role = 'admin' and coalesce(p.data_view = 'sample', false)));
+$$;
+
+-- 4. Everything new goes
+do $$ declare r record; begin
+  for r in select c.relname from pg_trigger t join pg_class c on c.oid = t.tgrelid where t.tgname = 'ghost_stop' loop execute format('drop trigger ghost_stop on public.%I', r.relname); end loop;
+end $$;
+drop policy if exists ghost_no_new_files on storage.objects;
+drop policy if exists ghost_no_file_changes on storage.objects;
+drop policy if exists ghost_no_file_deletes on storage.objects;
+drop trigger if exists profiles_guard_ghost on public.profiles;
+update public.profiles set updated_at = now() where ghost;   -- the demo rule makes it free of charge again
+alter table public.profiles drop constraint if exists profiles_ghost_is_test;
+alter table public.profiles drop column if exists ghost, drop column if exists ghost_real_at;
+drop table if exists public.ghost_keys;
+drop function if exists public.ghost_stop(), public.ghost_open(), public.ghost_arm(uuid), public.real_me(), public.team_leads(uuid, uuid), public.ghost_on(uuid, uuid), public.ghost_real(), public.ghost_own(),
+  public.ghost_guard(), public.ghost_me(), public.is_ghost(uuid), public.profiles_guard_ghost();
 commit;
