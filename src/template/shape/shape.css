@@ -261,6 +261,7 @@ html[data-look='new'] .nw-menu .fx-mrow b { font-size: 14.5px; font-weight: 500;
   .nw-sheet-two { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
   .nw-sheet-two .tp-btn { width: 100%; min-height: 48px; padding: 0 8px; font-size: 15px; }
   .nw-sheet .nw-se { height: 48px; font-size: 16px; }
+  .nw-sheet .nw-se kbd { display: none; }
   .nw-sheet .nw-plus { width: 48px; height: 48px; }
   .nw-sheet .nw-n { height: 48px; font-size: 17px; }
   .nw-sheet .nw-n .nw-c { font-size: 14px; }

@@ -80,3 +80,8 @@ html[data-look='new'] .nw .p43:has(> .p43-cols) :is(.p43-cover, .p43-foot, .p43-
   html[data-look='new'] .nw .p43:has(> .p43-cols) { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
   html[data-look='new'] .nw .p43:has(> .p43-cols) > .p43-cols { grid-column: 1 / -1; grid-row: 3; }
 }
+/* two columns: "Needs you" is under the next pay days (Pay.jsx says how tall both are) */
+@media (min-width: 1280px) {
+  .nw-pay-two { position: relative; min-height: calc(var(--next, 0px) + var(--nw-gap) + var(--needs, 0px)); }
+  html[data-look='new'] .nw .nw-pay .p43-side { position: absolute; right: 0; top: calc(var(--next, 0px) + var(--nw-gap)); width: 340px; }
+}
