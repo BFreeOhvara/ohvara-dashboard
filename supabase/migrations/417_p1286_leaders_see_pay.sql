@@ -114,8 +114,10 @@ create or replace function public.pay_lead_people(p_team uuid) returns table (id
     select w.id from parts w join theirs n on (n.open or w.npn is null) and pay_alike(w.p, n.p, n.open)
      -- an admin already said that one isn't them
      where not exists (select 1 from pay_ties k where k.team_id = p_team and k.agent_id = n.id and k.status = 'no' and case when k.npn is null or w.npn is null then team_name_parts(k.name) = w.p else k.npn = w.npn end)
-    -- on another team: by their number (one that's only typed can be wrong, so then the name has to look like theirs), or by the very same name while no number says it's somebody else
-    union select w.id from parts w join away a on case when a.num = w.npn then a.sure or pay_alike(w.p, a.p, true) else pay_alike(w.p, a.p, false) and not coalesce(a.sure and a.num <> w.npn, false) end)
+    -- on another team: by their number (one that's only typed can be wrong, so then the name has to look like theirs)
+    union select w.id from parts w join away a on a.num = w.npn where a.sure or pay_alike(w.p, a.p, true)
+    -- or by the very same name while no number says it's somebody else. The first name goes first, so it's looked up and not tried against every account there is
+    union select w.id from parts w join away a on a.p[1] = w.p[1] where (a.num = w.npn) is not true and not coalesce(a.sure and a.num <> w.npn, false) and pay_alike(w.p, a.p, false))
   select q.id, q.id, q.agent_id, q.name from team_people q join profiles f on f.id = q.agent_id
    where q.team_id = p_team and q.out is distinct from 'left' and q.eterna_gone is null and not coalesce(f.ghost, false) and f.deleted_at is null and q.agent_id not in (select n from never) and exists (select 1 from agent_team_members m where m.agent_id = q.agent_id and m.team_id = p_team)
   union all
