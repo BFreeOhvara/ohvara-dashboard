@@ -25,14 +25,14 @@ import { MyTeam, Ranks } from './Ranks'
 import Recruits from './Recruits'
 import Submitted from './Submitted'
 import { useApps, waitingOn } from './useApps'
-import { TEAM_TABS, teamPlace } from './where'
+import { teamPlace } from './where'
 import { beside } from './beside'
-import { Btn, Menu, Page, Tabs } from './ui'
+import { Btn, Menu, Page } from './ui'
 import { boardOf, useTeamNow } from './useTeamNow'
 import '../team1159.css'
 import '../team1169.css'
 
-// P1293 — Team, for the person who runs one: Agents, Recruiting and Leaderboard. The numbers that sat on top of all of them are on the
+// P1293 — Team, for the person who runs one: Agents, Recruiting and Leaderboard, each on its own line of the left menu. The numbers that sat on top of all of them are on the
 // leaderboard, with the one time picker. Settings nobody changes daily are under the gear. An agent has no Team tab: "See everybody" on
 // Overview opens how the team is doing (Ranks.jsx).
 export default function Team() {
@@ -47,7 +47,7 @@ function Lead({ page }) {
   const { d, api, tr, house, owner } = t, ll = useLeaderLink(tr.on ? tr.api : null), calls = useRecruitCalls(house), keeps = useRetentionOn(house), inv = useKept(apiKey(api, 'invites'), () => api.invites()), invites = inv.data || []
   const [open, setOpen] = useState(at.open), [seen, setSeen] = useState(search), [menu, setMenu] = useState(null), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), listen = useListen(api, t.reread), shut = () => setOpen(null)
   if (seen !== search) { setSeen(search); if (at.open) setOpen(at.open) }
-  const apps = useApps(t.rec, calls), waits = waitingOn(apps) + (ll.link?.asks?.length || 0), n = { agents: t.off.length, recruit: waits }, tabs = TEAM_TABS.filter(x => x.key !== 'recruit' || house)
+  const apps = useApps(t.rec, calls), waits = waitingOn(apps) + (ll.link?.asks?.length || 0)
   const add = addItems({ steps: tr.on && !!tr.data, invite: true, waiting: invites.length, xcel: !!tr.api?.xcel }).map(([key, label, sub, icon]) => ({ key, icon, label, sub, onClick: () => setOpen(key) }))
   const gear = [
     { key: 'settings', icon: Headphones, label: 'Team calling', sub: 'Who can call from here, and their numbers', onClick: () => setOpen('settings') },
@@ -71,10 +71,9 @@ function Lead({ page }) {
   }
   const q = ask && { name: ask.a.name, first: ask.a.name.split(' ')[0] }
   return (
-    <Page title="Team" sub={`${d.team.name} · ${t.people.length} people${t.off.length ? ` · ${t.off.length} off track` : ''}${t.onCall.length ? ` · ${t.onCall.length} on a call` : ''}`} className="nw-team"
+    <Page {...{ agents: { title: 'Agents', n: `${t.people.length} people` }, recruit: { title: 'Recruiting', n: waits ? `${waits} waiting on you` : null }, board: { title: 'Leaderboard' } }[at.tab]} className={`nw-team is-${at.tab}`}
       tools={<Btn className="is-icon" aria-label="Team settings" aria-haspopup="menu" aria-expanded={menu?.key === 'gear'} onClick={e => setMenu({ key: 'gear', at: beside(e, 'below') })} data-team-gear><Settings size={18} aria-hidden="true" /></Btn>}
       main={<Btn blue icon={UserPlus} aria-haspopup="menu" aria-expanded={menu?.key === 'add'} onClick={e => setMenu({ key: 'add', at: beside(e, 'below') })} data-team-add>Add somebody</Btn>}>
-      <Tabs label="Team" value={at.tab} items={tabs.map(x => ({ ...x, n: n[x.key] || null, to: x.key === 'agents' ? '/team' : `/team?tab=${x.key}` }))} />
       {listen.on && <div className="nw-listen" role="status"><span className="nw-live is-call"><i aria-hidden="true" /></span><span className="tp-grow">Listening to <b>{listen.on.name}</b>. Only you hear it.</span><Btn icon={Square} onClick={() => listen.stop()}>Stop listening</Btn></div>}
 
       {at.tab === 'agents' && <Agents t={t} page={page} ll={ll.link ? { ...ll, link: { ...ll.link, asks: [] } } : ll} listen={listen} act={{ remove: a => setAsk({ kind: 'remove', a }), lead: (a, on) => setAsk({ kind: 'lead', a, on }) }} />}

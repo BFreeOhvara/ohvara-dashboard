@@ -1,27 +1,18 @@
 import { useTeamTab } from '../useTeamPage'
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import OldActivity from '../screens/Activity'
 import OldBilling from '../screens/Billing'
 import OldSettings from '../screens/Settings'
 import OldSubmit from '../screens/Submit'
 import { useSampleLeads } from '../data'
-import { ActivityView } from '../Activity1231'
 import { Drawer, Field, Switch, useNote } from '../kit'
 import { useDeals } from '../useDeals1282'
 import Orders from './Orders'
 import { SERVICING } from './switches'
-import { useNarrow } from './useNarrow'
 import { Btn, Card, Page } from './ui'
 
 // P1293 — pages that are fine as they are and only needed a calmer frame: quiet buttons, one title, nothing said twice. What each one gave
 // up is in reused.css with where it went.
-
-// Where "See all" in the bell goes: everything, a day at a time.
-export function Activity() {
-  const narrow = useNarrow(), team = useTeamTab().show, results = new URLSearchParams(useLocation().search).get('view') === 'results'
-  return <Page title="Everything that happened" tabbed={false} back={{ to: '/', label: 'Overview' }} className="nw-act">{narrow && !results ? <ActivityView scope={team ? 'leader' : 'agent'} phone /> : <OldActivity />}</Page>
-}
 
 // Settings had its own Billing tab. There's one Billing page now, so its receipts moved there and old links go to it.
 export function Settings() {

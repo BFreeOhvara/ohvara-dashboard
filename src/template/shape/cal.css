@@ -1,0 +1,40 @@
+/* P1296 — Calendar: today's week (screens/Calendar) with filled boxes, and beside it what's next, what's left today and what this week holds. */
+.nw-cal .nw-two { grid-template-columns: minmax(0, 1fr) 316px; }
+.nw-card.nw-week { padding: 0; overflow: hidden; }
+.nw-week-h { display: grid; grid-template-columns: 64px repeat(var(--days), minmax(0, 1fr)); border-bottom: 1px solid var(--nl-hair); }
+.nw-week-h > .nw-mini { align-self: center; padding-right: 12px; text-align: right; }
+.nw-week-h button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; font-family: var(--font-display); font-size: 15px; font-weight: 500; color: var(--nl-ink-2); } .nw-week-h button:hover { color: var(--nl-ink); background: var(--nl-quiet); }
+.nw-week-h b { font-weight: 500; } .nw-week-h small { margin-left: auto; font-size: 12px; color: var(--nl-ink-3); }
+.nw-week-h .is-today { color: var(--nl-ink); } .nw-week-h .is-today b { padding: 2px 8px; border-radius: 8px; font-weight: 600; color: var(--nl-blue-btn-ink); background: var(--nl-blue); }
+.nw-week-h button:focus-visible { outline: 2px solid var(--nl-blue); outline-offset: -3px; border-radius: 8px; }
+.nw-week-b { display: grid; grid-template-columns: 64px repeat(var(--days), minmax(0, 1fr)); background: repeating-linear-gradient(var(--nl-hair) 0 1px, transparent 1px 64px); background-position: 0 -1px; }
+.nw-week-t { position: relative; } .nw-week-t span { position: absolute; right: 12px; padding-top: 5px; font-family: var(--nl-mono); font-size: 12px; line-height: 16px; color: var(--nl-ink-3); }
+.nw-week-d { position: relative; border-left: 1px solid var(--nl-hair); } .nw-week-d.is-blocked { background: repeating-linear-gradient(135deg, var(--nl-quiet) 0 6px, transparent 6px 12px); }
+.nw-box { position: absolute; display: block; padding: 4px 9px; border-radius: 10px; overflow: hidden; text-align: left; cursor: pointer; }
+.nw-box b { display: block; overflow-wrap: normal; word-break: normal; font-size: 13px; font-weight: 500; line-height: 17px; } .nw-box small { display: block; font-family: var(--nl-mono); font-size: 11.5px; line-height: 15px; letter-spacing: -.03em; white-space: nowrap; }
+.nw-box.is-slim { padding: 4px 5px; } .nw-box.is-slim b { letter-spacing: -.02em; } .nw-box.is-slim small { font-size: 11px; letter-spacing: -.06em; }
+.nw-box:hover { filter: brightness(1.08); } .nw-box:focus-visible { outline: 2px solid var(--nl-ink); outline-offset: 1px; }
+.nw-box.is-over { background-image: linear-gradient(160deg, var(--f2), var(--f2)); box-shadow: none; }
+.nw-box > i { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--nl-fill-ink); }
+.nw-week-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--nl-ink); pointer-events: none; } .nw-week-now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--nl-ink); }
+.tp-dot.training { background: var(--nl-gray); }
+/* the phone's five days */
+.nw-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.nw-strip button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0 8px; border-radius: 14px; background: var(--nl-card); border: 1px solid var(--nl-line); color: var(--nl-ink-2); }
+.nw-strip small { font-size: 13px; } .nw-strip b { font-size: 19px; font-weight: 500; line-height: 24px; color: var(--nl-ink); } .nw-strip .is-today small { color: var(--nl-ink); font-weight: 500; }
+.nw-strip span { display: flex; gap: 3px; height: 6px; } .nw-strip i { width: 6px; height: 6px; border-radius: 50%; background: var(--b); }
+.nw-strip [aria-pressed='true'] { background: var(--nl-blue); border-color: transparent; } .nw-strip [aria-pressed='true'] :is(b, small) { color: var(--nl-blue-btn-ink); } .nw-strip [aria-pressed='true'] i { background: var(--nl-blue-btn-ink); }
+.nw-nextup { padding: 20px; border-radius: 16px; }
+.nw-nextup h2 { margin-top: 6px; font-family: var(--font-display); font-size: 26px; font-weight: 500; line-height: 32px; overflow-wrap: anywhere; }
+.nw-nextup .nw-mini { color: var(--nl-fill-ink-2); } .nw-nextup p { margin: 4px 0 16px; font-size: 14px; line-height: 20px; }
+.nw-nextup .nw-b { width: 100%; }
+.nw-week-l { margin: -4px 0 -6px; } .nw-week-l li { display: flex; align-items: center; gap: 12px; min-height: 34px; font-size: 14px; color: var(--nl-ink); } .nw-week-l .nw-mini { margin-left: auto; }
+/* Trainings, as a list */
+.nw-train .nw-row { min-height: 72px; } .nw-train .nw-row-t small + small { color: var(--nl-ink-3); }
+.nw-train .nw-row-t p { margin-top: 2px; max-width: 68ch; font-size: 14px; line-height: 19px; color: var(--nl-ink-2); }
+.nw-date { flex: none; width: 52px; padding: 7px 0; border-radius: 10px; text-align: center; background: var(--nl-quiet); font-size: 18px; font-weight: 500; line-height: 20px; color: var(--nl-ink); } .nw-date small { display: block; font-family: var(--nl-mono); font-size: 11.5px; font-weight: 400; line-height: 14px; color: var(--nl-ink-2); }
+@media (max-width: 1399.98px) { .nw-cal .nw-two { grid-template-columns: minmax(0, 1fr); } .nw-cal .nw-side { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) {
+  .nw-cal .nw-side { display: flex; } .nw-cal .nw-nextup { order: -1; }
+  .nw-train .nw-row { flex-wrap: wrap; } .nw-train .nw-row-t { flex: 1 1 calc(100% - 70px); } .nw-train .nw-row-e { width: 100%; } .nw-train .nw-row-e .nw-b { flex: 1; }
+}

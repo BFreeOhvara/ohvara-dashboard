@@ -15,7 +15,7 @@ html[data-look='new'] {
   /* the fills: number cards, people cards, labels, calls on the calendar. White words on them */
   --nl-red-1: #a34f43; --nl-blue-1: #4a6f9f; --nl-yellow-1: #84732f; --nl-green-1: #587f38; --nl-orange-1: #a26337; --nl-gray-1: #5b615d; --nl-purple-1: #6b5aa6;
   --nl-red-2: #6c342d; --nl-blue-2: #34506f; --nl-yellow-2: #5f5424; --nl-green-2: #3b5727; --nl-orange-2: #70452a; --nl-gray-2: #434845; --nl-purple-2: #483d72;
-  --nl-fill-ink: #ffffff; --nl-fill-ink-2: #ffffff; --nl-fill-line: rgba(255, 255, 255, .14); --nl-fill-hl: rgba(255, 255, 255, .16); --nl-fill-shadow: 0 12px 24px -16px rgba(0, 0, 0, .7);
+  --nl-fill-ink: #ffffff; --nl-fill-ink-2: #ffffff; --nl-fill-line: rgba(255, 255, 255, .14); --nl-fill-in: rgba(0, 0, 0, .16); --nl-fill-hl: rgba(255, 255, 255, .16); --nl-fill-shadow: 0 12px 24px -16px rgba(0, 0, 0, .7);
   --nl-white: #ffffff; --nl-white-2: #e9ebe6; --nl-white-ink: #14181a; --nl-tag: rgba(255, 255, 255, .92); --nl-tag-ink: #14181a;
   --nl-good: #8fd35f; --nl-bad: #ff9d8a;
   --nl-paper-1: #f1ead9; --nl-paper-2: #e2d8c1; --nl-paper-3: #c9bda3; --nl-paper-back: #6f6a5e; --nl-paper-ink: #23302d; --nl-paper-ink-2: #5c564a; --nl-paper-line: #a79d88; --nl-paper-mark: #0f8f7c; --nl-paper-sign: #1f3f7a;
@@ -29,7 +29,7 @@ html[data-look='new'][data-theme='light'] {
   --nl-red: #dd6a59; --nl-blue: #5f93dc; --nl-yellow: #c9a436; --nl-green: #6fae45; --nl-orange: #dc9450; --nl-gray: #a3aaa5; --nl-purple: #a99ce6;
   --nl-red-1: #e27a6a; --nl-blue-1: #6b9ce0; --nl-yellow-1: #d2af45; --nl-green-1: #7cb854; --nl-orange-1: #e09e5f; --nl-gray-1: #aeb4b0; --nl-purple-1: #b3a7ea;
   --nl-red-2: #dd6a59; --nl-blue-2: #5f93dc; --nl-yellow-2: #c9a436; --nl-green-2: #6fae45; --nl-orange-2: #dc9450; --nl-gray-2: #a3aaa5; --nl-purple-2: #a99ce6;
-  --nl-fill-ink: #14181a; --nl-fill-ink-2: #14181a; --nl-fill-line: rgba(20, 24, 26, .1); --nl-fill-hl: rgba(255, 255, 255, .35); --nl-fill-shadow: 0 12px 22px -18px rgba(20, 24, 26, .4);
+  --nl-fill-ink: #14181a; --nl-fill-ink-2: #14181a; --nl-fill-line: rgba(20, 24, 26, .1); --nl-fill-in: rgba(255, 255, 255, .24); --nl-fill-hl: rgba(255, 255, 255, .35); --nl-fill-shadow: 0 12px 22px -18px rgba(20, 24, 26, .4);
   --nl-good: #3b6a1e; --nl-bad: #9e3f2e;
 }
 /* What each color fills. .is-red … on anything says which one it is. */

@@ -7,7 +7,7 @@ import { DealHost } from '../SubmitDeal1282'
 import { PreviewWho } from '../RecruitLead1246'
 import Signup from '../screens/Signup'
 import Welcome from '../screens/Welcome'
-import RecruitPreview from '../RecruitPreview1246'
+import RecruitHome from './RecruitHome'
 import Deedstone from '../client/Deedstone'
 import { IMPL } from './impl'
 import { moveToSampleDay, setClock } from './clock'
@@ -28,7 +28,9 @@ import Pay from './Pay'
 import Team from './Team'
 import Messages from './Messages'
 import Carriers from './Carriers'
-import { Activity, Billing, Settings, Submit } from './Reused'
+import Activity from './Activity'
+import CallLog from './CallLog'
+import { Billing, Settings, Submit } from './Reused'
 import '@fontsource/urbanist/400.css'
 import './shape.css'
 import './leads.css'
@@ -37,6 +39,10 @@ import './clients.css'
 import './reused.css'
 import './team.css'
 import './agency.css'
+import './pay.css'
+import './cal.css'
+import './logs.css'
+import './recruit.css'
 import './skin.css'
 
 // The sample team is made on the real day, so it moves with the clock. What Eterna has about them is made when it's first asked for, after that.
@@ -58,7 +64,7 @@ export default function ShapeApp() {
         <Routes>
           <Route path="signup" element={<Signup />} />
           <Route path="welcome" element={<Welcome />} />
-          <Route path="recruit/:who/:tab?/:at?" element={<RecruitPreview />} />
+          <Route path="recruit/:who/:tab?/:at?" element={<RecruitHome />} />
           <Route path="d/:page" element={<Deedstone />} />
           <Route path="dialer" element={<Navigate to={CALL} replace />} />
           <Route element={<PreviewWho><IntroProvider><Frame /></IntroProvider></PreviewWho>}>
@@ -72,6 +78,7 @@ export default function ShapeApp() {
             <Route path="carriers" element={<Carriers />} />
             <Route path="messages" element={<Messages />} />
             <Route path="activity" element={<Activity />} />
+            <Route path="calls" element={<CallLog />} />
             <Route path="billing" element={<Billing />} />
             <Route path="settings" element={<Settings />} />
             <Route path="submit" element={<Submit />} />

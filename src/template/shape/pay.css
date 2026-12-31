@@ -1,0 +1,74 @@
+/* P1296 — Pay: today's Pay page (Pay1243) laid out like the approved picture. The month and the numbers on filled cards, then every day, then the
+   next pay days. Nothing about what it says or does changes here. */
+.nw-pay .nw-two { grid-template-columns: minmax(0, 1fr) 340px; }
+.nw-pay .nw-days .nw-check { position: static; display: block; margin: 4px auto 8px; transform: translateX(-6px); overflow: visible; filter: drop-shadow(0 12px 14px rgba(0, 0, 0, .3)); }
+html[data-look='new'] .nw .p43 { --p43-paid: var(--nl-green); --p43-exp: var(--nl-blue); gap: 16px; padding: 0; }
+html[data-look='new'] .nw .p86 { gap: 16px; padding: 0; }
+html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+html[data-look='new'] .nw .p43-top > * { grid-column: 1 / -1; }
+html[data-look='new'] .nw .p43-nav h2 { font-family: var(--font-display); font-size: 18px; font-weight: 500; min-width: 8.6em; }
+html[data-look='new'] .nw .p43-arrow { width: 36px; height: 36px; border-radius: 10px; border-color: var(--nl-quiet-line); background: var(--nl-quiet); }
+html[data-look='new'] .nw .p43-total { grid-column: 1; grid-row: 2; align-content: start; min-height: 176px; padding: 20px; border-radius: 16px; color: var(--nl-fill-ink); background: linear-gradient(160deg, var(--nl-green-1), var(--nl-green-2)); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
+html[data-look='new'] .nw .p43-top:not(:has(.p43-real)) .p43-total { grid-column: 1 / -1; min-height: 0; }
+html[data-look='new'] .nw .p43-total :is(small, dt, dd, em, b, .p43-more) { color: var(--nl-fill-ink); }
+html[data-look='new'] .nw .p43-total .p43-sum { flex-direction: column-reverse; gap: 8px; grid-column: 1 / -1; }
+html[data-look='new'] .nw .p43-total .p43-sum small { font-size: 15px; font-weight: 500; }
+html[data-look='new'] .nw .p43-big { font-family: var(--font-display); font-size: 44px; font-weight: 500; line-height: 48px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+html[data-look='new'] .nw .p43-total .p43-bar { height: 8px; border-radius: 4px; background: rgba(0, 0, 0, .2); }
+html[data-look='new'] .nw .p43-total .p43-bar .is-paid, html[data-look='new'] .nw .p43-total .p43-dot { background: var(--nl-fill-ink); }
+html[data-look='new'] .nw .p43-total .p43-bar .is-exp, html[data-look='new'] .nw .p43-total .p43-dot.is-exp { background: repeating-linear-gradient(135deg, var(--nl-fill-ink) 0 2px, transparent 2px 5px); }
+html[data-look='new'] .nw .p43-total dl { grid-column: 1 / -1; order: 4; }
+html[data-look='new'] .nw .p43-total dd { font-family: var(--nl-mono); font-size: 15px; font-weight: 500; }
+html[data-look='new'] .nw .p43-total dt em { border-color: currentColor; }
+html[data-look='new'] .nw .p43-total .p43-more { order: 5; font-size: 13.5px; }
+/* balance, reserve, what they owe: a card each beside it; their lines go under the cards */
+html[data-look='new'] .nw .p43-from:has(.p43-real) { display: contents; }
+html[data-look='new'] .nw .p43-from > :is(p, .p43-sure) { grid-column: 1 / -1; margin: 0; }
+html[data-look='new'] .nw .p43-from > p + p { margin-top: -12px; }
+html[data-look='new'] .nw .p43-real { grid-column: 2 / -1; grid-row: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+html[data-look='new'] .nw .p43-real > div { padding: 20px; border-radius: 16px; color: var(--nl-fill-ink); background: linear-gradient(160deg, var(--nl-blue-1), var(--nl-blue-2)); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
+html[data-look='new'] .nw .p43-real > div:nth-child(2) { background: linear-gradient(160deg, var(--nl-yellow-1), var(--nl-yellow-2)); }
+html[data-look='new'] .nw .p43-real > div:nth-child(3), html[data-look='new'] .nw .p43-real > div:has(.is-back) { background: linear-gradient(160deg, var(--nl-red-1), var(--nl-red-2)); }
+html[data-look='new'] .nw .p43-real :is(dt, dd, dd.is-back) { color: var(--nl-fill-ink); }
+html[data-look='new'] .nw .p43-real dt { font-size: 15px; font-weight: 500; }
+html[data-look='new'] .nw .p43-real dd { margin-top: 10px; font-family: var(--font-display); font-size: 26px; font-weight: 500; line-height: 32px; font-variant-numeric: tabular-nums; }
+html[data-look='new'] .nw .p43-cover { padding: 0; border: 0; border-radius: 0; font-size: 13.5px; } html[data-look='new'] .nw .p43-cover b { font-weight: 500; }
+html[data-look='new'] .nw .p43-foot { padding: 0; border: 0; margin-top: -8px; }
+html[data-look='new'] .nw .p43-lost, html[data-look='new'] .nw .p43-first { padding: 20px; border-radius: 16px; background: var(--nl-card); border: 1px solid var(--nl-line); }
+/* every day */
+html[data-look='new'] .nw .p43 .p43-cal { padding: 20px; }
+html[data-look='new'] .nw .p43-dow span { text-align: left; padding: 0 4px 6px; font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
+html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 8px; }
+html[data-look='new'] .nw .p43-day { height: 76px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--nl-hair); }
+html[data-look='new'] .nw .p43-day > span { font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
+html[data-look='new'] .nw .p43-day > b { font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
+html[data-look='new'] .nw .p43-day.is-today > span { border-radius: 6px; background: var(--nl-ink); color: var(--nl-panel); }
+html[data-look='new'] .nw .p43-day.is-away { opacity: 1; border-color: transparent; }
+html[data-look='new'] .nw button.p43-day { --a: var(--nl-green-1); --z: var(--nl-green-2); border: 1px solid var(--nl-fill-line); color: var(--nl-fill-ink); background: linear-gradient(160deg, var(--a), var(--z)); }
+html[data-look='new'] .nw button.p43-day:not(.is-soft) > :is(span, b) { color: var(--nl-fill-ink); }
+html[data-look='new'] .nw .is-pay button.p43-day { --a: var(--nl-blue-1); --z: var(--nl-blue-2); } html[data-look='new'] .nw .is-draft button.p43-day { --a: var(--nl-blue-1); --z: var(--nl-blue-2); }
+html[data-look='new'] .nw .p43-grid button.p43-day:is(.is-late, .is-back) { --a: var(--nl-red-1); --z: var(--nl-red-2); }
+html[data-look='new'] .nw .p43-grid button.p43-day.is-soft { background: var(--nl-quiet); border: 1px dashed var(--nl-line); }
+html[data-look='new'] .nw .p43-grid button.p43-day:hover { filter: brightness(1.08); } html[data-look='new'] .nw .p43-grid button.p43-day.is-on { outline: 2px solid var(--nl-ink); outline-offset: 1px; }
+/* the lists beside it, and one deal */
+html[data-look='new'] .tp :is(.p43-box > h3, .p43-howto h3, .p43-fold, .p43-row p > b) { font-weight: 500; font-size: 15px; }
+html[data-look='new'] .tp .p43-n { font-size: 15px; font-weight: 500; }
+html[data-look='new'] .tp .p43-change { font-weight: 500; }
+html[data-look='new'] .nw .p43-side .p43-deal[data-how='late'] .p43-n { color: var(--nl-bad); }
+html[data-look='new'] .tp .p43-change { min-height: 32px; }
+/* Mine and Team */
+html[data-look='new'] .nw .fx-tile.fx-tile.p86-list { padding: 16px 20px 8px; }
+html[data-look='new'] .nw .p86-month.p43-top.fx-tile.fx-tile { display: flex; }
+html[data-look='new'] .nw .p86-h { padding: 0 0 6px; font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); } html[data-look='new'] .nw .p86-row { padding: 0; }
+html[data-look='new'] .nw .p86-name b { font-size: 15px; font-weight: 500; } html[data-look='new'] .nw .p86-n b, html[data-look='new'] .nw .p86-lvl b { font-size: 13.5px; font-weight: 400; }
+html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
+@media (max-width: 1279.98px) { .nw-pay .nw-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767.98px) {
+  html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  html[data-look='new'] .nw .p43-total, html[data-look='new'] .nw .p43-real { grid-column: 1 / -1; grid-row: auto; min-height: 0; } html[data-look='new'] .nw .p43-real { gap: 10px; }
+  html[data-look='new'] .nw .p43-real > div { padding: 16px; } html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 22px; line-height: 28px; }
+  html[data-look='new'] .nw .p43-arrow { width: 44px; height: 44px; } html[data-look='new'] .tp .p43-change { min-height: 44px; }
+  html[data-look='new'] .nw .p43 .p43-cal { padding: 14px 10px; } html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 4px; } html[data-look='new'] .nw .p43-dow span { text-align: center; padding: 0 0 4px; }
+  html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 7px; } html[data-look='new'] .nw .p43-day > b { font-size: 12px; letter-spacing: -.05em; }
+  html[data-look='new'] .nw .fx-tile.fx-tile.p86-list { padding: 4px 16px 8px; } html[data-look='new'] .nw .p86-row { padding: 12px 0; }
+}

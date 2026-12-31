@@ -1,0 +1,32 @@
+/* P1296 — the two pages that look back: Activity (a day at a time) and Call log. */
+.nw-days-nav { display: inline-flex; gap: 6px; }
+html[data-look='new'] .nw .nw-act .nw-tools .nw-sel { width: 170px; }
+.nw-act-tabs { align-self: flex-start; max-width: 100%; }
+.nw-ev > .nw-row { min-height: 60px; } .nw-ev .nw-row-t b { display: inline-flex; align-items: center; gap: 6px; } .nw-ev .nw-row-t b svg { flex: none; color: var(--nl-ink-3); transition: rotate .15s ease; } .nw-ev .nw-row-t b svg.is-open { rotate: 180deg; }
+.nw-ev .nw-row > .nw-b { position: relative; z-index: 2; }
+.nw-ev .nw-row > .nw-num { flex: none; min-width: 84px; }
+.nw-ev-more { margin: 0 0 10px 44px; padding: 0 14px; border-radius: 12px; background: var(--nl-quiet); } .nw-ev-more .nw-row { min-height: 48px; } .nw-ev-more > li + li { border-top: 1px solid var(--nl-hair); }
+.nw-ev-more .tp-av { width: 26px; height: 26px; }
+
+.nw-log .nw-two { grid-template-columns: minmax(0, 1fr) 316px; }
+.nw-log .nw-cols, .nw-logged { display: grid; grid-template-columns: 32px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 84px; align-items: center; gap: 0 14px; }
+.nw-log .nw-cols :last-child { text-align: right; } .nw-logged { min-height: 60px; } .nw-logged .nw-why small { display: block; color: var(--nl-ink-3); font-size: 13px; } .nw-logged .nw-why { color: var(--nl-ink); }
+.nw-works .nw-card-h { flex-wrap: wrap; gap: 10px; }
+.nw-works table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.nw-works :is(th, td) { padding: 10px 0; text-align: right; font-weight: 400; color: var(--nl-ink); } .nw-works td { font-family: var(--nl-mono); font-size: 13.5px; } .nw-works td small { font-size: 12px; color: var(--nl-ink-3); }
+.nw-works thead th { padding: 0 0 8px; font-family: var(--nl-mono); font-size: 12px; color: var(--nl-ink-3); } .nw-works tbody tr { border-top: 1px solid var(--nl-hair); }
+.nw-works :is(th, td):first-child { width: 40%; text-align: left; } .nw-works tbody th { font-size: 14.5px; font-weight: 500; } .nw-works th i { display: block; height: 6px; margin-top: 6px; border-radius: 4px; background: var(--nl-quiet); } .nw-works th i i { margin: 0; background: var(--nl-green); }
+.nw-left { display: flex; align-items: baseline; gap: 10px; } .nw-left b { font-family: var(--font-display); font-size: 34px; font-weight: 500; line-height: 40px; color: var(--nl-ink); } .nw-left span { font-size: 14px; color: var(--nl-ink-2); }
+.nw-pips { display: flex; gap: 4px; margin: 10px 0 8px; } .nw-pips i { flex: 1; height: 8px; border-radius: 4px; background: var(--nl-quiet-hover); } .nw-pips .is-on { background: var(--nl-blue); }
+.nw-took { min-height: 52px; } .nw-took + .nw-took { border-top: 1px solid var(--nl-hair); }
+[data-calls-today] > .nw-b { width: 100%; margin-top: 12px; }
+@media (max-width: 1279.98px) { .nw-log .nw-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767.98px) {
+  .nw-act .nw-tools { width: 100%; } html[data-look='new'] .nw .nw-act .nw-tools .nw-sel { flex: 1; width: auto; }
+  .nw-ev > .nw-row { padding: 10px 0; } .nw-ev .nw-row-t b { display: inline; } .nw-ev .nw-row-t b svg { vertical-align: -3px; margin-left: 4px; } .nw-ev-more { margin-left: 0; }
+  .nw-ev .nw-row { flex-wrap: wrap; } .nw-ev .nw-row > .nw-row-t { flex: 1 1 calc(100% - 150px); } .nw-ev .nw-row > .nw-b { order: 5; margin-left: 48px; }
+  .nw-log .nw-tools { width: 100%; flex-wrap: wrap; } html[data-look='new'] .nw .nw-log .nw-tools .nw-find { flex: 1 1 100%; width: 100%; height: 44px; } .nw-log .nw-tools .nw-b { flex: 1; }
+  .nw-log .nw-cols { display: none; } .nw-logged { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; } .nw-logged .tp-av { grid-row: 1 / 4; } .nw-logged .nw-row-t { grid-column: 2; } .nw-logged > .nw-num { grid-column: 3; grid-row: 1; } .nw-logged :is(.nw-why, .nw-pol-s) { grid-column: 2 / 4; font-size: 14.5px; }
+  .nw-works :is(th, td):first-child { width: 34%; } .nw-works { overflow: hidden; }
+  .nw-works tr > :nth-child(3) { display: none; }
+}

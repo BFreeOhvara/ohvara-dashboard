@@ -7,8 +7,8 @@ html[data-look='new'] .nw .nw-pay .p43-side { order: -1; }
 html[data-look='new'] .nw .nw-pay .p43 { gap: var(--nw-gap); }
 html[data-look='new'] .nw .nw-pay :is(.p43-top, .p43-cal, .p43-box) { border-radius: 22px; }
 .nw-day { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 0; }
-.nw-day .nw-row-t a:hover { color: var(--ov-hi); text-decoration: underline; text-underline-offset: 3px; }
-.nw-day > .tp-money { font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+.nw-day .nw-row-t a:hover { color: var(--nl-ink); text-decoration: underline; text-underline-offset: 3px; }
+.nw-day > .tp-money { font-size: 15px; font-weight: 500; color: var(--nl-ink); }
 
 /* Calendar: Hours and Block a day are under "…" by Book a call */
 html[data-look='new'] .nw .nw-cal-b .cal-tools > button:is(:has(> .lucide-settings-2), :has(> .lucide-ban)) { display: none; }
@@ -18,19 +18,19 @@ html[data-look='new'] .nw .nw-cal-b .cal-bar947 { margin-bottom: var(--nw-gap); 
 /* Messages */
 .nw-msgs-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--nw-gap); max-width: 820px; }
 .nw-msgs-b.is-many { grid-template-columns: 320px minmax(0, 1fr); max-width: none; align-items: start; }
-.nw-threads .nw-row.is-on > .nw-cover { background: var(--nw-soft); }
+.nw-threads .nw-row.is-on > .nw-cover { background: var(--nl-quiet); }
 html[data-look='new'] .nw .nw-card.nw-conv { display: flex; flex-direction: column; padding: 0; height: min(640px, calc(100vh - 250px)); min-height: 380px; overflow: hidden; }
-.nw-conv-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--nw-hair); }
-.nw-conv-h h2 { font-size: 16px; font-weight: 600; color: var(--ov-hi); }
-.nw-conv-h p { font-size: 13px; color: var(--ov-mid); }
+.nw-conv-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--nl-hair); }
+.nw-conv-h h2 { font-size: 16px; font-weight: 500; color: var(--nl-ink); }
+.nw-conv-h p { font-size: 13px; color: var(--nl-ink-2); }
 .nw-conv-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 20px; }
 .nw-conv-b > .tp-bub:not(.me) { align-self: flex-start; }
-.nw-conv-b .tp-bub small { font-size: 12px; color: var(--ov-mid); }
-.nw-conv-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--nw-hair); }
+.nw-conv-b .tp-bub small { font-size: 12px; color: var(--nl-ink-2); }
+.nw-conv-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--nl-hair); }
 .nw-conv-f .tp-input { flex: 1; min-width: 0; min-height: 40px; }
 
 /* Billing: one blue button, Change daily spend. Joining a team or starting one is only for somebody who isn't on one. */
-html[data-look='new'] .nw .nw-bill .tp-primary.fx-accent:not([data-act='spend']) { color: var(--ov-hi); background: var(--nw-quiet); border: 1px solid var(--nw-quiet-line); box-shadow: 0 1px 2px color-mix(in srgb, black 8%, transparent); }
+html[data-look='new'] .nw .nw-bill .tp-primary.fx-accent:not([data-act='spend']) { color: var(--nl-ink); background: var(--nl-quiet); border: 1px solid var(--nl-quiet-line); box-shadow: 0 1px 2px color-mix(in srgb, black 8%, transparent); }
 html[data-look='new'] .nw .nw-bill > .fx-grid { display: grid; gap: var(--nw-gap); }
 html[data-look='new'] .nw .nw-bill.is-teamed .j32-card.j32-card.j32-card { display: none; }
 html[data-look='new']:not([data-servicing]) .nw .nw-bill .b80-ban.is-off:has(.lucide-shield-check) { display: none; }
@@ -57,14 +57,14 @@ html[data-look='new'] .nw .nw-set .fx-ptab:has(.lucide-credit-card) { display: n
 /* "Our team uses them when they set up or save a policy": that's Servicing */
 html[data-look='new']:not([data-servicing]) .nw .nw-set .tp-field:has(> .fx-carriers) > small { display: none; }
 
-/* A recruit's portal is as it is today. One thing changes: when a step has three things to do, the one for now is the blue one */
-html[data-look='new'] .r46 .r46-step:not(.is-now) .tp-primary.fx-accent.fx-accent { color: var(--ov-hi); background: var(--nw-quiet); border: 1px solid var(--nw-quiet-line); box-shadow: none; }
-html[data-look='new'] .r46 .r46-step:not(.is-now) .tp-primary.fx-accent.fx-accent:hover { background: var(--nw-quiet-hover); }
+/* A recruit's steps: when a step has three things to do, the one for now is the blue one */
+html[data-look='new'] .r46 .r46-step:not(.is-now) .tp-primary.fx-accent.fx-accent { color: var(--nl-ink); background: var(--nl-quiet); border: 1px solid var(--nl-quiet-line); box-shadow: none; }
+html[data-look='new'] .r46 .r46-step:not(.is-now) .tp-primary.fx-accent.fx-accent:hover { background: var(--nl-quiet-hover); }
 /* What they were charged, and how to stop, come right under what it costs. A long list of charges scrolls inside its card. */
 html[data-look='new'] .nw .nw-bill > .fx-grid > :is(.b80-products, .b80-products ~ *) { order: 2; }
 html[data-look='new'] .nw .nw-bill > .fx-grid > :is(.bl-ch, .sp-acts):nth-child(n) { order: 1; }
 html[data-look='new'] .nw .nw-bill .bl-charges { max-height: 332px; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
-html[data-look='new'] .nw .nw-bill .b48-pm .tp-link { color: var(--ov-hi); text-decoration: underline; text-underline-offset: 3px; }
+html[data-look='new'] .nw .nw-bill .b48-pm .tp-link { color: var(--nl-ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Everything that happened, on a phone: today's own phone list (two lines each). Its two colors come from the phone app, which isn't around it here. */
 html[data-look='new'] .nw .nw-act { --ma-line: color-mix(in srgb, var(--sh-ink) 10%, transparent); --ma-ink2: color-mix(in srgb, var(--sh-ink) 84%, transparent); }
@@ -82,3 +82,27 @@ html[data-look='new'] :is(.cs-who h2, .cs-list b) { overflow: visible; white-spa
 @media (max-width: 767px) {
   html[data-look='new'] .nw .fx-wl-row > .tp-grow { overflow: visible; white-space: normal; overflow-wrap: break-word; }
 }
+
+/* P1296 — Billing: color only on what's coming due (blue). Each product is a plain card with a green On. */
+html[data-look='new'] .nw .nw-bill .b48-month.is-fill { --cf: var(--nl-blue-1); --cf-2: var(--nl-blue-2); background: linear-gradient(160deg, var(--nl-blue-1), var(--nl-blue-2)); }
+html[data-look='new'] .nw .nw-bill .b48-month.is-fill, html[data-look='new'] .nw .nw-bill .b48-month.is-fill * { --ov-mid: var(--nl-fill-ink); --ov-mute: var(--nl-fill-ink); --ov-lo: var(--nl-fill-ink); }
+html[data-look='new'] .nw .nw-bill .b48-month.is-fill .tp-tag { color: var(--nl-fill-ink); background: none; border: 1px solid currentColor; }
+html[data-look='new'] .nw .nw-bill .b80-ban.is-fill { --ov-hi: var(--nl-ink); --ov-mid: var(--nl-ink-2); --ov-mute: var(--nl-ink-2); --ov-lo: var(--nl-ink-2); --ov-line: var(--nl-hair); --ci: var(--nl-ink); color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); box-shadow: none; }
+html[data-look='new'] .nw .nw-bill .b80-ban.is-fill :is(small, p, dt, .pb-note, .pr-quiet, .tp-grow) { color: var(--nl-ink-2); opacity: 1; }
+html[data-look='new'] .nw .nw-bill .b80-ban.is-fill :is(.tp-btn, .fx-pillbtn, .tp-primary, .fx-accent):not(.tp-white) { color: var(--nl-ink); background: var(--nl-quiet); border-color: var(--nl-quiet-line); }
+html[data-look='new'] .nw .nw-bill .b80-ban-name h3, html[data-look='new'] .nw .nw-bill .fx-tile-h h2 { font-weight: 500; }
+html[data-look='new'] .nw .nw-set .fx-panel { border-radius: 16px; }
+@media (max-width: 767.98px) {
+  html[data-look='new'] .nw .nw-bill .pr-quiet { min-height: 44px; }
+  html[data-look='new'] .nw .t88-del { width: 44px; height: 44px; }
+  html[data-look='new'] .nw .nw-set .fx-ptab { min-height: 44px; }
+  html[data-look='new'] .nw .nw-set .fx-carriers button { min-width: 44px; min-height: 44px; }
+  .nw-facts .nw-link { min-height: 44px; margin: -10px 0; }
+}
+html[data-look='new'] .nw .nw-bill .b48-month.is-fill :is(li, .b48-line, .b48-own, .tp-btn, .fx-pillbtn) { border-color: var(--nl-fill-line); }
+html[data-look='new'] .nw .nw-bill .is-fill.is-fill:is(.b48-week, .b48-month) :is(.tp-btn, .fx-pillbtn).ov-ghost.ov-ghost { color: var(--nl-fill-ink); background: var(--nl-fill-in); }
+html[data-look='new'] .nw .nw-wins .tp-av { color: var(--nl-on); background: var(--nl-green); }
+html[data-look='new'] .nw .nw-bill .bl-ahead li { --ai: var(--nl-on); border-radius: 12px; }
+html[data-look='new'] .nw .nw-bill .bl-ahead :is(small, b, span) { color: var(--nl-on); font-weight: 500; opacity: 1; }
+html[data-look='new'] .nw .nw-bill .bl-ahead small { font-size: 12px; text-transform: none; letter-spacing: 0; }
+html[data-look='new'] .nw .nw-bill .b48-month.is-fill .b48-lines li { background: var(--nl-fill-in); }

@@ -23,7 +23,7 @@ export function Row({ to, onOpen, name, tone, line, chip = null, when = null, op
   )
 }
 // Somebody calling right now: the little wave and the word.
-export const Ringing = () => <span className="nw-ring"><span className="nw-wave" aria-hidden="true">{[4, 8, 13, 7, 11, 14, 6, 10, 4].map((h, i) => <i key={i} style={{ '--h': `${h}px`, '--i': i }} />)}</span>ringing</span>
+export const Ringing = ({ word = 'ringing' }) => <span className="nw-ring"><span className="nw-wave" aria-hidden="true">{[4, 8, 13, 7, 11, 14, 6, 10, 4].map((h, i) => <i key={i} style={{ '--h': `${h}px`, '--i': i }} />)}</span>{word}</span>
 export const Group = ({ title, n = null, children, aside = null, ...rest }) => (
   <section className="nw-group" aria-label={title} {...rest}><h3 className="nw-kick">{title}{n != null && <b>{n}</b>}{aside}</h3><ul className="nw-rows">{children}</ul></section>
 )

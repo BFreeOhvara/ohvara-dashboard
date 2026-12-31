@@ -1,44 +1,47 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronRight, Mail, MessageSquare, Phone, Search, UserPlus } from 'lucide-react'
-import { Avatar, Chip, Drawer, useNote } from '../kit'
+import { Mail, MessageSquare, Phone, Search, UserPlus } from 'lucide-react'
+import { Drawer, useNote } from '../kit'
 import { Select } from '../Select'
 import { LeaderCallAsks } from '../LeaderLink1225'
 import { RecruitCallDrawer } from '../RecruitCall1211'
 import { LogoWait } from '../../components/shared/Loader'
 import { PageError } from '../../components/shared/PageError'
 import { ago } from '../../lib/team1120'
-import { PATHS, PICK_STAGES, accountFacts, canInvite, canLetIn, filterApps, logWords, pathWord, phoneShown, sourceKey, sourceOf, sourceOptions, stageTone, stageWord, yearsWord } from '../../lib/recruit1210.js'
+import { PATHS, PICK_STAGES, accountFacts, canInvite, canLetIn, filterApps, logWords, pathWord, phoneShown, sourceKey, sourceOf, sourceOptions, stageWord, yearsWord } from '../../lib/recruit1210.js'
 import { callWhen } from '../../lib/recruitCall1211.js'
+import { Av, Dot, Tag } from './bits'
 import { Btn, Card } from './ui'
 import { MY } from './useApps'
 
-// P1293 — Recruiting: everybody who applied, the ones waiting on a leader first, one line each. Today every applicant is a card with a dozen
-// buttons and nine tabs above them. What you can do about somebody is on them (?who=), and what they need next is the blue button.
-const SHOW = [['open', 'Still open'], ['joined', 'Joined'], ['not_fit', 'Not a fit'], ['all', 'Everybody']]
+// P1296 — Recruiting: how many wait on a leader, have a call booked, are on their way and joined (tap one for only them), then everybody who applied,
+// one line each, whoever waits on a leader first. What you can do about somebody is on them (?who=), and what they need next is the white button.
+const SHOW = [['open', 'Still open'], ['done', 'Joined'], ['no', 'Not a fit'], ['all', 'Everybody']]
 const DO = { accept: 'Take the call', request: 'Ask for the call', answer: 'Answer', outcome: 'How did it go?' }
-const GROUPS = [['needs', 'Waiting on a leader'], ['call', 'Call booked'], ['going', 'On their way'], ['done', 'Joined'], ['no', 'Not a fit']]
+const GROUPS = [['needs', 'Waiting on a leader', 'yellow'], ['call', 'Call booked', 'blue'], ['going', 'On their way', 'purple'], ['done', 'Joined', 'green'], ['no', 'Not a fit', 'gray']]
+const COLOR = Object.fromEntries(GROUPS.map(g => [g[0], g[2]])), fits = (a, show) => show === 'all' || (show === 'open' ? ['needs', 'call', 'going'].includes(a.group) : a.group === show)
 
 export default function Recruits({ t, apps, ll, calls, portal, app }) {
   const rec = t.rec, note = useNote(), go = useNavigate(), loc = useLocation(), [q, setQ] = useState(''), [f, setF] = useState({ stage: 'open', path: 'all', source: 'all', who: 'all' }), [busy, setBusy] = useState(false), [rc, setRc] = useState(null)
   const d = rec.data, set = p => setF(x => ({ ...x, ...p })), find = q.trim().toLowerCase(), who = apps.find(a => a.id === app) || null
   if (!d) return <Card>{rec.error ? <PageError part onRetry={rec.reload} /> : <LogoWait h={260} onRetry={rec.reload} />}</Card>
-  const list = filterApps(apps, { stage: find ? 'all' : f.stage, path: f.path, source: f.source, mine: f.who === 'me' ? d.me : null }).filter(a => !find || `${a.name} ${a.email} ${a.phone} ${phoneShown(a.phone)}`.toLowerCase().includes(find))
+  const list = filterApps(apps, { stage: 'all', path: f.path, source: f.source, mine: f.who === 'me' ? d.me : null }).filter(a => find || fits(a, f.stage)).filter(a => !find || `${a.name} ${a.email} ${a.phone} ${phoneShown(a.phone)}`.toLowerCase().includes(find))
   const at = id => { const s = new URLSearchParams(loc.search); if (id) s.set('who', id); else s.delete('who'); go(`/team?${s}`, { replace: !id }) }
   const run = async (fn, done) => { setBusy(true); try { await fn(); note(`${done}. Sample only`); await rec.reload() } catch (e) { note.bad(e.message || 'That didn’t work. Try again.') } setBusy(false) }
   return <>
     {ll?.link?.asks?.length > 0 && <div className="nw-asks"><LeaderCallAsks ll={ll} real={false} onDone={() => Promise.all([rec.reload(), calls?.reload?.()])} /></div>}
+    <div className="nw-stats is-4" role="group" aria-label="Where everybody who applied is">{GROUPS.slice(0, 4).map(([k, title, color]) => { const n = apps.filter(a => a.group === k).length, asks = k === 'needs' ? ll?.link?.asks?.length || 0 : 0; return <button key={k} type="button" className={`nl-fill nl-${color} nw-st is-half`} aria-pressed={f.stage === k} onClick={() => set({ stage: f.stage === k ? 'open' : k })} data-apps-at={k}><span className="nw-st-l">{title}</span><span className="nw-fig">{n + asks}</span><span className="nw-mini">{asks ? `${asks} with a call to cancel` : k === 'needs' ? (n ? 'answer them first' : 'nobody waits') : k === 'call' ? 'a leader has the call' : k === 'going' ? 'nothing to do now' : 'on the team'}</span></button> })}</div>
     <Card className="nw-people is-apps" aria-label="Everyone who applied">
       <div className="nw-filter">
         <label className="fx-find nw-find"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Find an applicant" placeholder="Find an applicant" autoComplete="off" spellCheck={false} value={q} onChange={e => setQ(e.target.value)} /></label>
-        <Select className="nw-sel" label="Show" value={f.stage} search={false} onChange={stage => set({ stage })} options={SHOW.map(([value, label]) => ({ value, label }))} />
+        <Select className="nw-sel" label="Show" value={f.stage} search={false} onChange={stage => set({ stage })} options={[...SHOW, ...GROUPS.slice(0, 3)].map(([value, label]) => ({ value, label }))} />
         <Select className="nw-sel" label="Licensed or not" value={f.path} search={false} onChange={path => set({ path })} options={[{ value: 'all', label: 'Licensed or not' }, ...PATHS.map(([value, label]) => ({ value, label }))]} />
         <Select className="nw-sel" label="Came from" value={f.source} search={false} onChange={source => set({ source })} options={[{ value: 'all', label: 'From anywhere' }, ...sourceOptions(apps).map(k => ({ value: k, label: k === 'website' ? 'The website' : ADS[k] || k }))]} />
         <Select className="nw-sel" label="Who has them" value={f.who} search={false} onChange={w => set({ who: w })} options={[{ value: 'all', label: 'Every leader' }, { value: 'me', label: 'Mine' }]} />
       </div>
-      {GROUPS.map(([k, title]) => {
+      {GROUPS.map(([k, title, color]) => {
         const l = list.filter(a => a.group === k)
-        return l.length > 0 && <section key={k} className="nw-group" aria-label={title} data-app-group={k}><h3 className="nw-kick">{title}<b>{l.length}</b></h3><ul className="nw-rows">{l.map(a => <App key={a.id} a={a} onOpen={() => at(a.id)} onAct={() => setRc(a.call.id)} />)}</ul></section>
+        return l.length > 0 && <section key={k} className="nw-group" aria-label={title} data-app-group={k}><h3 className="nw-kick"><Dot color={color} />{title}<b>{l.length}</b></h3><ul className="nw-rows">{l.map(a => <App key={a.id} a={a} onOpen={() => at(a.id)} onAct={() => setRc(a.call.id)} />)}</ul></section>
       })}
       {!list.length && <div className="nw-none"><b>{apps.length ? 'Nobody matches' : 'No applications yet'}</b><p>{apps.length ? 'Try another name or show everybody.' : 'When somebody applies, they show here and every Team Leader gets a ping.'}</p></div>}
     </Card>
@@ -53,10 +56,10 @@ function App({ a, onOpen, onAct }) {
   return (
     <li className="nw-row nw-app" data-app={a.id} data-stage={a.stage}>
       <button type="button" className="nw-cover tp-bare" aria-label={`Open ${a.name}. ${a.line}`} onClick={onOpen} />
-      <Avatar name={a.name} />
-      <span className="nw-row-t"><b>{a.name}<Chip tone={stageTone(a.stage)}>{stageWord(a.stage)}</Chip></b><small>{[pathWord(a.path, a.licensed), a.state, ago(a.at)].filter(Boolean).join(' · ')}</small></span>
+      <Av name={a.name} color={COLOR[a.group]} />
+      <span className="nw-row-t"><b>{a.name}<Tag color={COLOR[a.group]}>{stageWord(a.stage)}</Tag></b><small>{[pathWord(a.path, a.licensed), a.state, ago(a.at)].filter(Boolean).join(' · ')}</small></span>
       <span className="nw-why">{a.line}</span>
-      <span className="nw-row-e">{MY.includes(a.act) && <Btn onClick={onAct}>{DO[a.act]}</Btn>}<ChevronRight size={17} aria-hidden="true" className="nw-to" /></span>
+      <span className="nw-row-e">{MY.includes(a.act) && <Btn onClick={onAct}>{DO[a.act]}</Btn>}</span>
     </li>
   )
 }
