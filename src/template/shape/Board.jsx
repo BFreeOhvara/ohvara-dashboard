@@ -1,19 +1,17 @@
 import { Link } from 'react-router-dom'
-import { Crown } from 'lucide-react'
-import { Avatar, Chip } from '../kit'
-import { ap } from '../../lib/team1120'
+import { ap, periodWord } from '../../lib/team1120'
+import { Tag } from './bits'
 import { placeWords } from './place'
 
 // P1293 — the leaderboard: one ranked list, everywhere. few = the first three and your own place (Overview); else everybody (Team).
 export function BoardRows({ rows, few = false, sales = true }) {
-  const me = rows.findIndex(a => a.you), show = few ? [...rows.slice(0, 3), ...(me > 2 ? [rows[me]] : [])] : rows
+  const me = rows.findIndex(a => a.you), most = Math.max(1, ...rows.map(a => Number(a.ap) || 0)), show = few ? [...rows.slice(0, 3), ...(me > 2 ? [rows[me]] : [])] : rows
   return (
     <ol className={`nw-rows nw-board-rows${few ? ' is-few' : ''}`}>
       {show.map(a => (
         <li key={a.agent_id || a.id} className={`nw-row${a.you ? ' is-you' : ''}`} data-rank={a.rank}>
-          <span className="nw-rank tp-num">{a.rank === 1 ? <Crown size={17} aria-label="1" /> : a.rank}</span>
-          <Avatar name={a.name} id={a.agent_id} />
-          <span className="nw-row-t"><b>{a.you ? 'You' : a.name}{a.whatsapp && !few && <Chip tone="mute">Not on Ohvara yet</Chip>}</b>{!few && sales && a.sales != null && <small>{a.sales} {a.sales === 1 ? 'sale' : 'sales'}</small>}</span>
+          <span className="nw-rank">{a.rank}</span>
+          <span className="nw-row-t"><b>{a.you ? 'You' : a.name}{a.whatsapp && !few && <Tag>Not on Ohvara yet</Tag>}</b>{!few && sales && a.sales != null && <small>{a.sales} {a.sales === 1 ? 'sale' : 'sales'}</small>}<span className={`nw-bar-b nl-${a.you ? 'blue' : 'green'}`} aria-hidden="true"><i style={{ width: `${Math.max(2, ((Number(a.ap) || 0) / most) * 100)}%` }} /></span></span>
           <b className="tp-money">{ap(a.ap)}</b>
         </li>
       ))}
@@ -24,9 +22,10 @@ export function BoardCard({ rows, period, to }) {
   if (!rows?.length) return null
   return (
     <section className="fx-tile nw-card" aria-label="Leaderboard" data-board-card={period}>
-      <header className="nw-card-h"><div className="tp-grow"><h2>Leaderboard</h2></div><Link to={to} className="nw-more">See everybody</Link></header>
+      <header className="nw-card-h"><div className="tp-grow"><h2>Leaderboard</h2></div><span className="nw-mini">{periodWord(period)}</span></header>
       <BoardRows rows={rows} few />
       {placeWords(rows, period) && <p className="nw-quiet nw-under">{placeWords(rows, period)}</p>}
+      <Link to={to} className="nw-more nw-foot">See everybody</Link>
     </section>
   )
 }

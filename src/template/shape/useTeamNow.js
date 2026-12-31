@@ -33,12 +33,14 @@ export function useTeamNow(page, period = 'month') {
 export const boardOf = (everyone, period) => leaderboard(everyone.filter(a => !isGone(a) || a[period]?.sales > 0 || a[period]?.ap > 0), period)
 
 // What they sold today and this week, from their own policies, so the leaderboard, Overview and Clients say the same thing.
-const monday = iso => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10) }
+export const monday = iso => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10) }
+const plus = (iso, n) => { const t = new Date(`${iso}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10) }
 export function useMySales() {
   const { rows, today } = useBook()
   return useMemo(() => {
-    const sum = from => { const l = rows.filter(r => r.sold && r.sold >= from && r.sold <= today && !r.mine); return { sales: l.length, ap: l.reduce((t, r) => t + (Number(r.ap) || 0), 0), rows: l } }
-    return { today: sum(today), week: sum(monday(today)) }
+    const sum = (from, to = today) => { const l = rows.filter(r => r.sold && r.sold >= from && r.sold <= to && !r.mine); return { sales: l.length, ap: l.reduce((t, r) => t + (Number(r.ap) || 0), 0), rows: l } }
+    const mon = monday(today)
+    return { today: sum(today), week: sum(mon), before: sum(plus(mon, -7), plus(mon, -1)) }
   }, [rows, today])
 }
 export const withMine = (agents, mine) => agents.map(a => (a.you || a.agent_id === 's-own' ? { ...a, you: true, today: { ...a.today, ...pick(mine.today) }, week: { ...a.week, ...pick(mine.week) } } : a))

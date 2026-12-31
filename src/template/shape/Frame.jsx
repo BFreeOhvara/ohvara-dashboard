@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
-import {
-  BadgeCheck, Bell, Bug, CalendarPlus, CircleDollarSign, CircleHelp, CreditCard, FilePenLine, Files, Home, LogOut, MessageSquare, Moon, NotebookPen, Phone, Plus, Search, Settings, ShieldCheck, ShieldPlus, Smartphone, Sun, Upload, UserPlus, Users,
-} from 'lucide-react'
+import { Bell, Bug, CalendarPlus, ChevronLeft, ChevronRight, CircleDollarSign, CircleHelp, FilePenLine, Files, FolderHeart, LayoutGrid, LogOut, Menu as MenuIcon, MessageSquare, Moon, NotebookPen, Phone, ShieldPlus, Sun, Upload, UserPlus, Users, UsersRound, X } from 'lucide-react'
 import { BookCall, GetApp, Help } from '../TemplateFrame'
 import { useMyStep } from '../useMyStep1245'
 import { useTrackerAsks } from '../useTrackerAsks1233'
 import { useTheme } from '../../hooks/useTheme'
 import { isSearchKey } from '../../lib/searchKey'
 import { armEntrance, visibilityGate } from '../../adminshell/entrance'
-import { OhvaraMark } from '../../components/ui/OhvaraMark'
-import { useSampleThreads } from '../data'
+import { useDialerSide, useSampleSettings, useSampleThreads } from '../data'
+import { DEFAULT_TIMEZONE } from '../../lib/timezones.js'
+import { clockParts, useTick } from '../clockTime'
 import { useAccount, useNote, initials } from '../kit'
 import { avatarHue } from '../avatarHue'
 import { wig, still, usePageSwap } from '../motion'
 import { usePhone } from '../m/phone'
 import { useTeamTab } from '../useTeamPage'
-import { usePayOn } from '../usePay1243'
 import { roleLabel, canInvite } from '../roleLabel1166'
 import { useCallSheets } from '../useCallSheet1241'
 import { useDeals } from '../useDeals1282'
@@ -31,35 +30,36 @@ import { AgencyDueBanner } from '../Agency1131'
 import { DialerUsageBanner } from '../Dialer'
 import { AthenaHost } from '../Athena1224'
 import Athena1235 from '../Athena1235'
-import { openAthena35 } from '../useAthena35'
-import AthenaMark from '../AthenaMark'
 import { beside } from './beside'
 import { useHoverMenu } from './useHoverMenu'
 import { Menu } from './ui'
 import Bells from './Bell'
 import Find from './Find'
-import { useInAgency } from './useAgency'
+import Side, { FindRow, Lines } from './Side'
+import { askToCall } from './callNow'
 import { useNames } from './useNames'
 import { useRings } from './useRings'
 import { useToday } from './useToday'
-import { CALL, TABS, leadsPlace, pageOf, tabOf } from './where'
+import { CALL, leadsPlace, lineOf, nameOf, pageOf } from './where'
 import { SERVICING } from './switches'
 
-// P1293 — the new version's frame. A computer: your pages on top, what you use all day on the left (Search, +, Call, Athena), and yours on the
-// right (messages, the bell, your picture). A phone: your pages in one row on top and those same four at the bottom, so nothing is in two
-// places. What was on the rail or was its own tab is under your picture (Billing, Settings, Help, the phone app, light or dark) or in the
-// bell (Activity). Everything a button opens here is today's own drawer.
+// P1296 — the new version's frame. A computer: every page by its name on the left (Side.jsx), one bar on top (back and forward, where you are,
+// the time, Help, Messages, the bell, light or dark, your picture and Start calling), and the page on one panel. A phone: the page's name, Messages
+// and the bell on top; Overview, Leads, Call, Clients and Menu at the bottom. Nothing is in two of those places. Everything a button opens is
+// today's own drawer.
+let picked = null   // folded or not, once somebody says so. Forgotten on a reload
+const small = () => window.matchMedia('(max-width: 1279.98px)').matches
 const panelIn = s => { const q = new URLSearchParams(s); return q.get('bell') ? 'bell' : q.get('app') ? 'app' : q.get('s') === 'help' ? 'help' : null }
 
 export default function Frame() {
   const loc = useLocation(), { pathname, search } = loc, outlet = useOutlet(), goTo = useNavigate(), phone = usePhone()
   const [theme, setTheme] = useTheme(), [panel, setPanel] = useState(null), [at, setAt] = useState(null), [helpAsk, setHelpAsk] = useState(null)
-  const account = useAccount(), note = useNote(), teamTab = useTeamTab(), leader = teamTab.show, payOn = usePayOn(), sheets = useCallSheets(), deals = useDeals()
+  const account = useAccount(), note = useNote(), teamTab = useTeamTab(), leader = teamTab.show, sheets = useCallSheets(), deals = useDeals()
   const { data: threads } = useSampleThreads(), today = useToday()
-  const asks = useTrackerAsks(), bell = useRings(asks.on), names = useNames(asks.on), rings = bell.unread + asks.needs.length + names.asks.length + useMyStep().count, inside = useInAgency()
-  const unread = threads.reduce((n, t) => n + t.unread, 0), page = usePageSwap(pageOf(pathname), outlet), lit = tabOf(pathname, leader)
-  const tabs = TABS.filter(t => (!t.leader || leader) && (t.key !== 'pay' || payOn))
-  const calling = pageOf(pathname) === 'leads' && leadsPlace(search).call
+  const asks = useTrackerAsks(), bell = useRings(asks.on), names = useNames(asks.on), rings = bell.unread + asks.needs.length + names.asks.length + useMyStep().count
+  const unread = threads.reduce((n, t) => n + t.unread, 0), page = usePageSwap(pageOf(pathname), outlet), lit = lineOf(pathname, search, leader), here = nameOf(pathname, search, leader)
+  const [narrow, setNarrow] = useState(small), [, again] = useState(0), folded = picked ?? narrow, fold = () => { picked = !folded; again(n => n + 1) }
+  useEffect(() => { const m = window.matchMedia('(max-width: 1279.98px)'), on = () => setNarrow(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on) }, [])
 
   // ?bell=1, ?app=1 and ?s=help open their panel, then leave the address (alerts and emails use them).
   const linked = panelIn(search), byLink = linked ? loc.key : null, [rung, setRung] = useState(null)
@@ -114,50 +114,59 @@ export default function Frame() {
     SERVICING && { key: 'client', icon: ShieldPlus, label: 'Add a client', sub: 'A policy you already have, for servicing', onClick: acts.client },
   ]
   const mine = [
-    inside && { key: 'carriers', icon: BadgeCheck, label: 'Your carriers', to: '/carriers' },
-    { key: 'Billing', icon: CreditCard, label: 'Billing', to: '/billing' }, { key: 'Settings', icon: Settings, label: 'Settings', to: '/settings' }, { key: 'Help', icon: CircleHelp, label: 'Help', onClick: help },
-    { key: 'app', icon: Smartphone, label: 'Get the phone app', onClick: acts.app }, { key: 'theme', icon: theme === 'dark' ? Sun : Moon, label: theme === 'dark' ? 'Light mode' : 'Dark mode', onClick: flip },
-    { key: 'l1', line: true }, { key: 'signup', icon: ShieldCheck, label: 'Sign-up preview', to: '/signup' }, { key: 'welcome', icon: Home, label: 'Welcome preview', to: '/welcome' }, { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug },
-    { key: 'l2', line: true }, { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
+    { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug }, { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
   ]
   const face = `av-${avatarHue(account.name, account.id)}`, two = initials(account.name).toUpperCase()
   const who = <header className="fx-menu-h"><span className={`fx-av ${face}`}>{two}</span><span className="tp-grow"><b>{account.name}</b><small data-role>{roleLabel(teamTab)}</small></span></header>
 
-  const right = (
-    <div className="nw-mine">
-      <NavLink to="/messages" className="nw-ib tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} aria-hidden="true" />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
-      <button type="button" className="nw-ib tp-wig is-bell" aria-label="Notifications" data-tip="Notifications" aria-haspopup="dialog" aria-expanded={panel === 'bell'} {...wig} onClick={open('bell')}><Bell size={18} aria-hidden="true" />{rings > 0 && <span className="fx-badge">{rings}</span>}</button>
-      <button type="button" className={`nw-me tp-wig ${face}`} aria-label={`Your menu, ${account.name}`} aria-haspopup="menu" aria-expanded={panel === 'menu'} {...point.over('menu', 'under')} onClick={open('menu', 'under')}>{two}</button>
-    </div>
-  )
-  const four = useMemo(() => [['search', 'Search', Search], ['create', 'Add', Plus], ['call', 'Call', Phone], ['athena', 'Athena', null]], [])
-  const act = (key, side) => (key === 'search' ? open('search') : key === 'create' ? open('create', side) : e => { wig.onClick(e); openAthena35() })
-  const tip = { search: 'Search  Ctrl K', create: 'Add', call: 'Call', athena: 'Athena' }
-  const cell = (cls, side, size) => ([key, label, Icon]) => {
-    const inner = <>{Icon ? <Icon size={size} aria-hidden="true" /> : <AthenaMark size={size + 1} />}<span>{label}</span></>
-    if (key === 'call') return <Link key={key} to={CALL} className={`${cls} tp-wig${calling ? ' is-on' : ''}`} aria-label={label} data-tip={tip[key]} data-act={key} {...wig}>{inner}</Link>
-    return <button key={key} type="button" className={`${cls} tp-wig`} aria-label={label} data-tip={tip[key]} data-act={key} aria-haspopup={key === 'create' ? 'menu' : 'dialog'} aria-expanded={panel === key} {...(key === 'create' ? point.over('create', 'right') : wig)} onClick={act(key, side)} {...(key === 'athena' ? { 'data-owl': '' } : null)}>{inner}</button>
-  }
+  const dark = theme === 'dark', Lamp = dark ? Sun : Moon, lamp = dark ? 'Light mode' : 'Dark mode', back = backFrom(pathname, search, leader)
+  const messages = <NavLink to="/messages" className="nw-ib tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={18} aria-hidden="true" />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
+  const ringer = <button type="button" className="nw-ib tp-wig is-bell" aria-label="Notifications" data-tip="Notifications" aria-haspopup="dialog" aria-expanded={panel === 'bell'} {...wig} onClick={open('bell')}><Bell size={18} aria-hidden="true" />{rings > 0 && <span className="fx-badge">{rings}</span>}</button>
+  const bar = ([k, to, label, Icon]) => <Link key={k} to={to} className={`nw-bt${lit === k && panel !== 'all' ? ' is-on' : ''}`} aria-current={lit === k ? 'page' : undefined} data-tab={k}><Icon size={22} aria-hidden="true" />{label}{k === 'leads' && today.waiting > 0 && <i className="nw-dot" role="img" aria-label={`${today.waiting} waiting on you`} />}</Link>
 
   return (
-    <div className={`tp tp-app fx nw is-${page.key}`} ref={appRef} data-page={page.key}>
-      <div className="tp-sky" aria-hidden="true"><i /><i /><i /></div>
-      <header className="nw-top">
-        <Link to="/" className="nw-brand" aria-label="Ohvara, to Overview"><OhvaraMark height={phone ? 26 : 28} back="var(--ov-mark-back)" front="var(--ov-mark-front)" className="fx-mark" /><b>ohvara</b></Link>
-        <nav className="nw-nav" aria-label="Pages" style={{ '--n': tabs.length }}>
-          {tabs.map(t => <Link key={t.key} to={t.to} className={lit === t.key ? 'is-on' : ''} aria-current={lit === t.key ? 'page' : undefined} data-tab={t.key}>{t.label}{t.key === 'leads' && today.waiting > 0 && <i className="nw-dot" aria-label={`${today.waiting} waiting on you`} />}</Link>)}
-        </nav>
-        {right}
-      </header>
-
-      {!phone && <aside className="nw-rail" aria-label="All day">{four.map(cell('nw-ri', 'right', 19))}</aside>}
-
-      <div className="nw-col">
-        <SpendFailedBanner /><PayHost /><AgencyDueBanner />{pageOf(pathname) !== 'leads' && <DialerUsageBanner />}
-        <main className={`nw-main tp-main fx-main${page.leaving ? ' is-leaving' : ''}`} key={page.key}>{page.el}</main>
+    <div className={`tp tp-app fx nw is-${page.key}${!phone && folded ? ' is-folded' : ''}`} ref={appRef} data-page={page.key}>
+      {!phone && <Side folded={folded} onFold={fold} lit={lit} today={today} acts={acts} find={<FindRow onSearch={open('search')} onAdd={open('create', 'right')} over={point.over('create', 'right')} open={panel} />} />}
+      <div className="nw-rt">
+        <header className="nw-top">
+          {phone ? <>
+            {back && <Link to={back} className="nw-back-m" aria-label="Back"><ChevronLeft size={22} aria-hidden="true" /></Link>}
+            <span className="nw-top-t" aria-hidden="true">{here}</span>
+            <div className="nw-mine">{messages}{ringer}</div>
+          </> : <>
+            <BackForward />
+            <nav className="nw-crumb" aria-label="Where you are"><Link to="/">Ohvara</Link><ChevronRight size={14} aria-hidden="true" /><b aria-current="page">{here}</b></nav>
+            <div className="nw-mine">
+              <TheTime />
+              <button type="button" className="nw-ib tp-wig" aria-label="Help" data-tip="Help" aria-haspopup="dialog" aria-expanded={panel === 'help'} {...wig} onClick={help} data-act="help"><CircleHelp size={18} aria-hidden="true" /></button>
+              {messages}{ringer}
+              <button type="button" className="nw-ib tp-wig" aria-label={lamp} data-tip={lamp} {...wig} onClick={flip} data-act="theme"><Lamp size={18} aria-hidden="true" /></button>
+              <button type="button" className={`nw-me tp-wig ${face}`} aria-label={`Your menu, ${account.name}`} aria-haspopup="menu" aria-expanded={panel === 'menu'} {...point.over('menu', 'under')} onClick={open('menu', 'under')}>{two}</button>
+              <StartCalling className="nw-call" />
+            </div>
+          </>}
+        </header>
+        <div className="nw-col">
+          <SpendFailedBanner /><PayHost /><AgencyDueBanner />{pageOf(pathname) !== 'leads' && <DialerUsageBanner />}
+          <main className={`nw-main tp-main fx-main${page.leaving ? ' is-leaving' : ''}`} key={page.key}>{page.el}</main>
+        </div>
       </div>
 
-      {phone && <nav className="nw-bar" aria-label="All day">{four.map(cell('nw-bt', null, 21))}</nav>}
+      {phone && <nav className="nw-bar" aria-label="Main">
+        {[['overview', '/', 'Overview', LayoutGrid], ['leads', '/leads', 'Leads', UsersRound]].map(bar)}
+        <StartCalling className="nw-bt nw-call" round />
+        {[['clients', '/clients', 'Clients', FolderHeart]].map(bar)}
+        <button type="button" className={`nw-bt${panel === 'all' || !['overview', 'leads', 'clients'].includes(lit) ? ' is-on' : ''}`} aria-haspopup="dialog" aria-expanded={panel === 'all'} onClick={() => setPanel('all')} data-act="menu"><MenuIcon size={22} aria-hidden="true" />Menu</button>
+      </nav>}
+      {phone && panel === 'all' && createPortal(
+        <div className="tp tp-app-over fx nw" role="dialog" aria-modal="true" aria-label="Menu"><div className="nw-sheet" ref={focusFirst}>
+          <header className="nw-sheet-h"><span className={`nw-me ${face}`} aria-hidden="true">{two}</span><span><b>{account.name}</b><small>{roleLabel(teamTab)}</small></span><button type="button" className="nw-ib" aria-label="Close menu" onClick={close}><X size={22} aria-hidden="true" /></button></header>
+          <FindRow onSearch={() => setPanel('search')} onAdd={() => setPanel('create')} open={panel} />
+          <Lines lit={lit} today={today} acts={acts} onPick={close} />
+          <nav className="nw-low" aria-label="More">
+            {[['help', CircleHelp, 'Help', help], ['theme', Lamp, lamp, flip], ['bug', Bug, 'Report a problem', acts.bug], ['signout', LogOut, 'Sign out', signOut]].map(([k, Icon, label, go]) => <button key={k} type="button" className="nw-n" data-act={k} onClick={() => { close(); go() }}><Icon size={20} aria-hidden="true" /><span>{label}</span></button>)}
+          </nav>
+        </div></div>, document.body)}
 
       {panel === 'search' && <Find onClose={close} theme={theme} acts={acts} />}
       <Bells open={panel === 'bell'} onClose={close} rings={bell} names={names} />
@@ -174,4 +183,32 @@ export default function Frame() {
       <AthenaHost /><Athena1235 acts={acts} />
     </div>
   )
+}
+
+// On a phone a page that belongs to another one has the way back on top.
+function backFrom(path, search, leader) {
+  if (/^\/clients\/./.test(path)) return '/clients'
+  const q = new URLSearchParams(search)
+  if (pageOf(path) === 'team' && leader && (q.get('person') || ['retention', 'pays'].includes(q.get('tab')))) return '/team'
+  return null
+}
+const focusFirst = el => el?.querySelector('button.nw-ib')?.focus({ preventScroll: true })
+
+function BackForward() {
+  const go = useNavigate(), { key } = useLocation(), i = window.history.state?.idx ?? 0, far = useRef(i)
+  const [ends, setEnds] = useState([i > 0, false])
+  useLayoutEffect(() => { const now = window.history.state?.idx ?? 0; far.current = Math.max(far.current, now); setEnds([now > 0, now < far.current]) }, [key])
+  return <>
+    <button type="button" className="nw-sq" aria-label="Back" data-tip="Back" disabled={!ends[0]} onClick={() => go(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+    <button type="button" className="nw-sq" aria-label="Forward" data-tip="Forward" disabled={!ends[1]} onClick={() => go(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+  </>
+}
+function TheTime() {
+  const { data: s } = useSampleSettings(), c = clockParts(useTick(5000), s?.timeZone || DEFAULT_TIMEZONE)
+  return <time className="nw-time" title={c.zone}>{c.hm} {c.ampm}</time>
+}
+// The one blue button. While a call is on it says so and goes to it.
+function StartCalling({ className, round = false }) {
+  const { data: d } = useDialerSide().useDialer(), { pathname, search } = useLocation(), on = !!d?.session, here = pageOf(pathname) === 'leads' && leadsPlace(search).call
+  return <Link to={CALL} replace={here} className={`${className}${on ? ' is-live' : ''}`} aria-label={on ? 'Go to your call' : 'Start calling'} onClick={() => { if (!on) askToCall() }} data-act="call" data-start-calling><Phone size={round ? 26 : 17} aria-hidden="true" />{!round && (on ? 'On a call' : 'Start calling')}</Link>
 }

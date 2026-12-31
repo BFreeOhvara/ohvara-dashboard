@@ -36,6 +36,8 @@ test('src/template holds only sample-only code', () => {
         const allowed = (why.startsWith('a brand') && /TemplateApp\.jsx$/.test(f) && /createElement\('meta'\)/.test(line))
           // P878: the agent connects their own calendar; "Google Calendar" names that product, nothing else.
           || (why.startsWith('a brand') && /Hours\.jsx$/.test(f) && /'Google Calendar'/.test(line) && !/meta|facebook|google(?! calendar)/i.test(line))
+          // P1296: the sample's new look keeps its colors in one file of its own, away from the shell's (index.css). Nothing else in its folder has one.
+          || (why === 'a hex color' && /[\\/]shape[\\/]skin\.css$/.test(f))
           || (why === 'the word inbound' && /paths(\.test)?\.js$/.test(f))
         if (!allowed) hits.push(`${f.slice(ROOT.length)}:${i + 1} ${why}: ${line.trim().slice(0, 80)}`)
       }

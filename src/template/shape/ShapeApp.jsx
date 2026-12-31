@@ -30,6 +30,7 @@ import Team from './Team'
 import Messages from './Messages'
 import Carriers from './Carriers'
 import { Activity, Billing, Settings, Submit } from './Reused'
+import '@fontsource/urbanist/400.css'
 import './shape.css'
 import './leads.css'
 import './over.css'
@@ -37,6 +38,7 @@ import './clients.css'
 import './reused.css'
 import './team.css'
 import './agency.css'
+import './skin.css'
 
 // The sample team is made on the real day, so it moves with the clock. What Eterna has about them is made when it's first asked for, after that.
 moveToSampleDay(sampleTracker())
