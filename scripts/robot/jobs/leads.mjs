@@ -208,7 +208,7 @@ const deal = { area: 'leads', does: 'submits a deal that waits on the carrier, t
 
 // P1281: the old policy question at the sale, and the call it puts on their calendar.
 const oldcall = { area: 'leads', does: 'says a new sale has an old policy to cancel, finds the call on their calendar, says not yet, and takes it off', async run(ctx, wide) {
-  const who = await worker(ctx), first = `Old${Size(wide)}${Date.now() % 1e4}`
+  const who = await ctx.fresh('empty', { as: `old${Size(wide).toLowerCase()}` }), first = `Old${Size(wide)}${Date.now() % 1e4}`   // its own: it turns Servicing off
   await sql(`update profiles set has_servicing = false where id = '${who.id}';
     insert into deal_teams (team_id, form_on, form_at) select agent_team_of('${who.id}'), true, now() on conflict (team_id) do update set form_on = true, form_at = coalesce(deal_teams.form_at, now());
     insert into old_call_teams (team_id, is_on) select agent_team_of('${who.id}'), true on conflict (team_id) do update set is_on = true`)
