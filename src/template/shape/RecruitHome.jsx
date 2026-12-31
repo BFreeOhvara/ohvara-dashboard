@@ -53,7 +53,7 @@ function Desk() {
           <div className="nw-mine">
             <button type="button" className="nw-ib" aria-label={lamp} data-tip={lamp} onClick={() => setTheme(dark ? 'light' : 'dark')} data-act="theme"><Lamp size={19} aria-hidden="true" /></button>
             <button type="button" className="nw-me" aria-label={`Your account, ${me.name}`} aria-haspopup="menu" aria-expanded={open} onClick={e => { setAt(beside(e, 'under')); setOpen(true) }}>{initials(me.name)}</button>
-            <button type="button" className="nw-deal" onClick={c.help} data-act="help"><CircleHelp size={17} aria-hidden="true" />I need help</button>
+            <button type="button" className="nw-deal" onClick={c.help} data-act="help" aria-label="I need help"><CircleHelp size={17} aria-hidden="true" /><span>I need help</span></button>
           </div>
         </header>
         <div className="nw-deck"><div className="nw-col">

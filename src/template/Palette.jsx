@@ -43,7 +43,7 @@ const saveRecent = (key, list) => { try { window.localStorage.setItem(key, JSON.
 // (the admin and Fulfillment shells). Without it the agent's clients and leads are searched.
 // `index` (P1171): the role's entries (findIndex.js); `answers`: number rows; `acts`: { key: run } for the actions this
 // shell opens itself (a drawer); an action with no runner goes to its address. `recentKey`: where recent searches live.
-export default function Palette({ onClose: onDone, pages, rows: given = null, placeholder = 'Search clients, leads, policies, pages', index = null, answers = [], acts = {}, recentKey = 'ov-find-recent', noClients = false }) {
+export default function Palette({ onClose: onDone, pages, rows: given = null, placeholder = 'Search clients, leads, policies, pages', index = null, answers = [], acts = {}, recentKey = 'ov-find-recent', noClients = false, extra = null }) {
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
   // P1150: it plays its way out (scrim fades, card lifts and shrinks, ~200ms) on click-outside, Esc, the esc key
@@ -97,13 +97,14 @@ export default function Palette({ onClose: onDone, pages, rows: given = null, pl
         return { key, label, Icon, rows, top: rows[0]?.score || 0 }
       })
       // The group with the best fit goes first; ties keep Answers · Actions · Pages · On this page · people.
-      out = [...kinds, ...recs].map((g, i) => ({ ...g, i })).sort((a, b) => b.top - a.top || a.i - b.i)
+      const more = extra?.(q.trim()) || [] // P1298: rows for exactly what's typed (a phone number offers to call it)
+      out = [{ key: 'extra', label: 'Call', Icon: PhoneIncoming, rows: more, top: Infinity }, ...kinds, ...recs].map((g, i) => ({ ...g, i })).sort((a, b) => b.top - a.top || a.i - b.i)
     }
     return out.filter(g => g.rows.length).reduce((acc, g) => {
       const start = acc.reduce((c, x) => c + x.rows.length, 0)
       return [...acc, { ...g, rows: g.rows.map((r, i) => ({ ...r, n: start + i })) }]
     }, [])
-  }, [clients, leads, n, given, statusOf, entries, answers, recent])
+  }, [clients, leads, n, q, given, statusOf, entries, answers, recent, extra])
   const flat = groups.flatMap(g => g.rows)
 
   useEffect(() => { input.current?.focus() }, [])

@@ -41,8 +41,8 @@ function Ring({ el, onGone }) {
 }
 
 function Map({ who, find, onClose }) {
-  const box = useRef(null), W = { agent: 'A', leader: 'L', recruit: 'R' }[who], phone = window.innerWidth < 768, on = phone ? 'P' : 'D'
-  const mine = PLACES.filter(l => l.who.includes(W) && l.on.includes(on)), later = mine.filter(l => l.later), rest = mine.filter(l => !l.later)
+  const box = useRef(null), W = { agent: 'A', new: 'A', leader: 'L', recruit: 'R' }[who], phone = window.innerWidth < 768, on = phone ? 'P' : 'D'
+  const mine = PLACES.filter(l => l.who.includes(W) && l.on.includes(on)), later = mine.filter(l => l.later), since = mine.filter(l => l.since && !l.later), rest = mine.filter(l => !l.later && !l.since)
   const went = rest.filter(l => l.kind !== 'keep' && l.kind !== 'new'), fresh = rest.filter(l => l.kind === 'new'), same = rest.filter(l => l.kind === 'keep'), pages = [...new Set(same.map(l => l.page))]
   useEffect(() => { const key = e => { if (e.key === 'Escape') onClose() }; window.addEventListener('keydown', key); box.current?.querySelector('.is-here')?.scrollIntoView({ block: 'center' }); box.current?.focus(); return () => window.removeEventListener('keydown', key) }, [onClose])
   const list = (l, said = false) => <ul>{l.map(x => <Line key={x.id} l={x} who={who} said={said} here={x.id === find} red={LOST.includes(`${x.id} ${W}${on}`)} />)}</ul>
@@ -52,6 +52,7 @@ function Map({ who, find, onClose }) {
       <section ref={box} tabIndex={-1}>
         <header><h2>What’s where</h2><button type="button" className="st96-x" aria-label="Close" onClick={onClose}><X size={20} aria-hidden="true" /></button>
           <p>Everything {PEOPLE.find(p => p.key === who).label === 'Recruit' ? 'a recruit' : who === 'leader' ? 'a Team Leader' : 'an agent'} has today{phone ? ', on a phone' : ''}. Today opens it in the old one, New in the new one, with a ring around it.</p></header>
+        {since.length > 0 && <><h3>Somewhere else than last time <small>{since.length}</small></h3>{list(since, true)}</>}
         {went.length > 0 && <><h3>Moved, joined or hidden <small>{went.length}</small></h3>{list(went, true)}</>}
         {fresh.length > 0 && <><h3>Only in the new one <small>{fresh.length}</small></h3>{list(fresh)}</>}
         {pages.map(p => <div key={p}><h3>{p} <small>{same.filter(l => l.page === p).length}</small></h3>{list(same.filter(l => l.page === p))}</div>)}
@@ -64,6 +65,6 @@ function Map({ who, find, onClose }) {
 }
 function Line({ l, who, said, here, red }) {
   const w = waysOf(l)
-  return <li className={`${red ? 'is-red' : ''}${here ? ' is-here' : ''}`} data-line={l.id}><span><b>{l.what}</b><small>{said && <u>{KIND[l.kind]}, {l.page}</u>}{l.home}{red && ' Not found.'}</small></span>
+  return <li className={`${red ? 'is-red' : ''}${here ? ' is-here' : ''}`} data-line={l.id}><span><b>{l.what}</b><small>{said && <u>{[KIND[l.kind], l.page].filter(Boolean).join(', ')}</u>}{l.home}{red && ' Not found.'}</small></span>
     <nav>{w.old && <a href={hrefOf(l, 'old', who)} data-go-old>Today</a>}{w.new && <a href={hrefOf(l, 'new', who)} data-go-new>New</a>}</nav></li>
 }

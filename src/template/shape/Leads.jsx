@@ -5,6 +5,7 @@ import { useNote } from '../kit'
 import { Select } from '../Select'
 import { NoShowUndo } from '../LeadOutcome'
 import { LeadDrawer } from '../screens/Leads'
+import { BookCall } from '../TemplateFrame'
 import { useDeals } from '../useDeals1282'
 import { AddLeadsCard } from '../Products955'
 import { useSampleBilling } from '../data'
@@ -61,7 +62,7 @@ export default function Leads() {
 }
 function Everybody({ id, place }) {
   const go = useNavigate(), { search } = useLocation(), [params, setParams] = useSearchParams(), note = useNote(), deals = useDeals(), { has } = useProducts(), narrow = useNarrow(), { data: billing } = useSampleBilling(), money = usd()
-  const [adding, setAdding] = useState(place.add ? 'list' : null), [menu, setMenu] = useState(null), [deep, setDeep] = useState(place.spend ? 'spend' : null)
+  const [adding, setAdding] = useState(place.add ? 'list' : null), [menu, setMenu] = useState(null), [deep, setDeep] = useState(place.spend ? 'spend' : null), [book, setBook] = useState(null)
   const today = useToday(), { rx, leads } = today, w = useWork(today), [q, setQ] = useState(place.find), [asked, setAsked] = useState(null)
   const { ui: drag, grab } = useResultDrag({ onDrop: (l, r) => setAsked({ lead: l, start: r }), onRefuse: () => note(DRAG_REFUSED) })
   if (asked) { const a = asked; setAsked(null); w.mark(a.lead, a.start) }
@@ -94,7 +95,7 @@ function Everybody({ id, place }) {
 
   return (
     <Page title="Leads" n={`${total} ${total === 1 ? 'person' : 'people'}`} view={`${tab}|${stand}|${type}`} className="nw-leads" tools={has('leads') && <LiveSwitch named={place.live} />}
-      main={<Btn blue icon={Plus} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu(beside(e, 'under'))} data-import-btn>Add leads</Btn>}>
+      main={<Btn blue icon={Plus} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu({ at: beside(e, 'under') })} data-import-btn>Add leads</Btn>}>
       {ringing ? <RingingCard r={ringing} /> : next && <NextUp r={next} rx={rx} />}
       <div className="nw-bar-t">
         <Tabs label="Leads" value={tab} items={tabs} />
@@ -112,9 +113,10 @@ function Everybody({ id, place }) {
       ]} />}
       <AddLeadsCard compact />
       {undoing.length > 0 && <div className="ldg-undo">{undoing.map(l => <NoShowUndo key={l.id} lead={l} />)}</div>}
-      {id && <LeadDrawer id={id} onClose={() => (window.history.state?.idx > 0 ? go(-1) : go(`/leads${search}`))} />}
-      <Menu open={!!menu} onClose={() => setMenu(null)} at={menu} label="Add leads" className="is-add" rows={[{ key: 'one', icon: UserPlus, label: 'One person', sub: 'Type in who it is', onClick: () => setAdding('one') }, { key: 'list', icon: FileUp, label: 'A list', sub: 'A file, or copied from a sheet', onClick: () => setAdding('list') }]} />
+      {id && <LeadDrawer id={id} onBook={() => setBook(id)} onClose={() => (window.history.state?.idx > 0 ? go(-1) : go(`/leads${search}`))} />}
+      <Menu open={!!menu} onClose={() => setMenu(null)} at={menu?.at} label="Add leads" className="is-add" rows={[{ key: 'one', icon: UserPlus, label: 'One person', sub: 'Type in who it is', onClick: () => setAdding('one') }, { key: 'list', icon: FileUp, label: 'A list', sub: 'A file, or copied from a sheet', onClick: () => setAdding('list') }]} />
       <ReactivateDrawer open={!!adding} one={adding === 'one'} onClose={shut} />
+      {book && <BookCall open to={book} onClose={() => setBook(null)} />}
       {deep === 'live' && <PastLive leads={leads} past={past} draw={plain} onClose={down} />}
       {deep === 'spend' && has('leads') && <Spend onClose={down} />}
       {w.ui}

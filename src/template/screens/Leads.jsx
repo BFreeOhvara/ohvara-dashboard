@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarX2, Lock } from 'lucide-react'
+import { PhoneIncoming, CalendarDays, GripVertical, Search, Wallet, Plus, Clock, MapPin, ClipboardCheck, MessageSquareWarning, PhoneForwarded, CalendarPlus, CalendarX2, Lock } from 'lucide-react'
 import { useDataSource, useSampleLeads, useSampleLead, useSampleBilling, useSampleActions, useSampleSettings, useSampleAppointments, useReactivation } from '../data'
 import { CantMakeIt } from './Calendar'
 import { Avatar, Chip, Drawer, Empty, PillTabs, useNote } from '../kit'
@@ -129,7 +129,7 @@ function Thread({ lead, events }) {
 }
 
 // P949: also the pop-up a booking opens on Calendar (`extra` = the calendar's own buttons, e.g. Can't make it).
-export function LeadDrawer({ id, onClose, extra = null }) {
+export function LeadDrawer({ id, onClose, extra = null, onBook = null }) { // onBook (P1298): Book a call, for somebody they follow up with
   const { data: lead } = useSampleLead(id)
   const { serve } = useProducts()
   const { addLeadNote, rebookLead } = useSampleActions()
@@ -176,6 +176,7 @@ export function LeadDrawer({ id, onClose, extra = null }) {
         <CallOrCopy lead={lead} closed={closed} />
         <SheetButton lead={lead} />
         {extra}
+        {onBook && status === 'follow' && <button type="button" className="tp-btn ov-ghost" onClick={onBook} data-book><CalendarPlus size={14} />Book a call</button>}
         {canCant && <button type="button" className="tp-btn ov-ghost" onClick={() => setCant(true)}><CalendarX2 size={14} />Can{'’'}t make it</button>}
         {(why || allowed.length > 0) && <div className="lc-res">
           {why && <span className="lc-lock" data-locked="results"><Lock size={13} aria-hidden="true" />{why}</span>}

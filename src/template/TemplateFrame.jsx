@@ -123,7 +123,7 @@ const APPT_CLOCKS = clocksBetween(8 * 60, 20 * 60) // the client's 8 AM to 8 PM;
 const AGENT_HOURS = { open: 9 * 60, close: 18 * 60, days: [1, 2, 3, 4, 5] } // "Working hours 9:00 AM to 6:00 PM"
 const CALL_KINDS = [{ key: 'appt', label: 'Appointment' }, { key: 'cancellation', label: 'Cancellation call' }, { key: 'service', label: 'Service call' }]
 const SERVICE_WHAT = ['Change address', 'Update phone', 'Change beneficiary', 'Change billing date', 'Payment change', 'Policy question', 'Other']
-export function BookCall({ open, onClose }) {
+export function BookCall({ open, onClose, to = '' }) { // to (P1298): the person whose page it's opened from
   const { data: clients } = useSampleClients()
   const { data: leads } = useSampleLeads()
   const { data: events } = useSampleAppointments()
@@ -142,7 +142,7 @@ export function BookCall({ open, onClose }) {
   // Service and cancellation calls are Fulfillment's servicing work: only with a plan that includes servicing.
   const kinds = serve ? CALL_KINDS : CALL_KINDS.filter(k => k.key === 'appt')
   const [kind, setKind] = useState('appt')
-  const [ref, setRef] = useState('')
+  const [ref, setRef] = useState(to)
   const [date, setDate] = useState(3)
   const [time, setTime] = useState('')
   const [oldCarrier, setOldCarrier] = useState('Globe Life')

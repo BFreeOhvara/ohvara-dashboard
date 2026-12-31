@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Check, Copy, Ear, Ellipsis, Pencil, Phone, PhoneOff, Send, ShieldOff, UserCheck } from 'lucide-react'
+import { CalendarPlus, Check, Copy, Ear, Ellipsis, Pencil, Phone, PhoneOff, Send, ShieldOff, UserCheck } from 'lucide-react'
 import { useSampleActions, useSampleActivity, useSampleLeads } from '../data'
 import { Drawer, useNote } from '../kit'
 import { SaleDrawer } from '../Sale1169'
 import { StageBlock } from '../Stages911'
+import { BookCall } from '../TemplateFrame'
 import { useTeamMessage, useLapse } from '../clientSaves'
 import { useSampleThreads } from '../data'
 import { useDeals } from '../useDeals1282'
@@ -27,12 +28,13 @@ import { useBook } from './useBook'
 export default function Client() {
   const { id } = useParams(), book = useBook(), r = book.rows.find(x => x.id === id)
   const { data: leads } = useSampleLeads(), { data: act } = useSampleActivity(), { store } = useDeals()
-  const [menu, setMenu] = useState(null), [app, setApp] = useState(false), [sale, setSale] = useState(false), [ends, setEnds] = useState(false), note = useNote()
+  const [menu, setMenu] = useState(null), [app, setApp] = useState(false), [sale, setSale] = useState(false), [ends, setEnds] = useState(false), [booking, setBook] = useState(false), note = useNote()
   if (!r) return <Page title="Client" back={{ to: '/clients', label: 'Clients' }}><Card><div className="nw-none"><b>This client isn’t here any more</b><p>It may have been taken back or removed.</p></div></Card></Page>
   const from = r.client ? leadOfClient(r.client, leads) : leads.find(l => l.id === r.deal?.lead_id) || null
   const copy = async (text, words) => { try { await navigator.clipboard.writeText(text); note(words) } catch { note.bad('Couldn’t copy it') } }
   const rows = [
     r.deal && { key: 'deal', icon: Pencil, label: 'Change it or take it back', onClick: () => store.open({ deal: r.deal }) },
+    r.client && !r.ended && { key: 'book', icon: CalendarPlus, label: 'Book a call', sub: 'It goes on your calendar', onClick: () => setBook(true) },
     r.client && !r.ended && { key: 'app', icon: Send, label: 'Send app link', sub: `${r.who}’s own page with the policy`, onClick: () => setApp(true) },
     !r.ended && !r.waiting && !r.coming && { key: 'ended', icon: ShieldOff, label: 'It ended', sub: 'Cancelled or lapsed for good', onClick: () => setEnds(true) },
   ].filter(Boolean)
@@ -66,6 +68,7 @@ export default function Client() {
       <Menu open={!!menu} at={menu?.at} onClose={() => setMenu(null)} label={`More for ${r.who}`} rows={rows} />
       <SaleDrawer open={sale} client={r.client ? { id: r.id, name: r.name, sale: { ap: r.ap, carrier: r.carrier, product: r.product } } : null} onClose={() => setSale(false)} />
       {r.client && <AppLink c={r.client} who={r.who} open={app} onClose={() => setApp(false)} copy={copy} />}
+      {r.client && <BookCall open={booking} to={r.client.id} onClose={() => setBook(false)} />}
       <Drawer open={ends} center onClose={() => setEnds(false)} title="Did this policy end?" sub={r.name} footer={<Btn blue onClick={() => { say(r.id, { ended: 'You said it ended today' }); setEnds(false); note(`${r.name} is closed`) }} data-ends>Yes, it ended</Btn>}>
         <p className="tp-mid">It moves to Closed. If it ended before it was a year old, part of what it paid you goes back to {r.carrier}.</p>
       </Drawer>

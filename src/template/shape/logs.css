@@ -42,3 +42,4 @@ html[data-look='new'] .nw .nw-act .fx-meter { height: 6px; background: var(--nl-
   .nw-works :is(th, td):first-child { width: 34%; } .nw-works { overflow: hidden; }
   .nw-works tr > :nth-child(3) { display: none; }
 }
+@media (max-width: 767.98px) { html[data-look='new'] .is-history .fx-fpill.fx-fpill { min-height: 40px; } }
