@@ -88,6 +88,9 @@ end $$;
 create or replace function copy.practice(p_sql text, p_undo text) returns jsonb language plpgsql set search_path = public, extensions as $$
 declare s0 jsonb; s1 jsonb; w0 jsonb; w1 jsonb; a0 jsonb; a1 jsonb; r jsonb := '{}'; k text[]; q0 bigint; c0 bigint; t timestamptz; at text := 'looking before'; m text; c text;
 begin
+  -- After a few times the database may pick another plan for the same question, and a list without an order comes out in another order.
+  -- That looked like something the undo had left behind (P1288). So it plans each one afresh.
+  perform set_config('plan_cache_mode', 'force_custom_plan', true);
   begin
     s0 := copy.shape_now(); w0 := copy.rows_now(); a0 := copy.answers();
     q0 := (select coalesce(max(id), 0) from net.http_request_queue); c0 := (select coalesce(max(id), 0) from copy.caught);

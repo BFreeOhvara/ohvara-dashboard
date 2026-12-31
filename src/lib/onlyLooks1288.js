@@ -16,8 +16,9 @@ export const isLooking = () => on
 const subs = new Set(); let said = 0
 export function onLookNo(fn) { subs.add(fn); return () => { subs.delete(fn) } }
 export const lookNo = () => { if (on) { said = Date.now(); subs.forEach(f => f()) } }
-// The button's own words come a moment later ("Saved", "Not sent"). They'd cover the sentence.
-export const saidJustNow = () => Date.now() - said < 1500
+// The button's own words ("Fri blocked", "Not sent"): some come before the server has answered, some right after, and they'd cover the sentence.
+// So for this account they wait a moment, and stay away when the server just said no. Everybody else reads them at once.
+export const ownWords = show => { if (!on) return show(); const at = Date.now(); setTimeout(() => { if (said < at - 1500) show() }, 900) }
 
 // Something the app does by itself, with nobody having tapped anything: refused like the rest, with no note.
 const QUIET = /\/rest\/v1\/(client_error_log|rpc\/(presence_ping|team_news_read|notify_live_room))\b/

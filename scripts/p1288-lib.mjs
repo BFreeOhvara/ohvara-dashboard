@@ -11,7 +11,7 @@ export const S = {}, sleep = ms => new Promise(r => setTimeout(r, ms))
 let n = 0, bad = 0
 export const ok = (w, p, m) => { n++; if (!p) { bad++; console.log('BAD ', w, m === undefined ? '' : JSON.stringify(m)?.slice(0, 1200)) } return p }
 export const score = () => `${n} checks, ${bad} bad`
-const MAIL = { va: 'va@ohvara.internal', ada: 'admin@ohvara.internal', casey: 'test-leader-2@ohvara.internal' }
+const MAIL = { ta: 'test.agent@ohvara.internal', va: 'va@ohvara.internal', ada: 'admin@ohvara.internal', casey: 'test-leader-2@ohvara.internal' }
 export async function signAll(who) { for (const w of who) S[w] = await signIn(MAIL[w] || mail(w)) }
 export const ask = async (w, path, { method = 'POST', body = {}, more = 2 } = {}) => {
   const r = await fetch(`${k.url}/${path}`, { method, headers: { apikey: k.anon, ...(w ? { Authorization: `Bearer ${S[w].access_token}` } : {}), 'Content-Type': 'application/json' }, ...(method === 'GET' ? {} : { body: JSON.stringify(body) }) }), t = await r.text()

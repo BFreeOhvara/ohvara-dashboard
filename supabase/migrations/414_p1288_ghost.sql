@@ -94,11 +94,11 @@ language sql stable security definer set search_path = public as $$
 do $$
 declare f text;
 begin
-  foreach f in array array['is_ghost(uuid)', 'ghost_real()', 'ghost_on(uuid,uuid)', 'team_leads(uuid,uuid)', 'real_me()', 'profiles_guard_ghost()'] loop
+  foreach f in array array['is_ghost(uuid)', 'ghost_own()', 'ghost_real()', 'ghost_on(uuid,uuid)', 'team_leads(uuid,uuid)', 'real_me()', 'profiles_guard_ghost()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
-  -- these three only ever answer about yourself; a few functions run as the person, so the person must be able to ask
-  foreach f in array array['ghost_me()', 'ghost_guard()', 'ghost_own()'] loop
+  -- these two only ever answer about yourself; a few functions run as the person, so the person must be able to ask
+  foreach f in array array['ghost_me()', 'ghost_guard()'] loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to anon, authenticated, service_role', f);
   end loop;

@@ -9,7 +9,7 @@ import { hueFor, avatarHue, isSupportPerson } from './avatarHue'
 import { SupportAvatar } from '../components/ui/SupportAvatar'
 import { useExit, still } from './motion'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
-import { LOOK_ONLY, onLookNo, saidJustNow } from '../lib/onlyLooks1288'
+import { LOOK_ONLY, onLookNo, ownWords } from '../lib/onlyLooks1288'
 
 // Small pieces every template screen shares. Drawers, modals and the note are portaled to document.body: the
 // page ease-in wrapper keeps a transform, which would pin position: fixed to the wrapper instead of the window.
@@ -29,7 +29,7 @@ export function AccountProvider({ value, children }) {
 
 export function NoteProvider({ children }) {
   const [note, setNote] = useState(null)
-  const say = useCallback((text, bad = false) => { if (!saidJustNow()) setNote({ text, bad, k: Date.now() }) }, [])
+  const say = useCallback((text, bad = false) => ownWords(() => setNote({ text, bad, k: Date.now() })), [])
   // P1288: an account that only looks tapped something that would save, send, call or message. That sentence, not the button's own.
   useEffect(() => onLookNo(() => setNote({ text: LOOK_ONLY, look: true, k: Date.now() })), [])
   const show = useMemo(() => Object.assign(text => say(text), { bad: text => say(text, true) }), [say])

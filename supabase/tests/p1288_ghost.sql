@@ -104,7 +104,7 @@ select is(pg_temp.ask('ee', 'select public.ghost_open()::text'), 'false', 'a7 th
 select ok(pg_temp.ask('ee', $$select public.set_my_data_view('real')::text$$) like 'NO %', 'a8 nor does the switch');
 select ok(pg_temp.ask('ee', $$update public.profiles set ghost_real_at = now() where id = auth.uid()$$) like 'NO 42501%' and pg_temp.ask('0b', $$update public.profiles set ghost = true, is_test = true where id = auth.uid()$$) like 'NO 42501%', 'a9 nobody opens it or becomes one by hand');
 select ok((select public.profile_sees_sample(p) from public.profiles p where id = pg_temp.id('ee')), 'a10 so it shows sample numbers');
-select is((select count(*)::int from unnest(array['ghost_arm(uuid)', 'ghost_real()', 'ghost_on(uuid,uuid)', 'team_leads(uuid,uuid)', 'real_me()', 'is_ghost(uuid)']) f, unnest(array['anon', 'authenticated']) r where has_function_privilege(r, 'public.' || f, 'execute')), 0, 'a11 nobody asks the helpers straight');
+select is((select count(*)::int from unnest(array['ghost_arm(uuid)', 'ghost_own()', 'ghost_real()', 'ghost_on(uuid,uuid)', 'team_leads(uuid,uuid)', 'real_me()', 'is_ghost(uuid)']) f, unnest(array['anon', 'authenticated']) r where has_function_privilege(r, 'public.' || f, 'execute')), 0, 'a11 nobody asks the helpers straight');
 select is(pg_temp.ask('0a', 'select public.ghost_open()::text') || pg_temp.ask('ad', 'select public.ghost_open()::text'), 'falsefalse', 'a12 for everybody else it does nothing');
 
 -- b. opened by a new password, for sign-ins from after it ----------------------------------------------------------------------------
@@ -131,7 +131,7 @@ create temp table reads as
      and p.pronargs - p.pronargdefaults = 0 and has_function_privilege('authenticated', p.oid, 'execute') and p.prosrc !~ 'public\.ghost_(guard|own)\(\)' and p.proname !~ '^ghost_';
 insert into reads values
   ('team_stats 7', 'select public.team_stats(7)::text'), ('team_stats 90', 'select public.team_stats(90)::text'), ('retention_team last month', 'select public.retention_team((current_date - 40)::date)::text'),
-  ('activity_day', 'select public.activity_day(current_date, null)::text'), ('activity_feed one person', format('select public.activity_feed(current_date, null, null, %L)::text', pg_temp.id('0b'))), ('activity_roll', 'select public.activity_roll(1)::text'),
+  ('activity_day', 'select public.activity_day((now() at time zone ''America/New_York'')::date, null)::text'), ('activity_feed one person', format('select public.activity_feed((now() at time zone ''America/New_York'')::date, null, null, %L)::text', pg_temp.id('0b'))), ('activity_roll', 'select public.activity_roll(1)::text'),
   ('deal_get', $$select public.deal_get('d1288000-0000-4000-8000-000000000002')::text$$), ('interview_sheet', $$select public.interview_sheet('e1288000-0000-4000-8000-000000000001')::text$$),
   ('agent_activity_feed', $$select jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text)::text from public.agent_activity_feed(now() - interval '30 days', now(), 'a1288000-0000-4000-8000-00000000000b', 50) x$$), ('recruit_open', $$select public.recruit_open('c1288000-0000-4000-8000-000000000002')::text$$), ('my_pay_products', $$select public.my_pay_products('Aetna')::text$$);
 -- the same words, whoever asked

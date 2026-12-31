@@ -14,7 +14,7 @@ import { resolveMode, canPreviewReal } from './lib/dataMode.js'
 import { isTestProfile } from './lib/testAccounts.js'
 import { statusLine } from './lib/deals1282.js'
 import { faqFor } from '../supabase/functions/athena/portal.js'
-import { LOOK_ONLY, leaves, lookFetch, lookNo, looksReal, onLookNo, setLooking } from './lib/onlyLooks1288.js'
+import { LOOK_ONLY, leaves, lookFetch, lookNo, looksReal, onLookNo, ownWords, setLooking } from './lib/onlyLooks1288.js'
 
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8')
 const FN = new URL('../supabase/functions/', import.meta.url), MIG = new URL('../supabase/migrations/', import.meta.url)
@@ -198,6 +198,17 @@ test('a refusal shows one sentence, whatever the server called it, and only for 
   assert.equal(told, NO.length, 'another refusal keeps its own words')
   await go({ ...NO[0], url: 'https://x/rest/v1/rpc/presence_ping' }); assert.equal(told, NO.length, 'nobody tapped anything: no note')
   setLooking(false); lookNo(); assert.equal(told, NO.length); off()
+})
+test('the button\'s own words never show around a refusal, and nobody else waits for them', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() + 1e7 })
+  const seen = [], say = w => ownWords(() => seen.push(w)), pass = ms => t.mock.timers.tick(ms)
+  say('Saved'); assert.deepEqual(seen, ['Saved'], 'everybody else: at once'); seen.length = 0
+  setLooking(true)
+  say('Dark mode on'); assert.deepEqual(seen, []); pass(900); assert.deepEqual(seen, ['Dark mode on'], 'its own settings do save, a moment later'); seen.length = 0
+  say('Fri blocked'); pass(300); lookNo(); pass(5000); assert.deepEqual(seen, [], 'said before the server answered')
+  lookNo(); pass(60); say('Not blocked'); pass(5000); assert.deepEqual(seen, [], 'said right after')
+  lookNo(); pass(2000); say('Copied'); pass(900); assert.deepEqual(seen, ['Copied'], 'something else, later')
+  setLooking(false)
 })
 test('links to Phone, Messages, Mail and WhatsApp stop; links inside Ohvara and to a page don\'t', () => {
   for (const h of ['tel:+15125550100', 'sms:+15125550100?&body=hi', ' MAILTO:a@example.com', 'https://wa.me/?text=hi', 'https://api.whatsapp.com/send?phone=1', 'whatsapp://send', 'facetime:x']) assert.ok(leaves(h), h)
