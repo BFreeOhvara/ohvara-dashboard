@@ -139,6 +139,14 @@ begin
   end if;
   return jsonb_build_object('ok', true);
 end; $function$;
+-- P1288: an account that only looks still answers nothing
+do $do$
+declare s text;
+begin
+  if to_regprocedure('public.ghost_guard()') is null then return; end if;
+  select prosrc into s from pg_proc where oid = 'public.door_ask_answer(uuid,uuid)'::regprocedure;
+  execute replace(pg_get_functiondef('public.door_ask_answer(uuid,uuid)'::regprocedure), s, regexp_replace(s, '^(\s*declare)\M', '\1 ghost_ boolean := public.ghost_guard();', 'i'));
+end $do$;
 -- whoever comes in from now on is left out again, the way it was: the page says who
 insert into public.door_others (team_id, key, npn, name, status, seen_at)
 select p.team_id, k.key, coalesce(p.npn, ''), p.name, p.eterna ->> 'status', now() from public.team_people p cross join lateral (select key from unnest(p.eterna_as) key order by 1 limit 1) k where p.out = 'eterna' on conflict do nothing;

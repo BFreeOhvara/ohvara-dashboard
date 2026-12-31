@@ -488,3 +488,16 @@ begin
   end loop;
   grant execute on function public.eterna_person(uuid), public.eterna_set(uuid, text), public.eterna_line_seen() to authenticated;   -- each checks that it's a leader of that team
 end $do$;
+
+-- 9. An account that only looks (P1288) ---------------------------------------------------------------------------------------------------------------
+-- It saves nothing here either, and the one line for leaders isn't for it. This is for when that change is in already; if it comes later, its own list has these.
+do $do$
+declare f text; s text;
+begin
+  if to_regprocedure('public.ghost_guard()') is null then return; end if;
+  foreach f in array array['public.eterna_set(uuid,text)', 'public.eterna_line_seen()', 'public.door_ask_answer(uuid,uuid)'] loop
+    select prosrc into s from pg_proc where oid = f::regprocedure; continue when position('public.ghost_guard()' in s) > 0;
+    execute replace(pg_get_functiondef(f::regprocedure), s, regexp_replace(s, '^(\s*declare)\M', '\1 ghost_ boolean := public.ghost_guard();', 'i'));
+  end loop;
+  execute replace(pg_get_functiondef('public.eterna_people_json(uuid)'::regprocedure), $a$'came', case when d.came is not null$a$, $b$'came', case when not public.is_ghost(me) and d.came is not null$b$);
+end $do$;

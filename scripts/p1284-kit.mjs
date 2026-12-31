@@ -28,7 +28,7 @@ for (const [k, r] of [['nate', 'leader'], ['lia', 'leader'], ['ana', 'member'], 
 await sql(`insert into agent_team_members (team_id, agent_id, role, how) values ($1, $2, 'leader', 'admin')`, [T2, U.off]); await sql(`delete from team_people where team_id = $1`, [T])
 export const add = async (k, x = {}) => (await sql(`insert into team_people (team_id, name, step, npn, agent_id, out, eterna_as) values ($1, $2, 'selling', $3, $4, $5, array[lower($2)]) returning id`, [T, x.name || NAME[k], NPN[k] || null, U[k] || null, x.out || null]))[0].id
 export const P = { nate: await add('nate', { out: 'left' }), ana: await add('ana'), ben: await add('ben'), cy: await add('cy'), dot: await add('dot'), eve: await add('eve'), gus: await add('gus', { name: 'Gus Noaccount' }) }
-await sql(`insert into save_teams (team_id, is_on) values ($1, true)`, [T])
+await sql(`insert into save_teams (team_id, is_on) values ($1, true) on conflict (team_id) do update set is_on = true`, [T])
 export const as = (u, q, a, role = 'authenticated') => db.transaction(async t => { await t.query(`select set_config('role', $1, true), set_config('request.jwt.claims', $2, true)`, [u ? role : u === null ? 'anon' : 'service_role', JSON.stringify(u ? { sub: u, role } : { role: u === null ? 'anon' : 'service_role' })]); return (await t.query(q, a)).rows })
 export const call = async (u, fn, ...a) => (await as(u, `select ${fn}(${a.map((_, i) => `$${i + 1}`).join(', ')}) as r`, a.map(x => (x && typeof x === 'object' ? JSON.stringify(x) : x))))[0].r
 export const no = async (what, p, re) => { try { await p; ok(what, false, 'was allowed') } catch (e) { ok(what, !re || re.test(e.message), e.message) } }

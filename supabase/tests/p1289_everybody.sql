@@ -30,7 +30,7 @@ select pg_temp.as_user('0a');
 select public.team_leader_set('a1289000-0000-4000-8000-00000000000c', true);
 select pg_temp.as_owner();
 insert into public.door_teams (team_id, is_on, oks) values ('b1289000-0000-4000-8000-000000000001', true, '{"contracting":3,"onboarding":3,"calls":3,"policies":3}');
-insert into public.save_teams (team_id, is_on) values ('b1289000-0000-4000-8000-000000000001', true);
+insert into public.save_teams (team_id, is_on) values ('b1289000-0000-4000-8000-000000000001', true) on conflict (team_id) do update set is_on = true;
 select public.team_people_sync('b1289000-0000-4000-8000-000000000001');   -- the members have their rows already
 create function pg_temp.row_of(p text) returns public.team_people language sql security definer as $$ select * from public.team_people where team_id = 'b1289000-0000-4000-8000-000000000001' and name = p order by created_at limit 1 $$;
 create function pg_temp.of_acc(a uuid) returns uuid language sql security definer as $$ select id from public.team_people where agent_id = a $$;
