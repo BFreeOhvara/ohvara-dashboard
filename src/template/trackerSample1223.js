@@ -48,8 +48,8 @@ const PEOPLE = [
   ['a6', 'Fay Moss', 'contracting', 6, 's-marcus', { agent_id: 's-fay', npn: '20010106', program: 'Limitless', states: LEAD_STATES.slice(0, 12), dates: { eterna_at: day(-6), npn_at: day(-9) }, carriers: car(['Americo', 'Completed', 4], ['Corebridge', 'Sent to Carrier', 3], ['Foresters', 'Sent to Producer', 5]) }],
   ['a7', 'Gus Hale', 'exam', 2, 's-own', { agent_id: 's-gus', course_pct: 100, course: courseOf([10, 9, 8, 7, 7, 6, 5, 5, 4, 3, 3, 2]), dates: { course_start: day(-11), exam_at: day(4, '13:00') } }],
   ['a8', 'Hana Ito', 'contracting', 2, null, { agent_id: 's-hana', licensed: { said: true, at: back(2), how: 'invite', email: 'hana.ito@example.com', sure: true }, guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
-  ['w1', 'Patrick Page', 'selling', 44, 's-marcus', { sender_keys: ['+15125550902'], phone: '+15125550902', npn: '20010111', program: 'Spark', states: LEAD_STATES.slice(0, 13), carriers: FULL, sales: { week: { ap: 2400, deals: 1 }, month: { ap: 4414, deals: 2 }, last: back(0.1) } }],
-  ['w2', 'Selena Le', 'selling', 30, null, { sender_keys: ['+15125550903'], phone: '+15125550903', npn: '20010112', carriers: FULL, sales: { week: { ap: 4883, deals: 2 }, month: { ap: 4883, deals: 2 }, last: back(0.2) } }],
+  ['w1', 'Wade Colton', 'selling', 44, 's-marcus', { sender_keys: ['+15125550902'], phone: '+15125550902', npn: '20010111', program: 'Spark', states: LEAD_STATES.slice(0, 13), carriers: FULL, sales: { week: { ap: 2400, deals: 1 }, month: { ap: 4414, deals: 2 }, last: back(0.1) } }],
+  ['w2', 'Sadie Lorne', 'selling', 30, null, { sender_keys: ['+15125550903'], phone: '+15125550903', npn: '20010112', carriers: FULL, sales: { week: { ap: 4883, deals: 2 }, month: { ap: 4883, deals: 2 }, last: back(0.2) } }],
   ['w3', 'Renee 🌸', 'selling', 18, null, { sender_keys: ['+15125550906'], phone: '+15125550906', confirmed_at: null, confirmed_by: null, log: [], sales: { week: { ap: 0, deals: 0 }, month: { ap: 1440, deals: 1 }, last: back(8) } }],
 ]
 // P1244: in a crowd the first half has portal accounts, so N on the page is N people.

@@ -1,0 +1,51 @@
+/* P1293 — Overview: today's list, the week, the leaderboard, the leads. */
+/* Cards made for today's phone app (its glass comes from the phone frame) are the same tile as everything else here. */
+html[data-look='new'] .nw .ma-glass { border-radius: 20px; background: var(--fx-glass); border: 1px solid var(--fx-glass-edge); box-shadow: inset 0 1px 0 var(--sh-hl), var(--fx-shadow); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+html[data-look='new'] .nw .an42.is-phone { margin-bottom: 0; }
+.nw-side.is-flat { position: static; }
+.nw-chev { color: var(--ov-mute); }
+.nw-row.is-all { min-height: 40px; padding: 4px 0; }
+.nw-n { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 15px; font-weight: 600; color: var(--ov-hi); background: var(--nw-soft); }
+.nw-clear { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 12px; }
+.nw-facts .nw-row { min-height: 46px; padding: 6px 0; font-size: 14px; }
+.nw-facts .nw-row-t { color: var(--ov-mid); }
+.nw-facts .nw-row > b { font-weight: 600; color: var(--ov-hi); text-align: right; }
+.nw-under { margin-top: 10px; }
+.nw-facts.nw-under { border-top: 1px solid var(--nw-hair); }
+.nw-rank { width: 18px; flex: none; text-align: center; font-size: 14px; font-weight: 600; color: var(--ov-mid); }
+.nw-rank svg { display: block; margin: 0 auto; color: var(--ov-hi); }
+.nw-board-rows .nw-row { min-height: 52px; }
+.nw-board-rows.is-few .nw-row { min-height: 46px; padding: 6px 0; }
+.nw-board-rows.is-few .tp-av { width: 30px; height: 30px; font-size: 11px; }
+.nw-board-rows .is-you .nw-row-t b { font-weight: 700; }
+.nw-board-rows .tp-money { font-weight: 600; color: var(--ov-hi); }
+
+.nw-leadcard-b { display: flex; flex-direction: column; gap: 14px; }
+html[data-look='new'] .nw .nw-leadcard .nw-sel { width: 138px; min-height: 32px; font-size: 13px; }
+html[data-look='new'] .nw .nw-leadcard .nw-seg.tp-seg { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+.nw-leadcard .cw-stats { grid-template-columns: 1fr 1fr; }
+.nw-leadcard .nw-chart .nw-hint { margin-top: 6px; }
+.nw-mix { border-top: 1px solid var(--nw-hair); padding-top: 8px; }
+.nw-chart { min-width: 0; }
+.nw-chart-h { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.nw-chart-h > b { font-family: var(--font-display); font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.03em; color: var(--ov-hi); }
+.nw-chart-h > span { flex: 1; min-width: 0; }
+.nw-chart-h > span b { display: block; font-size: 14.5px; font-weight: 600; color: var(--ov-hi); }
+.nw-chart-h > span small { font-size: 13px; color: var(--ov-mid); }
+.nw-mix a { display: grid; grid-template-columns: 104px 1fr 28px; align-items: center; gap: 12px; min-height: 40px; margin: 0 -8px; padding: 0 8px; border-radius: 12px; font-size: 14px; color: var(--ov-mid); }
+.nw-mix a:hover { background: var(--nw-soft); color: var(--ov-hi); }
+.nw-mix i { height: 8px; border-radius: 9px; overflow: hidden; background: var(--nw-hair); }
+.nw-mix em { display: block; height: 100%; border-radius: 9px; background: var(--c); }
+.nw-mix b { text-align: right; font-weight: 600; color: var(--ov-hi); }
+html[data-look='new'] .nw .nw-seg.tp-seg > * { padding: 0 14px; font-size: 13px; font-weight: 600; }
+@media (max-width: 1099.98px) { .nw-side.is-flat { order: 0; } }
+@media (max-width: 767.98px) {
+  .nw-facts .nw-row { min-height: 52px; font-size: 16px; }
+  .nw-board-rows.is-few .nw-row { min-height: 52px; }
+  .nw-mix a { min-height: 44px; font-size: 16px; grid-template-columns: 118px 1fr 28px; }
+  .nw-chart-h { flex-wrap: wrap; }
+  .nw-chart-h > span b { font-size: 16px; }
+  .nw-chart-h > span small { font-size: 14px; }
+  html[data-look='new'] .nw .nw-leadcard .nw-sel { width: 156px; min-height: 44px; font-size: 15px; }
+  html[data-look='new'] .nw .nw-seg.tp-seg > * { height: 40px; min-height: 40px; font-size: 14px; }
+}

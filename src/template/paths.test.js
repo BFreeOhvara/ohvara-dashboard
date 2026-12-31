@@ -10,7 +10,7 @@ test('THE LINK CHECK: no raw link strings in src/template', () => {
   const skip = new Set(['paths.js', 'paths.test.js', 'TemplateApp.jsx'])
   const files = globSync('src/template/**/*.{js,jsx}')
     .map(f => f.replaceAll('\\', '/'))
-    .filter(f => !skip.has(f.split('/').pop()))
+    .filter(f => !skip.has(f.split('/').pop()) && !f.startsWith('src/template/shape/')) // P1293: that folder only ever opens at /template, like TemplateApp
   assert.ok(files.length > 15, `scanned only ${files.length} files`)
   const hits = []
   for (const f of files) {

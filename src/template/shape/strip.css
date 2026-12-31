@@ -1,0 +1,21 @@
+/* P1293 — the Old / New line on the sample. Quiet on purpose: it isn't the portal. Position and room under it come from .l85. */
+.l85.st93 { justify-content: flex-start; gap: 20px; font-family: var(--font-ui); font-size: 13px; color: var(--ov-mid); }
+.l85.st93 a { min-height: 28px; font-size: 13px; font-weight: 600; color: var(--ov-mid); border-radius: 999px; }
+.l85.st93 a:hover { color: var(--ov-hi); text-decoration: none; }
+.l85.st93 a:focus-visible { outline: 2px solid var(--sh-acc-line); outline-offset: 2px; border-radius: 999px; }
+.st93-two { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--ov-hi) 8%, transparent); }
+.l85.st93 .st93-two a { justify-content: center; min-width: 52px; padding: 0 14px; }
+.l85.st93 .st93-two a.is-on { color: var(--sh-on-sel); background: var(--sh-sel); }
+.st93-who { display: inline-flex; align-items: center; gap: 14px; }
+.l85.st93 .st93-who small { font-size: 12.5px; }
+.l85.st93 .st93-who a.is-on { color: var(--ov-hi); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.st93-note { margin-left: auto; }
+.st93-pick { display: none; }
+.st93 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 767px) {
+  .l85.st93 { justify-content: space-between; gap: 12px; }
+  .l85.st93 .st93-two a { min-height: 36px; min-width: 64px; font-size: 15px; }
+  .st93-who, .l85.st93 .st93-note { display: none; }
+  .st93-pick { display: block; }
+  .st93-pick select { height: 40px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--ov-hi); }
+}

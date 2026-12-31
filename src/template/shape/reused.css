@@ -1,0 +1,84 @@
+/* P1293 — today's Pay, Calendar, Messages, Billing, Settings and Activity in the new frame. Only what makes them calmer; their own code is
+   untouched because the real portal uses it. */
+
+/* Pay: the month on the left, the next days money comes in beside it */
+html[data-look='new'] .nw .nw-pay .p43-cols { display: flex; flex-direction: column; align-items: stretch; }
+html[data-look='new'] .nw .nw-pay .p43-side { order: -1; }
+html[data-look='new'] .nw .nw-pay .p43 { gap: var(--nw-gap); }
+html[data-look='new'] .nw .nw-pay :is(.p43-top, .p43-cal, .p43-box) { border-radius: 22px; }
+.nw-day { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 0; }
+.nw-day .nw-row-t a:hover { color: var(--ov-hi); text-decoration: underline; text-underline-offset: 3px; }
+.nw-day > .tp-money { font-size: 15px; font-weight: 600; color: var(--ov-hi); }
+
+/* Calendar: Hours and Block a day are under "…" by Book a call */
+html[data-look='new'] .nw .nw-cal-b .cal-tools > button:is(:has(> .lucide-settings-2), :has(> .lucide-ban)) { display: none; }
+html[data-look='new'] .nw .nw-cal-b .cal-bar947 { margin-bottom: var(--nw-gap); }
+@media (min-width: 768px) { html[data-look='new'] .nw .nw-cal-b .fx-week .tp-tgrid-b { min-height: max(540px, calc(100vh - 390px)); } }
+
+/* Messages */
+.nw-msgs-b { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--nw-gap); max-width: 820px; }
+.nw-msgs-b.is-many { grid-template-columns: 320px minmax(0, 1fr); max-width: none; align-items: start; }
+.nw-threads .nw-row.is-on > .nw-cover { background: var(--nw-soft); }
+html[data-look='new'] .nw .nw-card.nw-conv { display: flex; flex-direction: column; padding: 0; height: min(640px, calc(100vh - 250px)); min-height: 380px; overflow: hidden; }
+.nw-conv-h { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--nw-hair); }
+.nw-conv-h h2 { font-size: 16px; font-weight: 600; color: var(--ov-hi); }
+.nw-conv-h p { font-size: 13px; color: var(--ov-mid); }
+.nw-conv-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+.nw-conv-b > .tp-bub:not(.me) { align-self: flex-start; }
+.nw-conv-b .tp-bub small { font-size: 12px; color: var(--ov-mid); }
+.nw-conv-f { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--nw-hair); }
+.nw-conv-f .tp-input { flex: 1; min-width: 0; min-height: 40px; }
+
+/* Billing: one blue button, Change daily spend. Joining a team or starting one is only for somebody who isn't on one. */
+html[data-look='new'] .nw .nw-bill .tp-primary.fx-accent:not([data-act='spend']) { color: var(--ov-hi); background: var(--nw-quiet); border: 1px solid var(--nw-quiet-line); box-shadow: 0 1px 2px color-mix(in srgb, black 8%, transparent); }
+html[data-look='new'] .nw .nw-bill > .fx-grid { display: grid; gap: var(--nw-gap); }
+html[data-look='new'] .nw .nw-bill.is-teamed .j32-card.j32-card.j32-card { display: none; }
+html[data-look='new']:not([data-servicing]) .nw .nw-bill .b80-ban.is-off:has(.lucide-shield-check) { display: none; }
+html[data-look='new'] .nw .nw-rcpt .nw-card-h { flex-wrap: wrap; margin: 0; }
+@media (max-width: 767px) {
+  html[data-look='new'] .nw .nw-rcpt .nw-card-h > .tp-grow { flex: 1 1 calc(100% - 64px); overflow-wrap: anywhere; }
+  html[data-look='new'] .nw .nw-rcpt .nw-card-h > .nw-b { order: 2; }
+}
+
+/* Settings: one panel. The card beside it said their name, this week's numbers and Sign out, which are on Overview and under their picture. */
+html[data-look='new'] .nw .nw-set .fx-prof, html[data-look='new'] .nw .nw-set .fx-signout { display: none; }
+html[data-look='new'] .nw .nw-set .fx-set { grid-template-columns: minmax(0, 1fr); height: auto; }
+html[data-look='new'] .nw .nw-set .fx-panel { max-height: none; overflow: visible; border-radius: 22px; }
+html[data-look='new'] .nw .nw-set .fx-ptab:has(.lucide-credit-card) { display: none; }
+
+@media (max-width: 767.98px) {
+  .nw-pay .nw-side { order: -1; }
+  .nw-msgs-b.is-many { grid-template-columns: minmax(0, 1fr); }
+  html[data-look='new'] .nw .nw-card.nw-conv { height: calc(100dvh - 300px); }
+  .nw-conv-h p, .nw-conv-b .tp-bub small { font-size: 13.5px; }
+  .nw-conv-b .tp-bub { max-width: 86%; font-size: 15.5px; line-height: 1.4; }
+  .nw-conv-f .tp-input { min-height: 44px; font-size: 16px; }
+}
+/* "Our team uses them when they set up or save a policy": that's Servicing */
+html[data-look='new']:not([data-servicing]) .nw .nw-set .tp-field:has(> .fx-carriers) > small { display: none; }
+
+/* A recruit's portal is as it is today. One thing changes: when a step has three things to do, the one for now is the blue one */
+html[data-look='new'] .r46 .r46-step:not(.is-now) .tp-primary.fx-accent.fx-accent { color: var(--ov-hi); background: var(--nw-quiet); border: 1px solid var(--nw-quiet-line); box-shadow: none; }
+html[data-look='new'] .r46 .r46-step:not(.is-now) .tp-primary.fx-accent.fx-accent:hover { background: var(--nw-quiet-hover); }
+/* What they were charged, and how to stop, come right under what it costs. A long list of charges scrolls inside its card. */
+html[data-look='new'] .nw .nw-bill > .fx-grid > :is(.b80-products, .b80-products ~ *) { order: 2; }
+html[data-look='new'] .nw .nw-bill > .fx-grid > :is(.bl-ch, .sp-acts):nth-child(n) { order: 1; }
+html[data-look='new'] .nw .nw-bill .bl-charges { max-height: 332px; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; }
+html[data-look='new'] .nw .nw-bill .b48-pm .tp-link { color: var(--ov-hi); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Everything that happened, on a phone: today's own phone list (two lines each). Its two colors come from the phone app, which isn't around it here. */
+html[data-look='new'] .nw .nw-act { --ma-line: color-mix(in srgb, var(--sh-ink) 10%, transparent); --ma-ink2: color-mix(in srgb, var(--sh-ink) 84%, transparent); }
+/* Everything that happened, on a computer: it scrolls like every page. Today's fits the screen and scrolls inside its card, which pushed the bar on top down here. */
+html[data-look='new'] .fx.tp-app.nw.is-activity:has(.fx-actgrid) { display: block; height: auto; min-height: 100vh; overflow: visible; padding-bottom: 56px; }
+html[data-look='new'] .nw .nw-act .fx-actgrid { height: auto !important; align-items: start; }
+html[data-look='new'] .nw .nw-act .fx-act-day { height: auto; max-height: none; }
+html[data-look='new'] .nw .nw-act .fx-act-body { contain: none; max-height: none; overflow: visible; }
+html[data-look='new'] .nw .nw-act .fx-kinds { position: sticky; top: calc(var(--nw-top) + 64px); height: auto; }
+/* "Fri, 9:00 AM" stays on one line */
+html[data-look='new'] .nw .nw-bill dd { text-wrap: balance; }
+/* A long name goes on, it isn't cut off with dots (Raven, Dec 30) */
+html[data-look='new'] .nw .nw-act .a31-phone .a31-t b { overflow: visible; white-space: normal; overflow-wrap: break-word; }
+html[data-look='new'] :is(.cs-who h2, .cs-list b) { overflow: visible; white-space: normal; overflow-wrap: break-word; }
+@media (max-width: 767px) {
+  html[data-look='new'] .nw .fx-wl-row > .tp-grow { overflow: visible; white-space: normal; overflow-wrap: break-word; }
+}

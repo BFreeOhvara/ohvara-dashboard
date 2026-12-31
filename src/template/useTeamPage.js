@@ -280,8 +280,8 @@ function sampleRecruits() {
 const ROSTER = [
   ['+15125550901', 'Isa 🔥', null, null, [[1200, 0.5], [880, 30]], null],
   ['+15125550905', 'Mike', null, null, [], null],
-  ['+15125550902', 'Patrick Page', 'Patrick Page', 'self', [[2400, 2], [2014, 75]], null],
-  ['+15125550903', 'Selena L', 'Selena Le', 'self', [[3000, 5], [1883, 26]], null],
+  ['+15125550902', 'Wade Colton', 'Wade Colton', 'self', [[2400, 2], [2014, 75]], null],
+  ['+15125550903', 'Sadie L', 'Sadie Lorne', 'self', [[3000, 5], [1883, 26]], null],
   ['+15125550904', 'Fay 💫', 'Fay Moss', 'self', [[2001, 7]], 'match'],
   ['+15125550111', 'Benny', 'Ben Cole', 'leader', [[1440, 0.3]], 'linked'],
   ['+15125550906', 'Renee 🌸', null, null, [[1440, 190]], null], // P1244: looks like Renee Castillo
