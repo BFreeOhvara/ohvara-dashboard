@@ -4,7 +4,7 @@ import { existsSync, globSync, readFileSync, statSync } from 'node:fs'
 import { dirname, posix } from 'node:path'
 import { KEEP, PEOPLE, asPerson, carry, changes, personAt, swap } from './template/shape/look.js'
 import { BOOK_TABS, bookOf, bookTab, payDays, payOf, slipOf } from './template/shape/book.js'
-import { CALL, LEAD_TABS, TABS, leadsPlace, lineOf, outreachFrom, outreachPlace, pageOf, teamPlace } from './template/shape/where.js'
+import { CALL, LEAD_TABS, TABS, leadsPlace, lineOf, nameOf, outreachFrom, outreachPlace, pageOf, teamPlace } from './template/shape/where.js'
 import { ASKS, CALLS, CONTEST, NEWS, ORDERS, TRAININGS, answerTo, carriersOf, trainingIn } from './template/shape/agency.js'
 import { RINGS, ringsFor } from './template/shape/rings.js'
 import { SERVICING } from './template/shape/switches.js'
@@ -64,7 +64,7 @@ test('look=new and who it is stay on every link', () => {
   assert.equal(carry('?tab=hot', `${on}&servicing=on&x=1`), '?look=new&teammember=house&servicing=on&tab=hot')
   assert.equal(carry('?agency=house', on), '?look=new&agency=house', 'a link that names a person keeps that person')
   assert.equal(carry('?tab=hot', ''), '?tab=hot', 'nothing is added on the plain sample')
-  assert.deepEqual(KEEP, ['look', 'teammember', 'agency', 'eterna', 'servicing', 'products'])
+  assert.deepEqual(KEEP, ['look', 'teammember', 'agency', 'eterna', 'servicing', 'products', 'bar'])
   assert.equal(changes('?look=new&teammember=house', on), false)
   assert.equal(changes('?look=new&agency=house', on), true)
 })
@@ -88,8 +88,9 @@ test('Old / New goes to the same page', () => {
 
 // ── The map ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 test('today’s addresses open the page that has the same thing now', () => {
-  assert.deepEqual(TABS.map(t => t.label), ['Overview', 'Leads', 'Outreach', 'Clients', 'Calendar', 'Pay', 'Team', 'Activity'])
-  assert.deepEqual(['/team', '/activity', '/billing', '/calls', '/clients/sample-client-7', '/leads/abc', '/'].map(lineOf), ['team', 'activity', null, 'outreach', 'clients', 'leads', 'overview'])
+  assert.deepEqual(TABS.map(t => t.label), ['Overview', 'Leads', 'Clients', 'Calendar', 'Pay', 'Outreach', 'Team', 'Activity', 'Settings'])
+  assert.deepEqual(['/team', '/activity', '/billing', '/calls', '/clients/sample-client-7', '/leads/abc', '/', '/settings'].map(lineOf), ['team', 'activity', null, 'outreach', 'clients', 'leads', 'overview', 'settings'])
+  assert.deepEqual(['/', '/clients/sample-client-7', '/messages', '/calls', '/pay', '/settings'].map(nameOf), ['Overview', 'Clients', 'Messages', 'Calls', 'Pay', 'Settings'])
   assert.deepEqual([pageOf('/leads/abc'), pageOf('/clients'), pageOf('/clients/abc'), pageOf('/billing/')], ['leads', 'clients', 'client', 'billing'])
   assert.equal(outreachPlace(new URL(CALL, 'http://x').search).call, true)
   assert.match(outreachFrom('?tab=outreach&show=calls'), /^\/outreach\?.*show=calls/); assert.match(outreachFrom('?tab=outreach&show=texts'), /^\/outreach/); assert.match(outreachFrom('?list=rl-1'), /^\/outreach\?.*list=rl-1/); assert.equal(outreachFrom('?tab=hot'), null)

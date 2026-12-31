@@ -46,7 +46,7 @@ html[data-look='new'] .nw :is(.nw-pol-s, .nw-why) .tp-chip.tp-chip { height: aut
 html[data-look='new'] .nw .nw-inline .tp-input { width: 172px; min-height: 40px; }
 .nw-link { display: inline-flex; align-items: center; min-height: 24px; font-size: 13.5px; font-weight: 500; color: var(--nl-ink-2); text-decoration: underline; text-underline-offset: 3px; }
 .nw-link:hover { color: var(--nl-ink); }
-.nw-link:focus-visible, .nw-copy:focus-visible { outline: 2px solid var(--nl-blue); outline-offset: 2px; border-radius: 6px; }
+.nw-link:focus-visible, .nw-copy:focus-visible { outline: 2px solid var(--nl-ring); outline-offset: 2px; border-radius: 6px; }
 .nw-facts > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 8px 0; font-size: 14px; }
 .nw-facts > div + div { border-top: 1px solid var(--nl-hair); }
 .nw-facts dt { color: var(--nl-ink-2); }

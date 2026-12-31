@@ -33,12 +33,12 @@ html[data-look='new'] .nw .nw-board { display: grid; grid-template-columns: repe
 .nw-lane-h .nw-d { width: 9px; height: 9px; }
 .nw-lane-0 { padding: 8px; }
 .nw-board :is(.nw-lane, .nw-lane-in).is-target { outline: 2px dashed var(--nl-ink-3); outline-offset: -2px; }
-.nw-board :is(.nw-lane, .nw-lane-in).is-over { outline: 2px solid var(--nl-acc); background: var(--nl-tint); }
+.nw-board :is(.nw-lane, .nw-lane-in).is-over { outline: 2px solid var(--nl-ring); background: var(--nl-tint); }
 .nw-board :is(.nw-lane:not(.is-closed), .nw-lane-in).is-nodrop { opacity: .45; }
 .nw-pc { position: relative; display: flex; flex-direction: column; padding: 14px; border-radius: 15px; color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); box-shadow: var(--nl-lift); transition: border-color .15s; }
-.nw-pc:hover { border-color: var(--nl-acc); }
+.nw-pc:hover { border-color: var(--nl-ring); }
 .nw-pc > .nw-cover { position: absolute; inset: 0; border-radius: 14px; }
-.nw-pc > .nw-cover:focus-visible { outline: 2px solid var(--nl-acc); outline-offset: 2px; }
+.nw-pc > .nw-cover:focus-visible { outline: 2px solid var(--nl-ring); outline-offset: 2px; }
 .nw-pc > .nw-cover ~ * { position: relative; pointer-events: none; }
 .nw-pc footer :is(a, button) { pointer-events: auto; }
 .nw-pc header b { min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }

@@ -44,9 +44,9 @@ export function Count({ k, value, format = n => Math.round(n).toLocaleString('en
   return run ? <><span className="sr-only">{format(to)}</span><span aria-hidden="true">{format(to * n)}</span></> : <>{format(to)}</>
 }
 
-// A number card with one way on at its foot (go). one = the page's blue card. color = a dot, when the word says where somebody stands.
-export function Stat({ one = false, color = null, title, fig, small, to = null, onClick = null, go = null, className = '', children = null, ...rest }) {
-  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-l">{color && !one && <Dot color={color} />}{title}</span><span className="nw-fig">{fig}</span>{small && <span className="nw-st-s">{small}</span>}{children}</span>{go && <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>}</>
+// A number card with one way on at its foot (go). onGo = the foot is a button of its own, and only that is pressed (act: its data-act). one = the page's blue card. color = a dot, when the word says where somebody stands.
+export function Stat({ one = false, color = null, title, fig, small, to = null, onClick = null, go = null, onGo = null, act = undefined, className = '', children = null, ...rest }) {
+  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-l">{color && !one && <Dot color={color} />}{title}</span><span className="nw-fig">{fig}</span>{small && <span className="nw-st-s">{small}</span>}{children}</span>{go && (onGo ? <button type="button" className="nw-st-go" onClick={onGo} data-act={act}>{go}<ChevronRight size={17} aria-hidden="true" /></button> : <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>)}</>
   if (to) return <Link to={to} className={cls} {...rest}>{inner}</Link>
   return onClick ? <button type="button" className={cls} onClick={onClick} {...rest}>{inner}</button> : <section className={cls} aria-label={title} {...rest}>{inner}</section>
 }
@@ -84,8 +84,9 @@ export function Tabs({ items, value, label }) {
   return <PillTabs label={label} className="nw-tabs" itemClass="nw-tabi" value={value} onChange={k => go(items.find(t => t.key === k).to)} items={items.map(t => ({ key: t.key, label: t.label, count: t.n }))} />
 }
 
-// A small menu: beside its button on a computer, a sheet from the bottom on a phone. rows: { key, icon, label, sub, onClick | to, line }.
-export function Menu({ open, onClose, at, label, head = null, rows, className = '', hover = false }) {
+// A small menu: beside its button on a computer, a sheet from the bottom on a phone. rows: { key, icon, label, sub, onClick | to, line }. foot = what's
+// under the rows.
+export function Menu({ open, onClose, at, label, head = null, foot = null, rows, className = '', hover = false }) {
   const [shown, leaving] = useExit(open, 200), box = useRef(null)
   useEffect(() => {
     if (!open) return undefined
@@ -111,6 +112,7 @@ export function Menu({ open, onClose, at, label, head = null, rows, className = 
           return r.to ? <Link key={r.key} to={r.to} role="menuitem" className={cls} data-row={r.key} onClick={onClose}>{inner}</Link>
             : <button key={r.key} type="button" role="menuitem" className={cls} data-row={r.key} onClick={() => { onClose(); r.onClick() }}>{inner}</button>
         })}
+        {foot}
       </section>
     </div>, document.body)
 }

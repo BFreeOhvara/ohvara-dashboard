@@ -1,7 +1,7 @@
 /* P1296 — a recruit's pages in the new look (RecruitHome.jsx and the phone's MRecruit). What the parts say is recruit1246.css; here only size and color. */
 .nw.is-recruit .nw-two { grid-template-columns: minmax(0, 1fr) 340px; }
 html[data-look='new'] .r46 .r46-q { font-size: 14px; }
-html[data-look='new'] .r46 .r46-one.fx-tile.fx-tile { min-height: 0; padding: 24px; border-radius: 16px; background: var(--nl-acc); border: 1px solid transparent; box-shadow: 0 16px 34px -20px color-mix(in srgb, var(--nl-acc) 80%, transparent); --ov-hi: var(--nl-on); --ov-mid: var(--nl-on); color: var(--nl-on); }
+html[data-look='new'] .r46 .r46-one.fx-tile.fx-tile { min-height: 0; padding: 24px; border-radius: 18px; background: var(--nl-one); border: 1px solid var(--nl-edge); box-shadow: inset 0 1px 0 var(--nl-hl), var(--nl-lift); --ov-hi: var(--nl-on); --ov-mid: var(--nl-on); color: var(--nl-on); }
 html[data-look='new'] .r46 .r46-one h2 { margin-top: 6px; font-size: 30px; font-weight: 500; line-height: 36px; letter-spacing: 0; }
 html[data-look='new'] .r46 .r46-kick { font-size: 14px; font-weight: 500; } html[data-look='new'] .r46 .r46-line { margin-top: 8px; font-size: 16px; line-height: 23px; } html[data-look='new'] .r46 .r46-more { font-size: 14px; }
 html[data-look='new'] .r46 .r46-do { gap: 10px; margin-top: 18px; }
@@ -14,8 +14,8 @@ html[data-look='new'] .r46 .r46-recs button { border-radius: 10px; }
 html[data-look='new'] .r46 .r46-text { font-weight: 500; }
 html[data-look='new'] .r46 .r46-leader b, html[data-look='new'] .r46 .r46-step b, html[data-look='new'] .r46 .r46-news b, html[data-look='new'] .r46 .r46-ok, html[data-look='new'] .r46 .r46-access.is-warn { font-weight: 500; }
 html[data-look='new'] .r46 .r46-soft { min-height: 40px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
-html[data-look='new'] .r46 .r46-days b { font-family: var(--nl-mono); font-size: 13px; font-weight: 400; border-radius: 10px; } html[data-look='new'] .r46 .r46-days .is-now b { color: var(--nl-blue-btn-ink); background: var(--nl-blue); } html[data-look='new'] .r46 .r46-days small { font-size: 12px; } html[data-look='new'] .r46 .r46-days .is-now small { font-weight: 500; }
-html[data-look='new'] .r46 .r46-stages i { width: 38px; height: 38px; font-size: 14px; font-weight: 500; } html[data-look='new'] .r46 .r46-stages li + li::before { top: 18px; } html[data-look='new'] .r46 .r46-stages .is-now i { color: var(--nl-blue-btn-ink); background: var(--nl-blue); box-shadow: none; outline: 2px solid var(--nl-blue); outline-offset: 3px; }
+html[data-look='new'] .r46 .r46-days b { font-family: var(--nl-mono); font-size: 13px; font-weight: 400; border-radius: 10px; } html[data-look='new'] .r46 .r46-days .is-now b { color: var(--nl-blue-btn-ink); background: var(--nl-btn); } html[data-look='new'] .r46 .r46-days small { font-size: 12px; } html[data-look='new'] .r46 .r46-days .is-now small { font-weight: 500; }
+html[data-look='new'] .r46 .r46-stages i { width: 38px; height: 38px; font-size: 14px; font-weight: 500; } html[data-look='new'] .r46 .r46-stages li + li::before { top: 18px; } html[data-look='new'] .r46 .r46-stages .is-now i { color: var(--nl-blue-btn-ink); background: var(--nl-btn); box-shadow: none; outline: 2px solid var(--nl-ring); outline-offset: 3px; }
 html[data-look='new'] .r46 .r46-step > em { border-radius: 8px; font-size: 13px; font-weight: 500; }
 html[data-look='new'] .r46 .r46-group h2 { font-size: 20px; font-weight: 500; line-height: 26px; letter-spacing: 0; }
 html[data-look='new'] .r46 .r46-board li { border-radius: 10px; } html[data-look='new'] .r46 .r46-board .is-me b { font-weight: 500; } html[data-look='new'] .r46 .r46-board i { border-radius: 4px; }
@@ -23,17 +23,16 @@ html[data-look='new'] .r46 .r46-file { border-radius: 12px; }
 .nw-r-split { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--nw-gap); align-items: start; }
 .nw-card.nw-r-pick { padding: 8px; }
 .nw-r-pick button { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 10px; text-align: left; cursor: pointer; } .nw-r-pick button:hover { background: var(--nl-quiet); } .nw-r-pick .is-on, .nw-r-pick .is-on:hover { background: var(--nl-quiet-hover); }
-.nw-r-pick i { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--nl-line); font-family: var(--nl-mono); font-size: 13px; font-style: normal; color: var(--nl-ink-2); } .nw-r-pick .is-done i { color: var(--nl-good); background: var(--nl-soft); border-color: transparent; } .nw-r-pick .is-now i { color: var(--nl-blue-btn-ink); background: var(--nl-blue); border-color: transparent; }
-.nw-r-pick b { display: block; font-size: 15px; font-weight: 500; color: var(--nl-ink); } .nw-r-pick small { display: block; font-size: 13px; color: var(--nl-ink-2); }
+.nw-r-pick i { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--nl-line); font-family: var(--nl-mono); font-size: 13px; font-style: normal; color: var(--nl-ink-2); } .nw-r-pick .is-done i { color: var(--nl-good); background: var(--nl-soft); border-color: transparent; } .nw-r-pick .is-now i { color: var(--nl-blue-btn-ink); background: var(--nl-btn); border-color: transparent; }
+.nw-r-pick b { display: block; font-size: 15px; font-weight: 500; color: var(--nl-ink); } .nw-r-pick small { display: block; font-size: 13px; color: var(--nl-ink-2); } .nw-r-pick .is-on small { color: var(--nl-ink); } .nw-r-pick .is-on:not(.is-done, .is-now) i { color: var(--nl-ink); }
 .nw-r-pane { min-height: 420px; }
 @media (max-width: 1099.98px) and (min-width: 768px) { .nw.is-recruit .nw-two, .nw-r-split { grid-template-columns: minmax(0, 1fr); } }
 html[data-look='new'] .r46 .r46-one .r46-msg, html[data-look='new'] .r46 .r46-recs.is-hero button { background: color-mix(in srgb, currentColor 9%, transparent); border-color: color-mix(in srgb, currentColor 34%, transparent); }
-html[data-look='new'] .r46 .r46-acc .is-now i { color: var(--nl-blue-btn-ink); background: var(--nl-blue); } html[data-look='new'] .r46 :is(.r46-acc, .r46-stages) .is-done i, html[data-look='new'] .r46 .r46-row i.is-done { color: var(--nl-good); background: var(--nl-soft); }
+html[data-look='new'] .r46 .r46-acc .is-now i { color: var(--nl-blue-btn-ink); background: var(--nl-btn); } html[data-look='new'] .r46 :is(.r46-acc, .r46-stages) .is-done i, html[data-look='new'] .r46 .r46-row i.is-done { color: var(--nl-good); background: var(--nl-soft); }
 html[data-look='new'] .r46 .r46-row small { white-space: normal; overflow-wrap: anywhere; }
 /* P1298 — the same frame as an agent's */
 .nw-r-n.nw-stats.nw-stats { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-.nw-bar.is-4 { grid-template-columns: repeat(4, 1fr); }
-html[data-look='new'] .nw .r46-bar { flex: none; margin: 0; padding: 8px 12px 8px 24px; border-radius: 0; color: var(--nl-ink); background: var(--nl-tint); border-bottom: 1px solid var(--nl-line); } html[data-look='new'] .nw .r46-bar button { min-height: 40px; border-radius: 10px; color: var(--nl-on); background: var(--nl-acc); font-weight: 500; }
+html[data-look='new'] .nw .r46-bar { flex: none; margin: 0; width: var(--w); padding: 8px 12px 8px 24px; border-radius: 22px 22px 0 0; color: var(--nl-ink); background: var(--nl-tint); border-bottom: 1px solid var(--nl-line); } html[data-look='new'] .nw .r46-bar button { min-height: 40px; border-radius: 10px; color: var(--nl-btn-ink); background: var(--nl-btn); border: 1px solid var(--nl-btn-line); font-weight: 600; }
 .nw-r-in { padding: 2px 12px 14px; } .nw-r-in .nw-hint { margin-bottom: 8px; }
 @media (max-width: 767.98px) { .nw-r-n.nw-stats.nw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw.is-recruit .nw-two, .nw-r-split { grid-template-columns: minmax(0, 1fr); } .nw-r-pane { min-height: 0; } html[data-look='new'] .nw .r46-bar span { display: none; } .r46 .nw-r-pick button { min-height: 60px; } }
-.is-recruit .nw-lines { margin-top: 26px; }
+.is-recruit .nw-lines { margin-top: 18px; }

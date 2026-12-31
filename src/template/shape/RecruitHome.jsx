@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, CircleHelp, ListChecks, LogOut, Moon, Sun, UserRound, Users } from 'lucide-react'
-import { OhvaraMark } from '../../components/ui/OhvaraMark'
+import { Check, ChevronRight, CircleHelp, ListChecks, LogOut, Menu as MenuIcon, Moon, Sun, SunMedium, UserRound, Users } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
 import { CHAPTERS, chaptersDone } from '../../lib/path1234.js'
 import { planDay, planRules, streakOf } from '../../lib/plan1246.js'
@@ -15,11 +14,12 @@ import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from
 import { Ctx, TABS, groupDone, groupWord, groupsOf, portalOf, useRecruit } from '../recruitCtx1246.js'
 import { CLASS46, NEWS46, RECRUITS46, sampleChange } from '../recruitSample1246.js'
 import { beside } from './beside'
+import Side, { Bird, You } from './Side'
 import { Card, Menu, Page, Stat } from './ui'
 
-// P1298 — what a recruit sees, in the same frame as everybody: Today, My steps, My info and My team on the left (at the bottom on a phone), I need help,
-// light or dark and them on top. The pages are P1246's own parts and sample days (first, day1, day5, behind …), so what they say and do is the same.
-// On a phone a step opens under itself and a part of My info comes up from the bottom.
+// P1299 — what a recruit sees, in the same frame as everybody: Today, My steps, My info and My team on the left and them at the bottom of it (light or
+// dark, sign out), and I need help on top. On a phone the four are at the bottom with Menu. The pages are P1246's own parts and sample days (first, day1,
+// day5, behind …), so what they say and do is the same. On a phone a step opens under itself and a part of My info comes up from the bottom.
 const ICON = { today: Sun, steps: ListChecks, info: UserRound, team: Users }
 export default function RecruitHome() {
   const { who } = useParams()
@@ -40,29 +40,28 @@ function Portal({ who }) {
 }
 
 function Desk() {
-  const c = useRecruit(), { me, tab, by, signOut } = c, phone = usePhone(), [theme, setTheme] = useTheme(), dark = theme === 'dark', Lamp = dark ? Sun : Moon, lamp = dark ? 'Light mode' : 'Dark mode', [at, setAt] = useState(null), [open, setOpen] = useState(false), page = { today: Today, steps: Steps, info: Info, team: Team }, P = page[tab]
+  const c = useRecruit(), { me, tab, by, signOut } = c, phone = usePhone(), [theme, setTheme] = useTheme(), dark = theme === 'dark', [at, setAt] = useState(null), [open, setOpen] = useState(false), page = { today: Today, steps: Steps, info: Info, team: Team }, P = page[tab]
+  const lines = TABS.map(([k, label]) => ({ k, label, to: c.to(k), icon: ICON[k] })), show = e => { setAt(beside(e, 'above')); setOpen(true) }, you = { name: me.name, two: initials(me.name), role: 'Getting licensed', 'aria-expanded': open }
+  const mine = [
+    { key: 'theme', icon: dark ? SunMedium : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: () => setTheme(dark ? 'light' : 'dark') }, { key: 'l1', line: true },
+    by ? { key: 'close', icon: LogOut, label: 'Close their portal', onClick: c.leave } : { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
+  ]
   return (
     <div className={`tp tp-app fx nw r46 is-recruit${by ? ' is-lead' : ''}`} data-recruit={tab}>
-      {!phone && <aside className="nw-rail" aria-label="Menu">
-        <span className="nw-brand"><OhvaraMark height={26} back="currentColor" front="var(--nl-mark)" className="fx-mark" /><b>ohvara</b></span>
-        <nav className="nw-lines" aria-label="Pages"><i className="nw-pill" aria-hidden="true" style={{ '--at': TABS.findIndex(([k]) => k === tab) }} />{TABS.map(([k, label]) => { const I = ICON[k]; return <Link key={k} to={c.to(k)} className={`nw-n${k === tab ? ' is-on' : ''}`} aria-current={k === tab ? 'page' : undefined} data-tab={k}><I size={19} aria-hidden="true" /><span>{label}</span></Link> })}</nav>
-      </aside>}
+      {!phone && <Side lines={lines} lit={tab} home={false} you={<You {...you} onClick={show} />} />}
       <div className="nw-rt">
         <header className="nw-top">
-          {phone && <span className="nw-brand"><OhvaraMark height={24} back="currentColor" front="var(--nl-mark)" className="fx-mark" /></span>}
-          <div className="nw-mine">
-            <button type="button" className="nw-ib" aria-label={lamp} data-tip={lamp} onClick={() => setTheme(dark ? 'light' : 'dark')} data-act="theme"><Lamp size={19} aria-hidden="true" /></button>
-            <button type="button" className="nw-me" aria-label={`Your account, ${me.name}`} aria-haspopup="menu" aria-expanded={open} onClick={e => { setAt(beside(e, 'under')); setOpen(true) }}>{initials(me.name)}</button>
-            <button type="button" className="nw-deal" onClick={c.help} data-act="help" aria-label="I need help"><CircleHelp size={17} aria-hidden="true" /><span>I need help</span></button>
-          </div>
+          {phone ? <span className="nw-brand"><Bird size={24} /><b>ohvara</b></span> : <p className="nw-crumb"><span>Ohvara</span><ChevronRight size={15} aria-hidden="true" /><b>{lines.find(l => l.k === tab)?.label}</b></p>}
+          <div className="nw-mine"><button type="button" className="nw-help" onClick={c.help} data-act="help"><CircleHelp size={18} aria-hidden="true" />I need help</button></div>
         </header>
         <div className="nw-deck"><div className="nw-col">
           {by && <LeadBar />}
-          <div className="nw-scroll" key={tab}><main className="nw-main tp-main fx-main"><P /></main></div>
+          <div className="nw-scroll" key={tab}><div className="nw-sheet"><main className="nw-main tp-main fx-main"><P /></main></div></div>
         </div></div>
       </div>
-      {phone && <nav className="nw-bar is-4" aria-label="Pages">{TABS.map(([k, label]) => { const I = ICON[k]; return <Link key={k} to={c.to(k)} className={`nw-bt${k === tab ? ' is-on' : ''}`} aria-current={k === tab ? 'page' : undefined} data-tab={k}><I size={22} aria-hidden="true" />{label}</Link> })}</nav>}
-      <Menu open={open} onClose={() => setOpen(false)} at={at} label="Your account" className="is-mine" head={<header className="fx-menu-h"><span className="fx-av nw-av">{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header>} rows={by ? [{ key: 'close', icon: LogOut, label: 'Close their portal', onClick: c.leave }] : [{ key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut }]} />
+      {phone && <nav className="nw-bar" aria-label="Pages">{lines.map(({ k, to, icon: I, label }) => <Link key={k} to={to} className={`nw-bt${k === tab && !open ? ' is-on' : ''}`} aria-current={k === tab ? 'page' : undefined} data-tab={k}><I size={22} aria-hidden="true" />{label}</Link>)}
+        <button type="button" className={`nw-bt${open ? ' is-on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={show} data-act="menu"><MenuIcon size={22} aria-hidden="true" />Menu</button></nav>}
+      <Menu open={open} onClose={() => setOpen(false)} at={at} label="Your account" className="is-mine" rows={mine} head={phone ? <header className="fx-menu-h"><span className="fx-av nw-av">{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header> : null} />
       <HelpSheet open={c.helping} onClose={() => c.setHelping(false)} />
     </div>
   )

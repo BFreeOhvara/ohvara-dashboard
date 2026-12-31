@@ -7,7 +7,7 @@ html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { display: grid; grid-te
 html[data-look='new'] .nw .p43-top > * { grid-column: 1 / -1; }
 html[data-look='new'] .nw .p43-nav h2 { font-family: var(--font-display); font-size: 18px; font-weight: 500; min-width: 8.6em; }
 html[data-look='new'] .nw .p43-arrow { width: 36px; height: 36px; border-radius: 10px; border-color: var(--nl-quiet-line); background: var(--nl-quiet); }
-html[data-look='new'] .nw .p43-total { grid-column: 1; grid-row: 2; align-content: start; min-height: 176px; padding: 20px; border-radius: 16px; color: var(--nl-on); background: var(--nl-acc); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
+html[data-look='new'] .nw .p43-total { grid-column: 1; grid-row: 2; align-content: start; min-height: 176px; padding: 20px; border-radius: 16px; color: var(--nl-on); background: var(--nl-one); border: 1px solid var(--nl-fill-line); box-shadow: inset 0 1px 0 var(--nl-fill-hl), var(--nl-fill-shadow); }
 html[data-look='new'] .nw .p43-top:not(:has(.p43-real)) .p43-total { grid-column: 1 / -1; min-height: 0; }
 html[data-look='new'] .nw .p43-total :is(small, dt, dd, em, b, .p43-more) { color: var(--nl-on); }
 html[data-look='new'] .nw .p43-total .p43-sum { flex-direction: column-reverse; gap: 8px; grid-column: 1 / -1; }
@@ -39,13 +39,13 @@ html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 8px; }
 html[data-look='new'] .nw .p43-day { height: 76px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--nl-hair); }
 html[data-look='new'] .nw .p43-day > span { font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
 html[data-look='new'] .nw .p43-day > b { font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
-html[data-look='new'] .nw .p43-day.is-today > span { border-radius: 6px; background: var(--nl-ink); color: var(--nl-panel); }
+html[data-look='new'] .nw .p43-day.is-today > span { border-radius: 6px; background: var(--nl-ink); color: var(--nl-solid); }
 html[data-look='new'] .nw .p43-day.is-away { opacity: 1; border-color: transparent; }
 html[data-look='new'] .nw button.p43-day { border: 1px solid var(--nl-line); color: var(--nl-ink); background: var(--nl-card); box-shadow: var(--nl-lift); }
 html[data-look='new'] .nw button.p43-day:not(.is-soft) > b { color: var(--nl-ink); }
 html[data-look='new'] .nw .p43-grid button.p43-day:is(.is-late, .is-back) > b { color: var(--nl-bad); }
 html[data-look='new'] .nw .p43-grid button.p43-day.is-soft { background: var(--nl-quiet); border: 1px dashed var(--nl-line); }
-html[data-look='new'] .nw .p43-grid button.p43-day:hover { border-color: var(--nl-acc); } html[data-look='new'] .nw .p43-grid button.p43-day.is-on { outline: 2px solid var(--nl-acc); outline-offset: 1px; }
+html[data-look='new'] .nw .p43-grid button.p43-day:hover { border-color: var(--nl-ring); } html[data-look='new'] .nw .p43-grid button.p43-day.is-on { outline: 2px solid var(--nl-ring); outline-offset: 1px; }
 /* the lists beside it, and one deal */
 html[data-look='new'] .tp :is(.p43-box > h3, .p43-howto h3, .p43-fold, .p43-row p > b) { font-weight: 500; font-size: 15px; }
 html[data-look='new'] .tp .p43-n { font-size: 15px; font-weight: 500; }

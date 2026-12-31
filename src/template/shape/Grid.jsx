@@ -17,23 +17,25 @@ import { PillTabs } from '../kit'
 import { useOpenDay } from '../useOpenDay'
 import { trainingIn } from './agency.js'
 import { beside } from './beside'
-import { Av } from './bits'
 import { Btn, Card, Menu, Page, Tabs } from './ui'
 import Month from './Month'
+import { Calls, Key } from './CalBits'
+import { hueOf, kindOf } from './kinds.js'
 import { TRAINING } from './where'
 
 // P1296 — the week, one box a call: the name first, then when it is for you and for them. The same calls, pop-ups and addresses (?day=, ?recruit=)
-// as today's Calendar. Tap a day for only that day; a phone shows a day at a time. P1298: plain boxes, and the line on the left says what it is.
+// as today's Calendar. Tap a day for only that day; a phone shows a day at a time. P1299: filled again, a color per kind (kinds.js).
 const HOUR = 64, LEAST = 48, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const plus = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 const hour = h => `${((h + 11) % 12) + 1} ${h < 12 ? 'AM' : 'PM'}`, bare = t => t.replace(/ [AP]M$/, '')
-const OVER = { green: ['green', 'sold'], mute: ['gray', 'no show'], teal: ['gray', 'follow up'], warn: ['gray', 'not interested'], rose: ['gray', 'closed'] }
+const OVER = { green: 'sold', mute: 'no show', teal: 'follow up', warn: 'not interested', rose: 'closed' }
 function boxOf(e, leads, rc) {
-  if (e.kind === 'training') return { color: 'gray', word: 'training' }
-  if (e.kind === 'recruit') { const l = callLook(e.call, rc.data?.me, rc.now), theirs = !!e.call.owner_id && e.call.owner_id !== rc.data?.me; return { color: 'gray', recruit: true, word: 'recruit', faint: l.done || theirs, mark: l.mark } }
+  const k = kindOf(e), box = { k, color: hueOf(k) }
+  if (k === 'training') return { ...box, word: 'training' }
+  if (k === 'recruit') { const l = callLook(e.call, rc.data?.me, rc.now), theirs = !!e.call.owner_id && e.call.owner_id !== rc.data?.me; return { ...box, recruit: true, word: 'recruit', faint: l.done || theirs, mark: l.mark } }
   const l = agentCallLook(e, e.kind === 'lead' ? leads.find(x => x.id === e.ref) : null, clockNow())
-  if (l.done) { const [color, word] = OVER[l.tone] || OVER.mute; return { color, word, faint: true } }
-  return { color: /follow/i.test(e.label || '') ? 'gray' : 'blue', mark: l.mark }
+  if (l.done) { const word = OVER[l.tone] || OVER.mute, no = word === OVER.mute; return { ...box, ...(no ? { k: 'missed', color: hueOf('missed') } : null), word, faint: true } }
+  return { ...box, mark: l.mark }
 }
 
 export default function Grid({ view, next, side, trainings, onTraining }) {
@@ -79,6 +81,7 @@ export default function Grid({ view, next, side, trainings, onTraining }) {
                   {iso === today && <i className="nw-week-now" style={{ top: top(week.time) }} aria-hidden="true" />}
                 </div>) })}
             </div>
+            <Key events={events.filter(e => shown.includes(e.on))} />
           </Card>}
         {side}
       </div>}
@@ -96,17 +99,18 @@ const clockIso = iso => `${iso}T17:00:00Z`
 // Two calls at once stand side by side, so each says the first name; the whole name is in what it opens and what a screen reader says.
 function Box({ e, lane: [k, n], wide, top, height, onPick }) {
   const b = e.box, slim = n > 1 && !wide, two = [bare(e.time), !slim && e.there].filter(Boolean).join(', '), small = b.word ? (slim ? (b.faint && !b.recruit ? b.word : bare(e.time)) : `${two}, ${b.word}`) : wide && e.label ? `${two}, ${e.label.toLowerCase()}` : two
-  return <button type="button" className={`nl-${b.color} nw-box${b.faint ? ' is-over' : ''}${slim ? ' is-slim' : ''}`} data-call={e.id} data-kind={e.kind} style={{ top: top + 3, height: height - 6, left: `calc(${(k / n) * 100}% + ${n > 1 ? 2 : 4}px)`, width: `calc(${100 / n}% - ${n > 1 ? 4 : 8}px)` }} aria-label={`${e.time}, ${e.who}, ${e.label}${b.word && b.faint ? `, ${b.word}` : ''}${b.mark ? ', say how it went' : ''}`} onClick={() => onPick(e)}><b>{slim ? e.who.split(' ')[0] : e.who}</b><small>{small}</small>{b.mark && <i aria-hidden="true" />}</button>
+  return <button type="button" className={`nk-${b.color} nw-box${b.faint ? ' is-over' : ''}${slim ? ' is-slim' : ''}`} data-call={e.id} data-kind={e.kind} style={{ top: top + 3, height: height - 6, left: `calc(${(k / n) * 100}% + ${n > 1 ? 2 : 4}px)`, width: `calc(${100 / n}% - ${n > 1 ? 4 : 8}px)` }} aria-label={`${e.time}, ${e.who}, ${e.label}${b.word && b.faint ? `, ${b.word}` : ''}${b.mark ? ', say how it went' : ''}`} onClick={() => onPick(e)}><b>{slim ? e.who.split(' ')[0] : e.who}</b><small>{small}</small>{b.mark && <i aria-hidden="true" />}</button>
 }
 
 // The phone's week: five days across, and the day you're on as a list.
 function Day({ here, today, on, of, name, openDay, pick, blocked, long }) {
   const list = of(on)
   return <>
-    <div className="nw-strip" role="group" aria-label="Pick a day">{here.map(iso => <button key={iso} type="button" className={`tp-bare${iso === today ? ' is-today' : ''}`} aria-pressed={iso === on} aria-label={`${long(iso)}, ${of(iso).length} calls`} onClick={() => iso !== on && openDay(Number(iso.slice(8)))}><small>{name(iso)}</small><b>{Number(iso.slice(8))}</b><span>{[...new Set(of(iso).map(e => e.box.color))].slice(0, 4).map(c => <i key={c} className={`nl-${c}`} />)}</span></button>)}</div>
+    <div className="nw-strip" role="group" aria-label="Pick a day">{here.map(iso => <button key={iso} type="button" className={`tp-bare${iso === today ? ' is-today' : ''}`} aria-pressed={iso === on} aria-label={`${long(iso)}, ${of(iso).length} calls`} onClick={() => iso !== on && openDay(Number(iso.slice(8)))}><small>{name(iso)}</small><b>{Number(iso.slice(8))}</b><span>{[...new Set(of(iso).map(e => e.box.color))].slice(0, 4).map(c => <i key={c} className={`nk-${c}`} />)}</span></button>)}</div>
     <Card title={on === today ? 'Today' : long(on)} aside={<span className="nw-mini">{blocked.includes(name(on)) ? 'blocked' : list.length}</span>} data-day-list={on}>
-      {list.length ? <ul className="nw-rows">{list.map(e => <li key={e.id} className={`nw-row${e.box.faint ? ' is-over' : ''}`}><button type="button" className="nw-cover tp-bare" aria-label={`${e.time}, ${e.who}, ${e.label}`} onClick={() => pick(e)} /><Av name={e.who} color={e.box.color} /><span className="nw-row-t"><b>{e.who}</b><small>{[e.label, e.box.faint && e.box.word].filter(Boolean).join(', ')}</small></span><span className="nw-num">{e.time}{e.there && <small>{e.there}</small>}</span></li>)}</ul>
+      {list.length ? <Calls list={list} onPick={pick} />
         : <div className="nw-none"><b>A free day</b><p>New calls are only booked inside your hours.</p></div>}
+      <Key events={here.flatMap(of)} />
     </Card>
   </>
 }

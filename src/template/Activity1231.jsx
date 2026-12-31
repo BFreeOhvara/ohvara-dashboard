@@ -96,7 +96,7 @@ function Item({ r, team, ai, onUndo, onOpen, phone = false, i = 0, sub = false }
 }
 
 // Reaching the end of the list asks for the next page.
-function End({ on, more, failed, retry }) {
+function End({ on, more, failed, retry, end = 'That’s everything.' }) {
   const ref = useRef(null)
   useEffect(() => {
     if (!on || !ref.current) return undefined
@@ -105,12 +105,26 @@ function End({ on, more, failed, retry }) {
     return () => io.disconnect()
   }, [on, more])
   if (failed) return <p className="a31-load" role="alert">Couldn’t load more. <button type="button" className="fx-act-today" onClick={retry}>Try again</button></p>
-  return on ? <div ref={ref} className="a31-load"><SoftLine /></div> : <p className="a31-load">That’s everything.</p>
+  return on ? <div ref={ref} className="a31-load"><SoftLine /></div> : <p className="a31-load">{end}</p>
 }
 
 const groupsFor = (scope, counts, athena) => GROUPS.filter(g => g.who === 'all' || (g.who === 'leader' && scope !== 'agent') || (g.who === 'has' && (athena || counts[g.key])))
 
-export function ActivityView({ scope = 'agent', phone = false }) {
+// P1299 — oneDay: one day at a time, for the new look (template/shape). Off for everybody's real portal. The list holds the picked day and stops at its
+// end, and two buttons with the days' names go to the day before and after. A phone gets the same instead of its long list.
+const weekday = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+const bigDay = d => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })
+function DayHead({ at, today, first, near, go }) {
+  return (
+    <header className="a31-dayh">
+      <button type="button" className="a31-dayb" aria-label={`The day before, ${weekday(addDays(at, -1))}`} disabled={at <= first} onClick={() => go(addDays(at, -1))} data-day-go="back"><ChevronLeft size={18} aria-hidden="true" />{weekday(addDays(at, -1))}</button>
+      <span className="a31-dayn"><h2 aria-live="polite">{bigDay(at)}</h2>{at === today ? <small>Today</small> : <small>{near(at) ? `${near(at)}. ` : ''}<button type="button" onClick={() => go(today)} data-day-go="today">Go to today</button></small>}</span>
+      {at < today ? <button type="button" className="a31-dayb" aria-label={`The day after, ${weekday(addDays(at, 1))}`} onClick={() => go(addDays(at, 1))} data-day-go="on">{weekday(addDays(at, 1))}<ChevronRight size={18} aria-hidden="true" /></button> : <i className="a31-dayb is-none" aria-hidden="true" />}
+    </header>
+  )
+}
+
+export function ActivityView({ scope = 'agent', phone = false, oneDay = false }) {
   const note = useNote()
   const team = scope !== 'agent'
   const [group, setGroup] = useState(null)
@@ -121,9 +135,11 @@ export function ActivityView({ scope = 'agent', phone = false }) {
   const [picked, setFrom] = useState(null) // null = today, also after midnight
   const from = picked || today
   const [seen, setAt] = useState(null) // the day at the top of the box, as it scrolls
-  const at = seen || from
-  const day = phone ? today : at
+  const at = oneDay ? from : seen || from
+  const day = phone && !oneDay ? today : at
   const a = useActivity({ clock, scope, who: who === 'all' ? null : who, group, from, day })
+  const days = oneDay ? a.days.filter(d => d.day === from) : a.days
+  const past = oneDay && a.days.some(d => d.day < from) // the day is all here: what comes next is an earlier one
   const counts = a.countsOn(day)
   const groups = groupsFor(scope, counts, a.athena)
   const total = Object.values(counts).reduce((t, n) => t + n, 0)
@@ -143,7 +159,11 @@ export function ActivityView({ scope = 'agent', phone = false }) {
     <Select className="a31-who" label="Whose activity" value={who} onChange={v => { setWho(v); setAt(null); top() }} search={a.people.length > 6}
       options={[{ value: 'all', label: 'Everyone' }, ...(scope === 'leader' ? [{ value: 'me', label: 'Just me' }] : []), ...a.people.map(p => ({ value: p.id, label: p.name }))]} />
   )
-  const blank = a.loading ? <LogoWait onRetry={a.retry} /> : a.error ? <Empty title="Activity didn’t load" sub={<button type="button" className="fx-act-today" onClick={a.retry}>Try again</button>} /> : <Empty title={group ? `No ${groupInfo(group).label.toLowerCase()} yet` : 'Nothing yet'} sub={group ? 'Tap All to see everything.' : 'What happens shows here as it happens.'} />
+  const blank = a.loading ? <LogoWait onRetry={a.retry} /> : a.error ? <Empty title="Activity didn’t load" sub={<button type="button" className="fx-act-today" onClick={a.retry}>Try again</button>} /> : oneDay ? <Empty title={group ? `No ${groupInfo(group).label.toLowerCase()} this day` : 'Nothing this day'} sub={group ? 'Tap Show all to see everything.' : at === today ? 'What happens shows here as it happens.' : 'Pick another day.'} /> : <Empty title={group ? `No ${groupInfo(group).label.toLowerCase()} yet` : 'Nothing yet'} sub={group ? 'Tap All to see everything.' : 'What happens shows here as it happens.'} />
+
+  const list = d => <ul className={phone ? 'ma-glass a31-list' : 'a31-list'}>{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} ai={a.ai} phone={phone} onUndo={undo} onOpen={a.open} i={i + 1} />)}</ul>
+  const theDay = oneDay && (days.length ? <>{days.map(d => <section key={d.day} data-day={d.day}>{list(d)}</section>)}<End on={a.hasMore && !past} more={a.more} failed={a.failed} retry={a.retry} end="That’s the whole day." /></> : blank)
+  const head = oneDay && <DayHead at={at} today={today} first={a.first} near={near} go={go} />
 
   if (phone) {
     return (
@@ -151,13 +171,14 @@ export function ActivityView({ scope = 'agent', phone = false }) {
         {Who}
         <FilterPills label="Show" className="a31-pills" value={group || 'all'} onChange={k => pick(k === 'all' ? null : k)}
           items={[{ key: 'all', label: 'All' }, ...groups.map(g => ({ key: g.key, label: g.label, tone: g.tone === 'athena' ? 'mute' : g.tone }))]} />
-        {a.days.map(d => (
+        {oneDay && head}{oneDay && <p className="a31-sum"><b>{total}</b> {near(at) ? near(at).toLowerCase() : 'that day'}</p>}
+        {oneDay ? theDay : a.days.map(d => (
           <section key={d.day} className="ma-notes">
             <p className="ma-cap is-out">{near(d.day) || dayLabel(`${d.day}T12:00`)}</p>
             <ul className="ma-glass a31-list">{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} ai={a.ai} phone onUndo={undo} onOpen={a.open} i={i} />)}</ul>
           </section>
         ))}
-        {a.days.length ? <End on={a.hasMore} more={a.more} failed={a.failed} retry={a.retry} /> : blank}
+        {oneDay ? null : a.days.length ? <End on={a.hasMore} more={a.more} failed={a.failed} retry={a.retry} /> : blank}
       </div>
     )
   }
@@ -165,20 +186,20 @@ export function ActivityView({ scope = 'agent', phone = false }) {
     <div className="tp-page fx-page">
       <div className="fx-grid fx-actgrid" data-fold data-fold-fit="420" data-activity={scope}>
         <section className="fx-tile fx-s8 fx-act-day" style={{ '--i': 0 }} aria-label="Activity">
-          <header>
+          {oneDay ? head : <header>
             <button type="button" className="fx-act-nav" aria-label="Day before" disabled={at <= a.first} onClick={() => go(addDays(at, -1))}><ChevronLeft size={16} /></button>
             <span className="tp-grow"><h2 aria-live="polite">{dayLabel(`${at}T12:00`)}</h2><small>{near(at) || 'Scroll for earlier days'}</small></span>
             <button type="button" className="fx-act-today" disabled={at === today} onClick={() => go(today)}>Today</button>
             <button type="button" className="fx-act-nav" aria-label="Day after" disabled={at >= today} onClick={() => go(addDays(at, 1))}><ChevronRight size={16} /></button>
-          </header>
-          <div className="fx-act-body a31-body" ref={body} onScroll={onScroll} key={`${from}|${group}|${who}`}>
-            {a.days.map((d, n) => (
+          </header>}
+          <div className="fx-act-body a31-body" ref={body} onScroll={oneDay ? undefined : onScroll} key={`${from}|${group}|${who}`}>
+            {oneDay ? theDay : a.days.map((d, n) => (
               <section key={d.day} data-day={d.day}>
                 {(n > 0 || d.day !== from) && <h3 className="a31-day">{near(d.day) || dayLabel(`${d.day}T12:00`)}</h3>}
                 <ul className="a31-list">{d.rows.map((r, i) => <Item key={r.id} r={r} team={team} ai={a.ai} onUndo={undo} onOpen={a.open} i={n ? 0 : i + 1} />)}</ul>
               </section>
             ))}
-            {a.days.length ? <End on={a.hasMore} more={a.more} failed={a.failed} retry={a.retry} /> : blank}
+            {oneDay ? null : a.days.length ? <End on={a.hasMore} more={a.more} failed={a.failed} retry={a.retry} /> : blank}
           </div>
         </section>
         <aside className="fx-tile fx-s4 fx-kinds" style={{ '--i': 1 }} aria-label="Filters">

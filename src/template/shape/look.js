@@ -8,10 +8,12 @@ const read = s => new URLSearchParams(s || '')
 const asked = read(win?.location?.search).get('look')
 
 export const LOOK = asked === 'new' || asked === 'old' ? asked : null
+// P1299 — the new version looks like the portal itself. The line on top (Strip.jsx) is there only with bar=1 in the address: for the robots and us.
+export const BAR = LOOK === 'old' || (LOOK === 'new' && read(win?.location?.search).has('bar'))
 
 // What stays on every link: the version, who the sample person is (products= is somebody on no team), what Eterna has about their team
-// (eterna=on, P1289), and the Servicing switch (switches.js).
-export const KEEP = ['look', 'teammember', 'agency', 'eterna', 'servicing', 'products']
+// (eterna=on, P1289), the Servicing switch (switches.js), and the line on top (bar=1, P1299).
+export const KEEP = ['look', 'teammember', 'agency', 'eterna', 'servicing', 'products', 'bar']
 const WHO = ['teammember', 'agency']
 export const PEOPLE = [
   { key: 'agent', label: 'Agent', at: 'teammember=house' },
@@ -39,7 +41,7 @@ const STAGE = { needs: 'needs_attention', waiting: 'working', force: 'protected'
 // that only one version has go to the page that holds the same thing.
 export function swap(path, search, to) {
   const q = read(search); let p = path || '/'
-  q.set('look', to); q.delete('find')                                       // what What's where was looking for
+  q.set('look', to); if (to === 'new') q.set('bar', '1'); q.delete('find')                                       // what What's where was looking for
   if (to === 'old') {
     if (/^\/clients\/sd-/.test(p) || p === '/carriers') p = '/'             // a deal they submitted and their carriers have no page of their own today
     if (p === '/calls') p = '/leads'                                       // the call log is on Leads today
@@ -56,7 +58,7 @@ export function swap(path, search, to) {
 // The same version as somebody else.
 export function asPerson(key, path, search, look = LOOK) {
   const who = PEOPLE.find(x => x.key === key) || PEOPLE[0], q = read(search)
-  if (key === 'recruit') return `/template/recruit/day5/today?look=${look}&${who.at}`
+  if (key === 'recruit') return `/template/recruit/day5/today?look=${look}&${who.at}${q.has('bar') ? '&bar=1' : ''}`
   const p = path.startsWith('/recruit/') ? '/' : path
   for (const k of [...WHO, 'products', 'person', 'recruit', 'marcus', 'as', 'look']) q.delete(k)
   return `/template${p === '/' ? '' : p}?look=${look}&${who.at}${String(q) ? `&${q}` : ''}`

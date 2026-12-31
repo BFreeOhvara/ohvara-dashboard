@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { NavLink, UNSAFE_LocationContext as Where, Link, useLocation, useNavigate, useOutlet } from 'react-router-dom'
-import { Bell, Bug, CircleHelp, CreditCard, LogOut, Menu as MenuIcon, MessageSquare, Moon, Plus, Search, Settings, Smartphone, Sun } from 'lucide-react'
-import { OhvaraMark } from '../../components/ui/OhvaraMark'
+import { Bell, Bug, ChevronRight, CreditCard, HandCoins, LogOut, Menu as MenuIcon, MessageSquare, Moon, Search, Smartphone, Sun } from 'lucide-react'
 import { BookCall, GetApp, Help } from '../TemplateFrame'
 import { useMyStep } from '../useMyStep1245'
 import { useTrackerAsks } from '../useTrackerAsks1233'
@@ -34,19 +33,19 @@ import { Menu } from './ui'
 import Bells from './Bell'
 import Find from './Find'
 import OnCall from './OnCall'
-import Side from './Side'
+import Side, { Bird, You } from './Side'
 import { useLines } from './useLines'
 import { usePage } from './move'
 import { useNames } from './useNames'
 import { useRings } from './useRings'
 import { useToday } from './useToday'
-import { lineOf, pageOf } from './where'
+import { lineOf, nameOf, pageOf } from './where'
 import { SERVICING } from './switches'
 
-// P1298 — the new version's frame: the menu and the bar on top are one piece with one blue in it, and the page is a sheet of paper lying on it, with
-// a second sheet's edge behind. Only what's on the sheet scrolls. On top, on the right: Athena, Messages, the bell, your picture and Submit a deal,
-// nothing else. A phone has the logo and the same five on top, and Overview, Leads, Outreach, Clients and Menu at the bottom. Everything a button
-// opens is today's own drawer.
+// P1299 — the new version's frame: one soft gradient, the menu and the bar on top right on it, and the page on a sheet of glass (.nw-sheet) that scrolls
+// inside itself. On top: where you are, and on the right Athena, Messages and the bell, nothing else. Who you are is at the bottom left. A phone has the
+// logo and the same three on top, and Overview, Leads, Outreach, Clients and Menu at the bottom; Menu ends with who you are and Search. Submit a deal is
+// where you see what you sold (Overview, Clients, a sold lead, First sale), in Search, and in Menu on a phone. Everything a button opens is today's own.
 const panelIn = s => { const q = new URLSearchParams(s); return q.get('bell') ? 'bell' : q.get('app') ? 'app' : q.get('s') === 'help' ? 'help' : null }
 const DOCK = ['overview', 'leads', 'outreach', 'clients']
 
@@ -83,51 +82,54 @@ export default function Frame() {
     ...(sheets.on ? { sheet: () => sheets.store.open({ came: 'new' }), quick: () => sheets.store.quickly(), sheets: () => sheets.store.list() } : null),
     ...(deals.on ? { deal: () => deals.store.open(), deals: () => goTo('/clients?show=waiting') } : null),
   }
-  const dark = theme === 'dark', two = initials(account.name).toUpperCase()
-  const who = <header className="fx-menu-h"><span className="fx-av nw-av">{two}</span><span className="tp-grow"><b>{account.name}</b><small data-role>{roleLabel(teamTab)}</small></span></header>
+  const dark = theme === 'dark', two = initials(account.name).toUpperCase(), role = roleLabel(teamTab)
   const mine = [
-    { key: 'settings', icon: Settings, label: 'Settings', to: '/settings' }, { key: 'billing', icon: CreditCard, label: 'Billing', to: '/billing' }, { key: 'app', icon: Smartphone, label: 'Get the app', onClick: acts.app },
+    { key: 'billing', icon: CreditCard, label: 'Billing', to: '/billing' }, { key: 'app', icon: Smartphone, label: 'Get the app', onClick: acts.app },
+    { key: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: flip }, { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug },
     { key: 'l1', line: true },
-    { key: 'help', icon: CircleHelp, label: 'Help', onClick: help }, { key: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: flip }, { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug },
-    { key: 'l2', line: true },
     { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
   ]
-  const more = [{ key: 'search', icon: Search, label: 'Search', sub: 'A person, a page or a question', onClick: () => setTimeout(() => setPanel('search'), 0) }, ...lines.filter(l => !DOCK.includes(l.k)).map(l => ({ key: l.k, icon: l.icon, label: l.label, to: l.to, on: lit === l.k }))]
+  // A phone's Menu: the lines that aren't at the bottom already, in the same three parts.
+  const rest = lines.filter(l => !DOCK.includes(l.k)), more = [
+    deals.on && { key: 'deal', icon: HandCoins, label: 'Submit a deal', onClick: acts.deal }, deals.on && { key: 'l0', line: true },
+    ...rest.flatMap((l, i) => [i > 0 && l.part !== rest[i - 1].part && { key: `l-${l.k}`, line: true }, { key: l.k, icon: l.icon, label: l.label, to: l.to, onClick: l.act ? acts[l.act] : undefined }]),
+  ]
+  const you = { name: account.name, two, role }
 
   return (
     <div className={`tp tp-app fx nw is-${page.key === 'activity' ? 'history' : page.key}`} data-page={page.key}>
-      {!phone && <Side lines={lines} lit={lit} onSearch={open('search')} searching={panel === 'search'} />}
+      {!phone && <Side lines={lines} lit={lit} onSearch={open('search')} searching={panel === 'search'} acts={{ help }} you={<You {...you} aria-expanded={panel === 'menu'} {...point.over('menu', 'above')} onClick={open('menu', 'above')} />} />}
       <div className="nw-rt">
         <header className="nw-top">
-          {phone && <Link to="/" className="nw-brand" aria-label="Ohvara, to Overview"><OhvaraMark height={24} back="currentColor" front="var(--nl-mark)" className="fx-mark" /></Link>}
+          {phone ? <Link to="/" className="nw-brand" aria-label="Ohvara, to Overview"><Bird size={24} /><b>ohvara</b></Link>
+            : <nav className="nw-crumb" aria-label="Where you are"><Link to="/">Ohvara</Link><ChevronRight size={15} aria-hidden="true" /><b>{nameOf(page.loc.pathname)}</b></nav>}
           <div className="nw-mine">
             <button type="button" className="nw-ib tp-wig is-athena" aria-label="Ask Athena" data-tip="Ask Athena" aria-haspopup="dialog" {...wig} onClick={e => { wig.onClick(e); openAthena35() }} data-act="athena" data-owl=""><AthenaMark size={24} /></button>
             <NavLink to="/messages" className="nw-ib tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={19} aria-hidden="true" />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
             <button type="button" className="nw-ib tp-wig is-bell" aria-label="Notifications" data-tip="Notifications" aria-haspopup="dialog" aria-expanded={panel === 'bell'} {...wig} onClick={open('bell')} data-act="bell"><Bell size={19} aria-hidden="true" />{rings > 0 && <span className="fx-badge">{rings}</span>}</button>
-            <button type="button" className="nw-me tp-wig" aria-label={`Your menu, ${account.name}`} aria-haspopup="menu" aria-expanded={panel === 'menu'} {...point.over('menu', 'under')} onClick={open('menu', 'under')} data-act="me">{two}</button>
-            {deals.on && <button type="button" className="nw-deal" onClick={acts.deal} aria-label="Submit a deal" data-submit-deal><Plus size={phone ? 21 : 17} aria-hidden="true" />{!phone && 'Submit a deal'}</button>}
           </div>
         </header>
         <div className="nw-deck">
           <div className="nw-col">
             <OnCall here={reaching} />
             <div className="nw-scroll" ref={box} onScroll={page.onScroll} data-scroller="">
-              <div className="nw-notes"><SpendFailedBanner /><PayHost /><AgencyDueBanner />{!reaching && <DialerUsageBanner />}</div>
-              <Where.Provider value={{ location: page.loc, navigationType: page.how }}><main className={`nw-main tp-main fx-main${page.leaving ? ' is-leaving' : ''}`} key={page.key}>{page.el}</main></Where.Provider>
+              <div className="nw-sheet"><div className="nw-notes"><SpendFailedBanner /><PayHost /><AgencyDueBanner />{!reaching && <DialerUsageBanner />}</div>
+              <Where.Provider value={{ location: page.loc, navigationType: page.how }}><main className={`nw-main tp-main fx-main${page.leaving ? ' is-leaving' : ''}`} key={page.key}>{page.el}</main></Where.Provider></div>
             </div>
           </div>
         </div>
       </div>
 
       {phone && <nav className="nw-bar" aria-label="Main">
-        {lines.filter(l => DOCK.includes(l.k)).map(({ k, to, icon: Icon, label, dot }) => <Link key={k} to={to} className={`nw-bt${lit === k && panel !== 'all' ? ' is-on' : ''}`} aria-current={lit === k ? 'page' : undefined} data-tab={k}><Icon size={22} aria-hidden="true" />{label}{dot && <i className="nw-dot" role="img" aria-label={dot} />}</Link>)}
+        {DOCK.map(k => lines.find(l => l.k === k)).map(({ k, to, icon: Icon, label, dot }) => <Link key={k} to={to} className={`nw-bt${lit === k && panel !== 'all' ? ' is-on' : ''}`} aria-current={lit === k ? 'page' : undefined} data-tab={k}><Icon size={22} aria-hidden="true" />{label}{dot && <i className="nw-dot" role="img" aria-label={dot} />}</Link>)}
         <button type="button" className={`nw-bt${panel === 'all' || (lit && !DOCK.includes(lit)) ? ' is-on' : ''}`} aria-haspopup="menu" aria-expanded={panel === 'all'} onClick={() => setPanel('all')} data-act="menu"><MenuIcon size={22} aria-hidden="true" />Menu</button>
       </nav>}
 
       {panel === 'search' && <Find onClose={close} theme={theme} acts={acts} />}
       <Bells open={panel === 'bell'} onClose={close} rings={bell} names={names} />
-      <Menu open={panel === 'menu'} onClose={close} at={at} label="Your account" className="is-mine" head={who} rows={mine} hover={point.on} />
-      <Menu open={panel === 'all'} onClose={close} label="Menu" className="is-all" rows={more} />
+      <Menu open={panel === 'menu'} onClose={close} at={at} label="Your account" className="is-mine" rows={mine} hover={point.on} />
+      <Menu open={panel === 'all'} onClose={close} label="Menu" className="is-all" rows={more}
+        foot={<div className="nw-mfoot"><You {...you} onClick={() => { setAt(null); setPanel('menu') }} /><button type="button" className="nw-ib" aria-label="Search" onClick={() => setPanel('search')} data-act="search"><Search size={20} aria-hidden="true" /></button></div>} />
       <BookCall open={panel === 'book'} onClose={close} />
       <LiveSwitchMenu open={panel === 'live'} onClose={close} at={at} />
       <ReactivateDrawer open={panel === 'import' || panel === 'addlead'} one={panel === 'addlead'} onClose={close} />

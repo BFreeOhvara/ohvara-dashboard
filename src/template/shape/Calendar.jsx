@@ -7,7 +7,6 @@ import { useIsHouseLeader, useRecruitCalls } from '../recruitCalls1211'
 import { Drawer, useNote } from '../kit'
 import { TRAININGS } from './agency.js'
 import { day } from './book.js'
-import { Dot } from './bits'
 import { callOf } from './callOf'
 import { CallBtn, Row } from './people'
 import { useBook } from './useBook'
@@ -15,7 +14,7 @@ import { useToday } from './useToday'
 import Grid from './Grid'
 import { Btn, Card } from './ui'
 
-// P1298 — Calendar: who's next is the blue strip on top, then Week, Month or Trainings. The week (Grid.jsx) has who's left today and what this week
+// P1299 — Calendar: who's next is the blue strip on top, then Week, Month or Trainings. The week (Grid.jsx) has who's left today and what this week
 // holds beside it. Their agency's trainings sit on it like a call does, and Trainings is the same ones as a list.
 export default function Calendar() {
   const q = new URLSearchParams(useLocation().search), view = q.get('show') === 'training' ? 'training' : q.get('view') === 'month' ? 'month' : 'week', { data: all } = useSampleAppointments(), [training, setTraining] = useState(null)
@@ -43,13 +42,13 @@ function Training({ t, onClose }) {
 function Beside({ all }) {
   const today = useToday(), book = useBook(), week = useWeek(), rc = useRecruitCalls(useIsHouseLeader()).data?.calls || [], { next } = nextOf(today), left = today.later.filter(r => r !== next)
   const days = week.days.map(([, n]) => week.isoOf(n)), inWeek = iso => iso >= days[0] && iso <= days.at(-1), here = all.filter(a => inWeek(a.iso ? a.iso.slice(0, 10) : week.isoOf(a.date))), n = f => here.filter(f).length, follow = a => /follow/i.test(a.label || '')
-  const rows = [['blue', 'Appointments', n(a => a.kind !== 'training' && !follow(a))], ['gray', 'Follow-ups', n(follow)], ['gray', 'Recruiting', rc.filter(c => inWeek(c.at.slice(0, 10))).length], ['red', 'Old policies to cancel', book.rows.filter(r => ['now', 'tried'].includes(r.old.state) && !r.ended).length], ['gray', 'Trainings', n(a => a.kind === 'training')]].filter(r => r[2] > 0)
+  const rows = [['blue', 'Appointments', n(a => a.kind !== 'training' && !follow(a) && !a.old)], ['yellow', 'Follow-ups', n(follow)], ['purple', 'Recruiting', rc.filter(c => inWeek(c.at.slice(0, 10))).length], ['orange', 'Old policies to cancel', book.rows.filter(r => ['now', 'tried'].includes(r.old.state) && !r.ended).length], ['green', 'Trainings', n(a => a.kind === 'training')]].filter(r => r[2] > 0)
   return (
     <aside className="nw-side is-flat" aria-label="Today and this week">
       <Card title="Left today" aside={<span className="nw-mini">{left.length}</span>}>
         {left.length ? <ul className="nw-rows">{left.map(r => <Row key={r.key} to={r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={/follow/i.test(r.line) ? 'gray' : 'blue'} line={r.line} when={timeLabel(r.at)} />)}</ul> : <p className="nw-quiet">Nothing else on your calendar today.</p>}
       </Card>
-      {rows.length > 0 && <Card title="This week"><ul className="nw-week-l">{rows.map(([c, w, k]) => <li key={w}><Dot color={c} />{w}<span className="nw-mini">{k}</span></li>)}</ul></Card>}
+      {rows.length > 0 && <Card title="This week"><ul className="nw-week-l">{rows.map(([c, w, k]) => <li key={w}><i className={`nw-d nk-${c}`} aria-hidden="true" />{w}<span className="nw-mini">{k}</span></li>)}</ul></Card>}
     </aside>
   )
 }

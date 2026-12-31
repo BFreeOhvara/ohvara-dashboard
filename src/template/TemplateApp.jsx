@@ -1,4 +1,4 @@
-import { LOOK, seed } from './shape/look' // P1293: ?look=new|old. First, before a page asks the address who the sample person is
+import { BAR, LOOK, seed } from './shape/look' // P1293: ?look=new|old. First, before a page asks the address who the sample person is
 import { Fragment, Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -72,7 +72,7 @@ export default function TemplateApp() {
     <BrowserRouter basename="/template">
       <Kept>
       <NoteProvider>
-        {LOOK ? <Strip /> : <LookBack />}
+        {LOOK ? BAR && <Strip /> : <LookBack />}
         {LOOK === 'new' ? <Suspense fallback={null}><Shape /></Suspense> : <DeedstoneCallProvider>
         <Routes>
           <Route path="signup" element={<Signup />} />

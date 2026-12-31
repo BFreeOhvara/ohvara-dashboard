@@ -37,7 +37,7 @@ export function usePage(key, el, box) {
   const now = leaving ? was : { key, el, loc, how }
   useLayoutEffect(() => {
     const e = box.current; if (!e) return
-    if (how === 'POP' && !first.current) { stop(); put(e, kept.get(loc.key) || 0); fadeIn(e) } else { put(e, 0); lay(e) }
+    if (how === 'POP' && !first.current) { stop(); put(e, kept.get(loc.key) || 0); fadeIn(e.querySelector('main')) } else { put(e, 0); lay(e) }
     first.current = false
   }, [now.key]) // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = e => { if (!leaving && e.target === box.current) kept.set(loc.key, e.target.scrollTop) }

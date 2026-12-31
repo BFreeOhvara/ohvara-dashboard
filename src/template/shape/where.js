@@ -5,16 +5,19 @@ import { teamTabFor } from '../../lib/team1120.js'
 export const TABS = [
   { key: 'overview', to: '/', label: 'Overview' },
   { key: 'leads', to: '/leads', label: 'Leads' },
-  { key: 'outreach', to: '/outreach', label: 'Outreach' },
   { key: 'clients', to: '/clients', label: 'Clients' },
   { key: 'calendar', to: '/calendar', label: 'Calendar' },
   { key: 'pay', to: '/pay', label: 'Pay' },
+  { key: 'outreach', to: '/outreach', label: 'Outreach' },
   { key: 'team', to: '/team', label: 'Team' },
   { key: 'activity', to: '/activity', label: 'Activity' },
+  { key: 'settings', to: '/settings', label: 'Settings' },
 ]
-// P1298 — the eight lines of the left menu (Side.jsx), and which one is lit. What moved under another page lights that page's line; Messages,
-// Billing and Settings aren't in the menu, so nothing is lit there.
-const UNDER = { client: 'clients', submit: 'clients', calls: 'outreach', carriers: 'pay', messages: null, billing: null, settings: null }
+// P1299 — the pages in the left menu (Side.jsx), and which one is lit. What moved under another page lights that page's line; Messages is on top and
+// Billing is in their own menu, so nothing is lit there. nameOf: what the bar on top calls the page.
+const UNDER = { client: 'clients', submit: 'clients', calls: 'outreach', carriers: 'pay', messages: null, billing: null }
+const NAMES = { messages: 'Messages', billing: 'Billing', carriers: 'Carriers', calls: 'Calls' }
+export const nameOf = path => { const p = pageOf(path); return NAMES[p] || TABS.find(t => t.key === lineOf(path))?.label || 'Ohvara' }
 export const LIVE = '/leads?live=1', TRAINING = '/calendar?show=training', CARRIERS = '/pay?view=carriers', CALLS_LOG = '/calls'
 export const lineOf = path => { const p = pageOf(path); return p in UNDER ? UNDER[p] : p }
 export const pageOf = path => {

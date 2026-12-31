@@ -50,8 +50,8 @@ import { useWork } from './useWork'
 import { CALL, CALLS_LOG, CARRIERS } from './where'
 import Worked from './Worked'
 
-// P1298 — Overview: three numbers (the next pay day is the blue one), then what needs them beside what they sold. Everything else is one tap
-// deeper: later today, who isn't in force yet, how the leads are going, the leaderboard or the team. Somebody who hasn't sold yet sees their way
+// P1298 — Overview: three numbers (the next pay day is the blue one), then what needs them beside what they sold. P1299: Submit a deal is on what they sold,
+// and that card says what's next. Everything else is one tap deeper: later today, who isn't in force yet, how the leads are going, the leaderboard or the team. Somebody who hasn't sold yet sees their way
 // to the first sale instead (FirstSale.jsx).
 const MOST = 5
 const chev = <ChevronRight size={18} aria-hidden="true" className="nw-chev" />
@@ -84,17 +84,17 @@ function Clock({ tz }) {
 
 // Three numbers, each with one way on. The pay day is what we expect, and says so. Without a team it starts with the next call.
 function Numbers({ book, today, team }) {
-  const { week, before } = useMySales(), { board } = useTeamPlace(), mine = useMySales(), pay = usePayOn(), inside = useInAgency(), { has } = useProducts(), sw = useLiveSwitch(), { dl } = useDeliveredPace(), alone = !team.visible
+  const { week, before } = useMySales(), { board } = useTeamPlace(), mine = useMySales(), pay = usePayOn(), inside = useInAgency(), { has } = useProducts(), sw = useLiveSwitch(), { dl } = useDeliveredPace(), deal = useDeals(), alone = !team.visible
   const next = book.days.find(x => x.on >= book.today), from = monday(book.today), at = l => l.apptAt?.slice(0, 10) || '', to = new Date(Date.parse(`${from}T12:00:00Z`) + 6 * 864e5).toISOString().slice(0, 10)
   const booked = today.leads.filter(l => at(l) >= from && at(l) <= to), soon = useNextCall(today), more = week.ap - before.ap, live = transfersToday(today.leads), names = next?.rows.map(r => r.name) || []
-  const rows = useMemo(() => (board && !team.show ? boardOf(withMine(board.rows, mine), board.period) : []), [board, mine, team.show]), place = placeWords(rows, board?.period)
-  const deals = week.sales ? `${week.sales} ${week.sales === 1 ? 'deal' : 'deals'}. ` : '', than = more === 0 ? 'Same as last week' : `${ap(Math.abs(more))} ${more > 0 ? 'more' : 'less'} than last week`
+  const rows = useMemo(() => (board ? boardOf(withMine(board.rows, mine), board.period) : []), [board, mine]), place = placeWords(rows, board?.period)
+  const deals = week.sales ? `${week.sales} ${week.sales === 1 ? 'deal' : 'deals'}. ` : '', than = more < 0 ? `${ap(-more)} more and you pass last week.` : more > 0 ? `${ap(more)} more than last week.` : week.sales ? 'Same as last week.' : 'Your first deal of the week goes here.' // what's next, never what's missing
   return (
     <div className="nw-three" role="group" aria-label="Your numbers" data-pieces="">
       {alone || !pay
         ? <Stat one title="Next call" fig={soon ? soonOf(soon.at).replace(/^Today, /, '') : 'Nobody booked'} small={soon ? soon.name : 'Booked calls show here'} go={soon ? 'See who it is' : 'Call your leads'} to={soon ? soon.to : CALL} onClick={soon ? undefined : askToCall} data-week="next" />
         : <Stat one title="Next pay day" fig={next ? <Count k="pay" value={next.n} format={dollars} /> : 'Nothing yet'} small={next ? `${day(next.on)}, for ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}. It’s what we expect` : 'A deal with a first payment date shows here'} go="See your pay" to="/pay?view=pay" data-week="pay" />}
-      <Stat title="Sold this week" fig={<Count k="sold" value={week.ap} format={ap} />} small={`${deals}${place || than}`} go={alone ? 'See your clients' : 'Leaderboard'} to={alone ? '/clients' : team.show ? '/team?tab=board&period=week' : `/team?period=${board?.period || 'week'}`} data-week="sold" />
+      <Stat title="Sold this week" fig={<Count k="sold" value={week.ap} format={ap} />} small={`${deals}${place || than}`} {...(deal.on ? { go: 'Submit a deal', onGo: () => deal.store.open(), act: 'deal' } : { go: alone ? 'See your clients' : 'Leaderboard', to: alone ? '/clients' : team.show ? '/team?tab=board&period=week' : `/team?period=${board?.period || 'week'}` })} data-week="sold" />
       {inside ? <Stat title="Live calls today" fig={<><Count k="live" value={CALLS.taken} /> of {CALLS.cap}</>} small={`${CALLS.left} left. ${sw.on ? 'Live transfers are on' : 'Live transfers are off'}`} go="See who called" to={CALLS_LOG} data-week="calls" />
         : has('leads') && alone ? <Stat title="New leads this week" fig={<Count k="new" value={dl.total} />} small={`${dl.booked} booked, ${dl.live} live`} go="See your leads" to="/leads" data-week="new" />
         : has('leads') ? <Stat title="Live calls today" fig={<><Count k="live" value={live.answered} /> of {live.total}</>} small={sw.on ? 'answered. Live transfers are on' : 'answered. Live transfers are off'} go="See who called" to="/leads?live=1" data-week="calls" />
