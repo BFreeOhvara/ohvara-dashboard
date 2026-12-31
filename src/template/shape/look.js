@@ -38,9 +38,11 @@ const STAGE = { needs: 'needs_attention', waiting: 'working', force: 'protected'
 // that only one version has go to the page that holds the same thing.
 export function swap(path, search, to) {
   const q = read(search); let p = path || '/'
-  q.set('look', to)
+  q.set('look', to); q.delete('find')                                       // what What's where was looking for
   if (to === 'old') {
     if (/^\/clients\/sd-/.test(p) || p === '/carriers') p = '/'             // a deal they submitted and their carriers have no page of their own today
+    if (p === '/calls') p = '/leads'                                       // the call log is on Leads today
+    if (p === '/leads') q.delete('live')
     if (p === '/leads' && ['booked', 'follow', 'no_show', 'sold', 'not_interested'].includes(q.get('tab'))) q.delete('tab')
     if (p === '/clients' && STAGE[q.get('show')]) { q.set('stage', STAGE[q.get('show')]); q.delete('show') }
     if (p === '/leads' && q.has('list')) { q.delete('list'); q.set('tab', 'outreach'); q.set('show', 'all') }
@@ -72,7 +74,8 @@ if (LOOK) {
 export function seed(...ask) {
   if (!LOOK) return
   const was = win.location.href, q = read(win.location.search)
-  for (const [k, v] of [['pay', 'on'], ['a1235', 'closed']]) if (!q.has(k)) q.set(k, v)
+  // In the new one a Team Leader has Mine and Team on Pay, as in the real portal since P1286. The old one stays as it was.
+  for (const [k, v] of [['pay', LOOK === 'new' && q.get('agency') && !q.get('teammember') ? 'lead' : 'on'], ['a1235', 'closed']]) if (!q.has(k)) q.set(k, v)
   win.history.replaceState(win.history.state, '', at(q))
   ask.forEach(f => f())
   win.history.replaceState(win.history.state, '', was)

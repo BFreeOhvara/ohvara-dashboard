@@ -19,3 +19,28 @@
   .st93-pick { display: block; }
   .st93-pick select { height: 40px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--ov-hi); }
 }
+
+/* P1296 — What's where: the button, the list and the ring. Both versions have it, so it's made of the shared colors. */
+.st96-b { min-height: 28px; padding: 0 14px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--ov-hi) 8%, transparent); font: inherit; font-weight: 600; color: var(--ov-hi); white-space: nowrap; cursor: pointer; }
+.st96-b:hover { background: color-mix(in srgb, var(--ov-hi) 14%, transparent); }
+.st96 :is(button, a):focus-visible, .st96-b:focus-visible { outline: 2px solid var(--sh-acc); outline-offset: 2px; }
+.st96-ring { position: fixed; z-index: 2147483000; top: 0; left: 0; border: 3px solid var(--sh-acc); border-radius: 14px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--sh-acc) 28%, transparent); pointer-events: none; }
+.st96-lost { position: fixed; z-index: 2147483000; left: 50%; bottom: 96px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; margin: 0; padding: 8px 8px 8px 18px; border-radius: 12px; background: var(--ov-hi); color: var(--ov-bg, var(--st96-bg)); font: 500 14px/20px var(--font-ui); width: max-content; max-width: calc(100vw - 32px); }
+.st96-lost button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.st96 { --st96-bg: Canvas; }
+html[data-theme='dark'] .st96 { color-scheme: dark; } html[data-theme='light'] .st96 { color-scheme: light; }
+.st96-map { position: fixed; z-index: 2147482000; inset: 0; display: flex; justify-content: flex-end; font-family: var(--font-ui); color: var(--ov-hi); }
+.st96-scrim { position: absolute; inset: 0; border: 0; background: rgba(0, 0, 0, .5); }
+.st96-map > section { position: relative; width: min(680px, 100vw); height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 24px 32px; background: Canvas; outline: 0; }
+.st96-map header { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding: 20px 0 14px; background: Canvas; }
+.st96-map h2 { margin: 0; font: 500 24px/30px var(--font-display); } .st96-map header p { grid-column: 1 / -1; } .st96-map p { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--ov-mid); }
+.st96-x { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
+.st96-map h3 { margin: 26px 0 2px; font: 500 16px/22px var(--font-ui); } .st96-map h3 small { margin-left: 4px; font-size: 14px; font-weight: 400; color: var(--ov-mid); }
+.st96-map ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.st96-map li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-top: 1px solid var(--ov-line); }
+.st96-map li > span { flex: 1; min-width: 0; } .st96-map li b { display: block; font-size: 15px; font-weight: 500; line-height: 21px; } .st96-map li small { display: block; font-size: 13.5px; line-height: 19px; color: var(--ov-mid); } .st96-map li u { margin-right: 8px; text-decoration: none; color: var(--ov-hi); }
+.st96-map li nav { flex: none; display: flex; gap: 6px; } .st96-map li a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--ov-line); color: var(--ov-hi); font-size: 14px; text-decoration: none; } .st96-map li a:hover { background: color-mix(in srgb, var(--ov-hi) 8%, transparent); }
+.st96-map li.is-here { margin: 0 -12px; padding-inline: 12px; border-radius: 10px; background: color-mix(in srgb, var(--sh-acc) 18%, transparent); }
+.st96-map li.is-red { margin: 0 -12px; padding-inline: 12px; border-radius: 10px; background: color-mix(in srgb, var(--sh-danger, red) 24%, transparent); }
+.st96-n em { flex: none; display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-size: 13.5px; } .st96-n em.is-not { color: var(--ov-mid); }
+@media (max-width: 767px) { .l85.st93 { gap: 8px; } .l85.st93 .st93-two a { min-width: 0; padding: 0 12px; } .st93-pick { flex: 0 1 auto; min-width: 0; } .st93-pick select { width: 100%; text-overflow: ellipsis; } .st96-b { flex: none; min-height: 40px; padding: 0 12px; font-size: 14px; } .st96-map > section { padding-inline: 16px; } .st96-map li { flex-wrap: wrap; gap: 8px; } .st96-map li > span { flex-basis: 100%; } .st96-map li.st96-n > span { flex-basis: 0; } .st96-map li a { min-height: 44px; padding: 0 18px; } }

@@ -174,8 +174,8 @@ const WEEKS = [4, 8, 12], words = n => `Last ${n} weeks`, LINE = [{ key: 'v', la
 function Leads({ today }) {
   const { mode, weeks, days, now } = useCampaign(), { wk, dl, chart, last } = useDeliveredPace(), { has } = useProducts(), [pick, setPick] = useState('worked'), [span, setSpan] = useState(8), by = leadGroups(today), m = monthsOf(by)
   const past = (chart.past || []).slice(-span), byDay = (chart.past || []).length < 2, data = byDay ? (chart.days || []).map(([d, v, ahead]) => ({ name: d, full: d, v: ahead ? 0 : v })) : past.map(([d, v]) => ({ name: d, full: `Week of ${d}`, v }))
-  const ways = [{ key: 'worked', label: 'Worked' }, has('leads') && { key: 'fresh', label: 'Came in' }, (mode === 'dialer' || mode === 'both') && { key: 'dialer', label: 'Calls and texts' }].filter(Boolean), view = ways.some(x => x.key === pick) ? pick : 'worked'
-  if (!today.leads.length && ways.length === 1) return null
+  const ways = [today.leads.length > 0 && { key: 'worked', label: 'Worked' }, has('leads') && { key: 'fresh', label: 'Came in' }, (mode === 'dialer' || mode === 'both') && { key: 'dialer', label: 'Calls and texts' }].filter(Boolean), view = ways.some(x => x.key === pick) ? pick : ways[0]?.key
+  if (!view) return null
   return (
     <Card className="nw-leadcard" aria-label="How your leads are going">
       <header className="nw-lead-h">

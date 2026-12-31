@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Check, Copy, Ear, Ellipsis, Pencil, Phone, PhoneOff, Send, ShieldOff, UserCheck } from 'lucide-react'
 import { useSampleActions, useSampleActivity, useSampleLeads } from '../data'
-import { Chip, Drawer, useNote } from '../kit'
+import { Drawer, useNote } from '../kit'
 import { SaleDrawer } from '../Sale1169'
 import { StageBlock } from '../Stages911'
 import { useTeamMessage, useLapse } from '../clientSaves'
@@ -12,7 +12,8 @@ import { leadOfClient } from '../m/appModel'
 import { targetOf } from '../../lib/deedstoneCall'
 import { formatPhone, telOf } from '../phoneMask'
 import { addDays } from '../../lib/clientCheck.js'
-import { day, dollars, short, storyOf } from './book.js'
+import { day, dollars, last12, short, storyOf } from './book.js'
+import { Months, Tag } from './bits'
 import { CallBtn } from './people'
 import { said, say, unsay } from './said'
 import { SERVICING } from './switches'
@@ -37,7 +38,7 @@ export default function Client() {
   ].filter(Boolean)
   return (
     <Page title={r.name} back={{ to: '/clients', label: 'Clients' }} className="nw-client"
-      tools={<><Chip tone={r.tone}>{r.label}</Chip>{rows.length > 0 && <Btn className="is-icon" aria-label={`More for ${r.who}`} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu({ at: beside(e, 'below') })} data-client-more><Ellipsis size={18} aria-hidden="true" /></Btn>}</>}
+      tools={<><Tag color={r.color}>{r.label}</Tag>{rows.length > 0 && <Btn className="is-icon" aria-label={`More for ${r.who}`} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu({ at: beside(e, 'below') })} data-client-more><Ellipsis size={18} aria-hidden="true" /></Btn>}</>}
       main={r.phone ? <CallBtn blue={!r.ended} name={r.name} target={targetOf('client', r.client || { id: r.id, client_first_name: r.who, client_last_name: '', client_phone: r.phone })} label={`Call ${r.who}`} /> : r.deal && <Btn blue icon={Phone} onClick={() => store.open({ deal: r.deal, box: 'phone' })} data-add-phone>Add a phone</Btn> }>
       <div className="nw-two">
         <div className="nw-stack">
@@ -88,7 +89,7 @@ function useMark(r) {
 }
 
 function InForce({ r, today }) {
-  const { store } = useDeals(), { mark, undo } = useMark(r), [form, setForm] = useState(false), [on, setOn] = useState(r.first || ''), note = useNote()
+  const months = last12(r, today), { store } = useDeals(), { mark, undo } = useMark(r), [form, setForm] = useState(false), [on, setOn] = useState(r.first || ''), note = useNote()
   const save = async e => {
     e.preventDefault(); if (!on) return
     if (r.deal) { const x = await store.approved(r.deal.id, on); if (x && x.ok === false) { note.bad(x.text || 'That didn’t save'); return } } else mark({ at: 'approved', on: today, first: on, need: 'done' })
@@ -96,6 +97,7 @@ function InForce({ r, today }) {
   }
   return (
     <Ask k="force" q="Is it in force?" a={r.force.line} more={r.force.more} tone={r.force.risk ? 'warn' : r.force.on ? 'good' : null} aside={undo}>
+      {months.length > 0 && <div className="nw-12-w"><Months list={months} /><span className="nw-mini">last 12 payments</span></div>}
       {r.waiting && !form && <Btn icon={Check} onClick={() => setForm(true)} data-approved>It’s approved</Btn>}
       {form && <form className="nw-inline" onSubmit={save}><label>First payment<input type="date" className="tp-input" value={on} min={addDays(today, -7)} onChange={e => setOn(e.target.value)} required autoFocus data-first-draft /></label><Btn type="submit">Save</Btn><button type="button" className="nw-link" onClick={() => setForm(false)}>Cancel</button></form>}
     </Ask>
@@ -148,7 +150,7 @@ function OldOne({ r }) {
 function Story({ r, today, act }) {
   const who = r.name.toLowerCase(), log = (act || []).filter(a => String(a.who || '').toLowerCase() === who && !/packet|hand-?off|review call|save call/i.test(a.text)).map(a => ({ on: /^\d{4}/.test(a.iso || '') ? a.iso.slice(0, 10) : today, text: a.text, at: a.at }))
   const all = storyOf(r, today, SERVICING ? log : [])
-  return <Card title="What happened">{all.length ? <ol className="tp-tl fx-tl ck-tl nw-story">{all.map((e, i) => <li key={i} className="done"><i /><div><b>{e.text}</b><small>{e.on === today ? 'Today' : day(e.on)}</small></div></li>)}</ol> : <p className="nw-quiet">Nothing yet.</p>}</Card>
+  return <Card title="What happened">{all.length ? <ol className="tp-tl fx-tl ck-tl nw-story">{all.map((e, i) => <li key={i} className="done"><i className={`nl-${e.color || 'gray'}`} /><div><b>{e.text}</b><small>{e.on === today ? 'Today' : day(e.on)}</small></div></li>)}</ol> : <p className="nw-quiet">Nothing yet.</p>}</Card>
 }
 
 const AppLink = ({ c, who, open, onClose, copy }) => {

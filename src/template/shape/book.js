@@ -84,14 +84,14 @@ function answers(f, said, today) {
 
 // Which tab it's in, the one word on it and the one line under the name.
 function stand(f, a) {
-  if (a.ended) return { tab: 'closed', tone: 'mute', label: 'Closed', why: `${a.ended}` }
-  if (a.missed) return { tab: 'needs', tone: 'warn', label: 'Needs you', why: `${short(a.missed.due)} payment didn’t go through` }
-  if (!a.need?.none && a.need) return { tab: 'needs', tone: 'warn', label: 'Needs you', why: `${f.carrier} needs a ${a.need.short}` }
-  if (['now', 'tried'].includes(a.old.state)) return { tab: 'needs', tone: 'warn', label: 'Needs you', why: `Cancel the old ${a.old.carrier} policy` }
-  if (a.pays.late) return { tab: 'needs', tone: 'warn', label: 'Needs you', why: `It hasn’t paid you yet. It was due ${short(a.pays.on)}` }
-  if (a.waiting) return { tab: 'waiting', tone: 'blue', label: 'Waiting', why: `${f.carrier} hasn’t approved it yet` }
-  if (a.coming) return { tab: 'waiting', tone: 'blue', label: 'Approved', why: f.first ? `Starts with the first payment, ${day(f.first)}` : 'Starts with the first payment' }
-  return { tab: 'force', tone: 'green', label: 'In force', why: null }
+  if (a.ended) return { tab: 'closed', tone: 'mute', label: 'Closed', color: 'gray', why: `${a.ended}` }
+  if (a.missed) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'red', why: `${short(a.missed.due)} payment didn’t go through` }
+  if (!a.need?.none && a.need) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'yellow', why: `${f.carrier} needs a ${a.need.short}` }
+  if (['now', 'tried'].includes(a.old.state)) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'orange', why: `Cancel the old ${a.old.carrier} policy` }
+  if (a.pays.late) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'blue', why: `It hasn’t paid you yet. It was due ${short(a.pays.on)}` }
+  if (a.waiting) return { tab: 'waiting', tone: 'blue', label: 'Waiting', color: 'yellow', why: `${f.carrier} hasn’t approved it yet` }
+  if (a.coming) return { tab: 'waiting', tone: 'blue', label: 'Approved', color: 'yellow', why: f.first ? `Starts with the first payment, ${day(f.first)}` : 'Starts with the first payment' }
+  return { tab: 'force', tone: 'green', label: 'In force', color: 'green', why: null }
 }
 
 const iso = s => { const m = /([A-Z][a-z]{2}) (\d+)/.exec(s || ''); return m ? `2026-${String(MONTHS.indexOf(m[1]) + 1).padStart(2, '0')}-${m[2].padStart(2, '0')}` : null }
@@ -125,16 +125,16 @@ export const bookTab = search => {
 
 // What happened on a policy, newest first: { on, text }. marks = what they answered today.
 export function storyOf(r, today, logged = []) {
-  const s = [], add = (on, text) => { if (on && text) s.push({ on, text }) }
-  add(r.sold, r.mine ? 'You added it to your clients' : 'You sold it')
-  add(r.on, `${r.carrier} approved it`)
-  if (r.first && r.first < today && !r.waiting && !r.mine) add(r.first, 'First payment went through')
-  if (r.pays.paid) add(r.pays.on, `It paid you ${dollars(r.pays.amt)}`)
-  if (r.client?.checked_through && !r.at && !r.never && r.client.checked_through > (r.first || '')) add(r.client.checked_through, 'You said the payment went through')
-  if (r.missed) add(r.missed.due, 'The payment didn’t go through')
+  const s = [], add = (on, text, color = 'gray') => { if (on && text) s.push({ on, text, color }) }
+  add(r.sold, r.mine ? 'You added it to your clients' : 'You sold it', 'green')
+  add(r.on, `${r.carrier} approved it`, 'green')
+  if (r.first && r.first < today && !r.waiting && !r.mine) add(r.first, 'First payment went through', 'green')
+  if (r.pays.paid) add(r.pays.on, `It paid you ${dollars(r.pays.amt)}`, 'green')
+  if (r.client?.checked_through && !r.at && !r.never && r.client.checked_through > (r.first || '')) add(r.client.checked_through, 'You said the payment went through', 'green')
+  if (r.missed) add(r.missed.due, 'The payment didn’t go through', 'red')
   if (r.ended && r.endedOn) add(r.endedOn, r.ended)
-  if (r.old.state === 'done') add(r.old.on || today, `The old ${r.old.carrier} policy was cancelled`)
-  if (r.old.state === 'tried') add(today, `You called ${r.old.carrier}. Nobody could help`)
+  if (r.old.state === 'done') add(r.old.on || today, `The old ${r.old.carrier} policy was cancelled`, 'green')
+  if (r.old.state === 'tried') add(today, `You called ${r.old.carrier}. Nobody could help`, 'orange')
   return [...s, ...logged].sort((a, b) => String(b.on).localeCompare(String(a.on)))
 }
 
@@ -143,4 +143,15 @@ export function payDays(rows, today) {
   const by = new Map()
   for (const r of rows) if (r.pays.amt && !r.pays.paid && r.pays.on && r.pays.on >= today && !r.ended) by.set(r.pays.on, [...(by.get(r.pays.on) || []), r])
   return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([on, l]) => ({ on, n: r2(l.reduce((t, r) => t + r.pays.amt, 0)), rows: l }))
+}
+
+// P1296 — is it still in force, month by month: 'paid' or 'missed' for each payment that was due, the newest last, at most 12. Nothing for a policy
+// that hasn't started, one they added themselves, or one that ended (we don't know which month was the last). The real portal has the answers for
+// the months since they turned Still on the books on, and what the bot reads from Eterna; before that it stays empty (numbers.js).
+export function last12(r, today) {
+  if (r.waiting || r.coming || r.ended || r.mine || !r.first) return []
+  const end = r.missed ? r.missed.due : r.check ? addDays(r.check.draft, -1) : today, d = Number(r.first.slice(8)), out = []
+  for (let y = Number(r.first.slice(0, 4)), m = Number(r.first.slice(5, 7)) - 1, k = 0; k < 240; k++, m === 11 ? (m = 0, y++) : m++) { const on = k ? draftIn(y, m, r.day || d) : r.first; if (on > end) break; out.push(r.missed && on === r.missed.due ? 'missed' : 'paid') }
+  if (r.missed && out.at(-1) !== 'missed') out.push('missed')
+  return out.slice(-12)
 }

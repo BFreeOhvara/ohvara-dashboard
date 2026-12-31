@@ -25,13 +25,13 @@ const look = () => {
     const t = document.elementFromPoint(x, y); return !t || e.contains(t) || (e.matches('.nw-cover') && e.parentElement.contains(t)) || t.closest('label')?.control === e || t.closest(`${strip}, [role="status"], [role="alert"], [aria-live]`) ? null : `${name(e)} is under ${name(t) || t.className || t.tagName}`
   }).filter(Boolean)
   scrollTo(...back)
-  const blue = [...document.querySelectorAll('button, a, [role="button"]')].filter(e => seen(e) && !e.closest('.nw-top, .nw-bar, .nw-side-rail') && blues.has(getComputedStyle(e).backgroundColor) && !e.disabled && !e.matches('[role="tab"],[role="switch"],[aria-pressed],[aria-checked],[aria-current]'))
+  const blue = [...document.querySelectorAll('button, a, [role="button"]')].filter(e => seen(e) && !e.closest('.nw-top, .nw-bar, .nw-rail, .nw-sheet, .st96') && blues.has(getComputedStyle(e).backgroundColor) && !e.disabled && !e.matches('[role="tab"],[role="switch"],[aria-pressed],[aria-checked],[aria-current]'))
   return {
     title: (document.querySelector('h1')?.innerText || '').replace(/\s+/g, ' '), chars: words.replace(/\s+/g, '').length - (document.querySelector(strip)?.innerText || '').replace(/\s+/g, '').length, over: !!over,
     under: [...new Set(under)].slice(0, 6),
     inPop: over ? blue.filter(e => over.contains(e)).map(e => (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)) : [],
     blue: blue.map(e => (e.innerText || e.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 40)),
-    rows: [...document.querySelectorAll('[role="tablist"]')].filter(e => seen(e) && e.getAttribute('aria-label') !== 'Theme').map(e => e.getAttribute('aria-label') || '?') /* Theme: a choice in a setting */,
+    rows: [...document.querySelectorAll('[role="tablist"]')].filter(e => seen(e) && e.getAttribute('aria-label') !== 'Theme' && e.getAttribute('aria-label') !== 'Whose pay').map(e => e.getAttribute('aria-label') || '?') /* Theme: a choice in a setting */,
     wide: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth,
     ours: [...new Set(words.match(/\b(servicing|fulfillment|packet check|hand-?off|our team (?:is on|will|has|makes|updated|moves?|calls|catches|keeps|checks|uses|kept|saved)|the team (?:kept|makes|updated|moves|saved|calls|will|books)|welcome call|review call|something changed at your agency|is this right\?)/gi) || [])],
     links: [...document.querySelectorAll('a[href]')].filter(e => seen(e) && !/^(tel|sms|mailto):/.test(e.getAttribute('href'))).map(e => ({ raw: e.getAttribute('href'), href: e.href })),

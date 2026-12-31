@@ -6,3 +6,11 @@ export const STATUS = { ringing: 'green', hot: 'red', live: 'blue', asked: 'red'
 // The shell's own words for a color, for the lines that still say it that way.
 const OLD = { warn: 'orange', blue: 'blue', teal: 'yellow', green: 'green', mute: 'gray', rose: 'red', violet: 'purple' }
 export const colorOf = t => (COLORS.includes(t) ? t : STATUS[t] || OLD[t] || 'gray')
+// How far somebody is: four parts, each with the steps of the tracker that are in it. Waiting is yellow and booked is blue here too.
+export const WAY = [
+  ['study', 'Studying', 'gray', ['applied', 'call', 'studying']],
+  ['test', 'Test and fingerprints', 'blue', ['exam', 'passed', 'npn']],
+  ['contract', 'Contracting', 'yellow', ['contracting', 'academy', 'signoff']],
+  ['sell', 'Selling', 'green', ['selling']],
+]
+export const wayOf = p => (p.leader ? 3 : Math.max(0, WAY.findIndex(w => w[3].includes(p.step))))

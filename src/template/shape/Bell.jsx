@@ -38,7 +38,7 @@ export default function Bell({ open, onClose, rings, names }) {
               </button></li>)))}</ul>
           </section>)
       })}
-      <Link to="/activity" className="nw-all" onClick={shut}><History size={16} aria-hidden="true" /><span className="tp-grow">Everything that happened</span></Link>
+      <Link to="/activity" className="nw-all" onClick={shut}><History size={16} aria-hidden="true" /><span className="tp-grow">Activity<small>Everything that happened, day by day</small></span></Link>
     </Drawer>
   )
 }

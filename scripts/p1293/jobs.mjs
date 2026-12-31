@@ -13,17 +13,17 @@ const JOBS = [
   ['Start calling', AGENT, `[...document.querySelectorAll('button')].some(b => b.getClientRects().length && /^Stop dialing$/.test(b.textContent.trim()))`,
     [/^Dialer$/, /^Start dialing/], [/Dialer hours left/, /^Start dialing/], ['[data-act=call]', '[data-start-calling]'], ['[data-act=call]', '[data-start-calling]']],
   ['Call back a hot lead', AGENT, title('/Calling your phone/'),
-    [/^Leads/, /^Hot leads/, /^Call$/], [/hot leads this week/, /^Call$/], ['[data-kind=hot] .nw-row-e button'], ['[data-kind=hot] .nw-row-e button']],
+    [/^Leads/, /^Hot leads/, /^Call$/], [/hot leads this week/, /^Call$/], [/^Call (?!Ohvara)[A-Z]\w+/], [/^Call (?!Ohvara)[A-Z]\w+/]],
   ['Mark a sale', AGENT, title('/Submit a deal|Sold|Mark/') + ` || ${has('/Finish the deal/')}`,
-    [/^Mark result$/, /^Sold/], [/^Sold$/], [['point', '[data-mark]'], '[data-kind=result] [data-result=sold]'], ['[data-kind=result] [data-result=sold]']],
+    [/^Mark result$/, /^Sold/], [/^Sold$/], [['point', '[data-mark]'], '[data-result=sold]'], ['[data-result=sold]']],
   ['Submit a deal', AGENT, title('/Submit a deal/'), [/^Submit a deal$/], [/^Submit a deal$/], [/^Submit a deal$/], [/^Submit a deal$/]],
   ['See why a policy is stuck', AGENT, has('/Ann Lee/') + ` && ${has('/payment[^.]{0,40}(didn.t go through|missed)|missed[^.]{0,40}payment/i')}`,
     [/^Clients$/, /Ann Lee/], [/^Account/], [], []],
   ['See what next Friday pays', AGENT, `[...document.querySelectorAll('button')].some(b => b.getClientRects().length && /^\\w+day, .*: \\$[\\d,.]+ estimated/.test(b.getAttribute('aria-label') || ''))`,
-    [/^Pay$/], [/^Account/, /^Pay /], ['a[data-tab="pay"]'], [/^Pay$/]],
+    [/^Pay$/], [/^Account/, /^Pay /], [/^Pay$/], [/^(Pay|Next pay day)/]],
   ['Find an agent who’s off track', LEADER, title('/./') + ` && ${has('/Who’s handling/')} && ${has('/Off Track/i')}`,
-    [/^Team$/, /Off Track:/], [/^Account/, /^Team /, /Off Track:/], ['[data-team-card] .nw-cover'], ['[data-team-card] .nw-cover']],
-  ['Book somebody', AGENT, title('/Book a call/'), [/^Book a call$/], [/^Calendar$/, /^Book a call$/], [['point', '[data-act=create]'], '[data-row=book]'], ['[data-act=create]', '[data-row=book]']],
+    [/^Team$/, /Off Track:/], [/^Account/, /^Team /, /Off Track:/], [/^Open Tasha/], [/^Open Tasha/]],
+  ['Book somebody', AGENT, title('/Book a call/'), [/^Book a call$/], [/^Calendar$/, /^Book a call$/], [['point', '[data-act=create]'], /^Book a call/], [/^Menu$/, /^Book a call/]],
 ]
 const pick = src => {
   const vis = e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden', name = e => (e.getAttribute('aria-label') || e.innerText || '').replace(/\s+/g, ' ').trim()
@@ -64,7 +64,7 @@ async function oneClick(base, who, phone, done) {
   return hit
 }
 const only = process.env.JOB && new RegExp(process.env.JOB, 'i')
-for (const [job, who, done, a, b, c, d] of JOBS) {
+for (const [job, who, done, a, b, c, d] of process.env.FAR === '1' ? [] : JOBS) {
   if (only && !only.test(job)) continue
   const [wd, wp, nd, np] = await Promise.all([walk(WAS, who, false, false, a, done), b ? walk(WAS, who, true, false, b, done) : 'no way', walk(NOW, who, false, true, c, done), walk(NOW, who, true, true, d, done)])
   const row = { job, wd, wp, nd, np }; out.push(row)
@@ -77,9 +77,10 @@ for (const [job, who, done, a, b, c, d] of JOBS) {
   console.log(`${job.padEnd(32)} computer ${wd} → ${nd}   phone ${wp} → ${np}`)
 }
 // Anything daily is two clicks at most from anywhere: the same three, from pages that have nothing to do with them.
-const done = Object.fromEntries(JOBS.map(j => [j[0], j[2]])), home = 'a[data-tab="overview"]'
-const FAR = [['Start calling', ['[data-act=call]', '[data-start-calling]']], ['Mark a sale', [home, ['point', '[data-mark]'], '[data-kind=result] [data-result=sold]'], [home, '[data-kind=result] [data-result=sold]']], ['Submit a deal', [['point', '[data-act=create]'], '[data-row=deal]'], ['[data-act=create]', '[data-row=deal]']]]
-if (!only) for (const from of ['/settings', '/clients/sample-client-7', '/messages']) for (const phone of [false, true]) {
+const done = Object.fromEntries(JOBS.map(j => [j[0], j[2]])), home = '[data-tab=overview]'
+const FAR = [['Start calling', ['[data-act=call]', '[data-start-calling]']], ['Mark a sale', [home, ['point', '[data-mark]'], '[data-result=sold]'], [home, '[data-result=sold]']], ['Submit a deal', [['point', '[data-act=create]'], /^Submit a deal/], [/^Menu$/, /^Submit a deal/]]]
+const FROM = process.env.FAR === '0' ? [] : ['/settings', '/clients/sample-client-7', '/messages']
+if (!only) for (const from of FROM) for (const phone of [false, true]) {
   const got = await Promise.all(FAR.map(([job, desk, mob]) => walk(NOW, AGENT, phone, true, phone && mob ? mob : desk, done[job], from)))
   got.forEach((n, i) => { if (typeof n !== 'number' || n > 2) bad.push(`${FAR[i][0]} from ${from}, ${phone ? 'phone' : 'computer'}: ${n}`) }); console.log(`from ${from.padEnd(26)} ${phone ? 'phone   ' : 'computer'} ${FAR.map(([job], i) => `${job} ${got[i]}`).join('   ')}`)
 }
