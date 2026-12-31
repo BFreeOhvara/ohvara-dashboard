@@ -1,6 +1,6 @@
 // P1248: policies that need saving, and when an old policy is safe to cancel.
 import { nameFor } from '../lib.mjs'
-import { SHEET, Size, addClient, boss, dayOf, go, gone, inDays, kept, must, phone, pick, read, sheet, sheetNow, shows, step, until, use } from './kit.mjs'
+import { SHEET, Size, addClient, boss, dayOf, go, gone, inDays, kept, must, oldPolicy, phone, pick, read, sheet, sheetNow, shows, step, until, use } from './kit.mjs'
 
 // ── policies that need saving ── they come from Eterna through a door, so the robot writes its own the way the door does.
 const row = id => `[data-saving-item="${id}"]`
@@ -104,7 +104,7 @@ async function sellOver(ctx, page, who, name, num) {
     await cs.locator('[data-sold-ap]').fill('1176')
     await pick(page, cs.locator('.tp-field', { hasText: 'Carrier' }).first().locator('button').first(), 'Transamerica', 'Transamerica')
     await cs.locator('[data-sold-draft]').fill(dayOf(inDays(10)))
-    await cs.getByText('Approved', { exact: true }).click()
+    await cs.getByText('Approved', { exact: true }).click(); await oldPolicy(page, cs, true)
     await cs.locator('[data-sold-save]').click()
     await shows(page, '.cs [data-sold-done="approved"]', 'it never said it was sold')
     await shows(page, '.cs [data-old="wait"]', 'the sale says nothing about the old policy')

@@ -35,7 +35,8 @@
 .o81-time { display: flex; flex-direction: column; gap: 10px; transition: opacity .15s; } .o81-time.is-wait { opacity: .55; }
 .o81 .sd-line { align-items: center; } .o81 .sd-line > span, .o81-when > span { flex: 1; min-width: 0; }
 :is(.o81, .o81-when) small { display: block; font-size: 13px; color: var(--ov-mid); }
-:is(.o81, .o81-when) .fx-pillbtn { flex: none; min-height: 44px; padding: 0 14px; }
+.o81-change { flex: none; min-height: 44px; padding: 0 6px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ov-hi); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.o81-change:focus-visible { outline: 2px solid var(--ov-hi); outline-offset: 2px; border-radius: 10px; } .o50-quiet a[data-old-tel] { display: inline-block; padding: 13px 0; margin: -13px 0; }
 .o81-when { display: flex; align-items: center; gap: 9px; font-size: 14.5px; line-height: 1.4; } .o81-when > svg { flex: none; color: var(--ov-mid); }
 .o81-pick { display: flex; flex-direction: column; gap: 10px; }
 .o81-tell { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; } .o81-tell .tp-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; text-decoration: none; }

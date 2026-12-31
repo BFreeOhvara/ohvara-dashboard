@@ -1,5 +1,5 @@
 // P1248: call sheets, the quick log, booking a call and marking a result.
-import { SHEET, Size, addClient, addLead, go, gone, inDays, kept, leadNow, must, near, no, phone, pick, read, sheet, sheetNow, shows, small, step, until, use, words, worker } from './kit.mjs'
+import { SHEET, Size, addClient, addLead, dayOf, go, gone, inDays, kept, leadNow, must, near, no, oldPolicy, phone, pick, read, sheet, sheetNow, shows, small, step, until, use, words, worker } from './kit.mjs'
 import { sql } from '../lib.mjs'
 
 const typed = p => p.slice(2)   // +15125550101 -> 5125550101
@@ -18,7 +18,7 @@ const sold = { area: 'leads', does: 'fills in a call sheet, marks it Sold and fi
       await cs.locator('[data-sold-number]').fill(num)
       await cs.locator('[data-sold-draft]').fill(inDays(10).slice(0, 10))
       await cs.getByText('Approved', { exact: true }).click()
-      await cs.locator('[data-sold-save]').click()
+      await oldPolicy(page, cs, false); await cs.locator('[data-sold-save]').click()
       await shows(page, '.cs [data-sold-done="approved"]', 'it never said it was sold')
       const s = await kept('the sheet marked Sold', () => sheetNow(ctx, id), r => r.status === 'sold')
       must(s.lead_id, 'the sheet is Sold but made no lead'); must(s.policy_id, 'the sheet is Sold but made no client')
@@ -191,7 +191,7 @@ const deal = { area: 'leads', does: 'submits a deal that waits on the carrier, t
       await page.locator('[data-submit-deal]:visible').first().click()
       await page.locator('[data-deal="first"]').fill('Robot'); await page.locator('[data-deal="last"]').fill(last); await page.locator('[data-deal="ap"]').fill(String(ap))
       await pick(page, page.locator('.sd .tp-field', { hasText: 'Carrier' }).locator('button').first(), 'Transamerica', 'Transamerica')
-      await page.locator('.sd-seg').getByText('Waiting on the carrier').click(); await page.locator('[data-deal-send]').click()
+      await page.locator('.sd-seg').getByText('Waiting on the carrier').click(); await oldPolicy(page, page.locator('[data-deal-form]'), false); await page.locator('[data-deal-send]').click()
       await shows(page, '[data-deal-sent="waiting"]', 'it never said the deal was saved')
       const [d] = await kept('the deal', mine, r => r.length === 1); must(d.status === 'waiting' && !(await sales()).length, 'a deal that waits on the carrier already counts')
     })
@@ -206,4 +206,37 @@ const deal = { area: 'leads', does: 'submits a deal that waits on the carrier, t
   })
 } }
 
-export const jobs = { deal, sold, notsold, quicklog, bookempty, book, bookclient, booknohours, result, resultnohours }
+// P1281: the old policy question at the sale, and the call it puts on their calendar.
+const oldcall = { area: 'leads', does: 'says a new sale has an old policy to cancel, finds the call on their calendar, says not yet, and takes it off', async run(ctx, wide) {
+  const who = await worker(ctx), first = `Old${Size(wide)}${Date.now() % 1e4}`
+  await sql(`update profiles set has_servicing = false where id = '${who.id}';
+    insert into deal_teams (team_id, form_on, form_at) select agent_team_of('${who.id}'), true, now() on conflict (team_id) do update set form_on = true, form_at = coalesce(deal_teams.form_at, now());
+    insert into old_call_teams (team_id, is_on) select agent_team_of('${who.id}'), true on conflict (team_id) do update set is_on = true`)
+  const row = () => read(ctx.db.from('old_policies').select('id, old_car, best, moves, want_call').eq('agent_id', who.id).eq('first', first), 'old policy')
+  const calls = () => read(ctx.db.from('agent_calendar_calls').select('at, old_id, who').eq('agent_id', who.id).ilike('who', `${first}%`).is('cancelled_at', null), 'calls')
+  await use(ctx, 'oldcall', who, { wide, allow: [{ rpc: ['deal_submit', 'old_policy_act'] }], path: '/agent' }, async page => {
+    let was
+    await step(page, 'said a new sale has an old policy to cancel', async () => {
+      await page.locator('[data-submit-deal]:visible').first().click(); const form = page.locator('[data-deal-form]')
+      await page.locator('[data-deal="first"]').fill(first); await page.locator('[data-deal="last"]').fill('Robot'); await page.locator('[data-deal="phone"]').fill(`512555${String(1000 + Date.now() % 9000)}`); await page.locator('[data-deal="ap"]').fill('1200')
+      await pick(page, form.locator('.tp-field', { hasText: 'Carrier' }).locator('button').first(), 'Transamerica', 'Transamerica')
+      await form.locator('.sd-seg').getByText('Approved', { exact: true }).click(); await form.locator('[data-deal="draft"]').fill(dayOf(inDays(10)))
+      must(await oldPolicy(page, form, true), 'the form never asked about an old policy')
+      await pick(page, form.locator('[data-old-ask] .tp-field', { hasText: 'Who is the old policy with' }).locator('button').first(), 'Mutual of Omaha', 'Mutual of Omaha')
+      await shows(page, '[data-old-line="booked"]', 'the time of the call never showed before saving'); await page.locator('[data-deal-send]').click()
+      await shows(page, '[data-sent-old] [data-old-booked]', 'it never said when the call is')
+      const [o] = await kept('the old policy', row, r => r.length === 1 && r[0].want_call); must(o.old_car === 'Mutual of Omaha' && o.best === 'afternoon', 'the old policy has the wrong carrier or time')
+      const [c] = await kept('the call', calls, r => r.length === 1); must(Date.parse(c.at) > Date.now() + 10 * 864e5, 'the call is before the first payment'); was = c.at
+    })
+    const [{ id }] = await row(), card = page.locator(`[data-old-drawer] [data-old-id="${id}"]`)
+    await step(page, 'opened that call after a refresh', async () => { await go(page, `/agent/calendar?oldcall=${id}`); await until(page, 'the call never opened its card', () => card.isVisible(), 12e3) })
+    await step(page, 'moved it to another time', async () => {
+      await card.locator('[data-old-move]').click(); await shows(page, '[data-old-drawer] [data-old-pick]', 'the times never showed')
+      await card.locator('[data-old-pick] [role="radio"]').nth(1).click(); await pick(page, card.locator('[data-old-pick] button[aria-haspopup="listbox"]').first()); await card.locator('[data-old-pick-save]').click()
+      await kept('the new time', calls, r => r.length === 1 && r[0].at !== was)
+    })
+    await step(page, 'took it off their calendar', async () => { await card.locator('[data-old-more]').click(); await card.locator('[data-old-off]').click(); await kept('that it\'s off', calls, r => !r.length) })
+  })
+} }
+
+export const jobs = { deal, oldcall, sold, notsold, quicklog, bookempty, book, bookclient, booknohours, result, resultnohours }

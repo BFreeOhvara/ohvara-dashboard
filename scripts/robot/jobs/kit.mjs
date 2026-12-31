@@ -112,6 +112,13 @@ export const worker = ctx => crew(ctx, 'full', 'worker')
 export const boss = ctx => crew(ctx, 'leader', 'boss')
 
 // ── the call sheet ── several jobs start from one
+// P1281: a sale asks "Do they have an old policy to cancel?" wherever it's on for them. best: also when to call them, unless it's already known.
+export async function oldPolicy(page, form, yes) {
+  const ask = form.locator('[data-old-ask]'); if (!await ask.count()) return false
+  const q = ask.getByRole('radio', { name: yes ? 'Yes' : 'No', exact: true }); if (await q.count()) await q.click()
+  if (yes) await ask.getByRole('radio', { name: 'Afternoon', exact: true }).click()
+  return true
+}
 export const SHEET = { rpc: ['call_sheet_save', 'call_sheet_sold', 'call_sheet_not_sold'] }
 const ten = p => p.slice(2)   // +15125550101 -> 5125550101, the way someone types it
 // Opens New call and fills in the start of a sheet: name, phone, reason, birth date, state. fill: more, before it checks it was saved.

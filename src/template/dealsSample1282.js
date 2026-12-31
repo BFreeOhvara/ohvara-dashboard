@@ -24,7 +24,7 @@ function sampleApi() {
   const put = d => { rows = [d, ...rows.filter(x => x.id !== d.id)]; return out(d) }
   return {
     list: async () => ({ on: q.get('deals') !== 'off' && ['deals', 'teammember', 'agency'].some(k => q.has(k)),   // like the real one: only on a team it's on for
-      name: NAME, team: !alone, servicing: false, old_on: q.get('oldask') !== 'off', discord: !alone, whatsapp: wa, deals: rows.map(d => out(now(d))), sheets: [] }),
+      name: NAME, team: !alone, servicing: false, old_on: q.get('oldq') !== 'off', discord: !alone, whatsapp: wa, deals: rows.map(d => out(now(d))), sheets: [] }),
     get: async id => out(one(id)),
     submit: async (id, p) => { await wait(); const had = rows.find(x => x.id === id); if (had) return { ...out(had), again: true }; const d = { ...p, id, created_at: new Date().toISOString() }; return withOld(p.approved ? posting(d) : { ...d, status: 'waiting', at: null, discord: 'waiting', whatsapp: wa ? 'waiting' : 'off' }, p.old) },
     approved: async (id, draft) => { await wait(); const d = one(id); return withOld(posting({ ...d, draft }), d.said) },

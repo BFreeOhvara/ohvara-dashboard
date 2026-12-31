@@ -75,7 +75,7 @@ export function OldAsk({ old, set, who = {}, draft = '', approved = true, bad = 
     const pick = change || (d.full && !old.at)
     return <>
       {at && <p className="sd-line" data-old-line="booked" aria-live="polite"><CalendarClock size={16} aria-hidden="true" /><When at={at} tz={d.tz} mine={mine} lead={`You call ${name || 'them'} `} />
-        <button type="button" className="fx-pillbtn" aria-expanded={change} onClick={() => setChange(c => !c)} data-old-change>Change</button></p>}
+        <button type="button" className="o81-change" aria-expanded={change} onClick={() => setChange(c => !c)} data-old-change>Change</button></p>}
       {d.full && !old.at && <p className="sd-line is-off" data-old-line="full"><CalendarClock size={16} aria-hidden="true" /><span>{PICK_WHY.full}</span></p>}
       {pick && <OldTimePick from={from} tz={d.tz} value={at} onPick={iso => set({ at: iso })} />}
       {!pick && <p className="sd-note">It goes on your calendar, three working days after the first payment. Until then they keep the old one.</p>}
@@ -123,7 +123,7 @@ export function CallOn({ x, step, busy, act, plain = false }) {
   const save = async () => { if (at && await act(x, 'pick', { at }, 'It’s on your calendar')) { setPick(false); setAt(null) } }
   return <>
     {x.call && <p className="o81-when" data-old-booked><CalendarClock size={16} aria-hidden="true" /><When at={x.call.at} tz={x.tz} mine={mine} lead={`You call ${x.first || 'them'} `} />
-      <button type="button" className="fx-pillbtn" disabled={busy} aria-expanded={pick} onClick={() => { setPick(v => !v); setAt(null) }} data-old-move>Change</button></p>}
+      <button type="button" className="o81-change" disabled={busy} aria-expanded={pick} onClick={() => { setPick(v => !v); setAt(null) }} data-old-move>Change</button></p>}
     {x.call && x.tel && <p className="o50-quiet">{x.first || 'Client'}: <a href={telOf(x.tel)} data-old-tel>{formatPhone(x.tel)}</a></p>}
     {step === 'pick' && <p className="o50-next" data-old-why={x.pick}>{PICK_WHY[x.pick]}</p>}
     {(open || plain) && <OldTimePick from={from} tz={x.tz} old={x.id} value={at} onPick={setAt}>

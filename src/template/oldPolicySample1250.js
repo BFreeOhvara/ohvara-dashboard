@@ -22,7 +22,8 @@ const fromSheets = () => {
   for (const s of Object.values(sampleSheets().get().sheets || {})) {
     if (s.status !== 'sold' || s.info?.replacing !== 'yes' || s.info?.old_plan !== 'cancel' || items.some(x => x.sheet === s.id && x.main)) continue
     const [first, ...rest] = String(s.info.name || '').trim().split(/\s+/)
-    items = [card(`s-${s.id}`, first, rest.join(' '), { sheet: s.id, car: s.sale?.carrier, old_car: s.info.old_carrier || null, old_num: s.info.old_number || null }), ...items]
+    const o = s.sale?.old, pay = s.sale?.approved && s.sale.draft ? s.sale.draft : null, at = o?.yes && pay ? o.at || cancelSlot({ day: workDays(pay, AFTER), now: new Date().toISOString(), best: o.best, tz: o.tz, agentTz: CT, week: null, appts: [] }) : null   // P1281
+    items = [card(`s-${s.id}`, first, rest.join(' '), { ...(o?.yes ? booked(at ? { id: `k-${s.id}`, at, moved: false, near: false, today: false } : null, { best: o.best, tz: o.tz || null, tel: s.info.phone, pay_on: pay }) : {}), sheet: s.id, car: s.sale?.carrier, old_car: s.info.old_carrier || null, old_num: s.info.old_number || null }), ...items]
   }
 }
 const seed = x => /^o\d/.test(x.id)

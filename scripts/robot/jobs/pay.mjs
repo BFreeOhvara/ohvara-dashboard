@@ -1,6 +1,6 @@
 // P1284: the Pay page, from a comp level to a deal with its number. The copy has no comp grid, so the job brings a made-up one for a carrier the
 // deal form offers. Every rate is invented. clean.sql takes it away again (source 'robot').
-import { Size, boss, go, kept, must, pick, read, shows, small, step, text, until, use } from './kit.mjs'
+import { Size, boss, go, kept, must, oldPolicy, pick, read, shows, small, step, text, until, use } from './kit.mjs'
 import { sql } from '../lib.mjs'
 
 const CARRIER = 'Transamerica', PRODUCT = 'Robot Ten'
@@ -25,7 +25,7 @@ const paynumber = { area: 'pay', does: 'picks their comp level, submits a deal w
       await page.locator('[data-deal="first"]').fill('Robot'); await page.locator('[data-deal="last"]').fill(last); await page.locator('[data-deal="ap"]').fill('1000')
       await pick(page, page.locator('.sd .tp-field', { hasText: 'Carrier' }).locator('button').first(), CARRIER, CARRIER)
       await shows(page, '[data-deal-products]', 'the products of that carrier never showed'); await pick(page, page.locator('[data-deal-products] button').first(), PRODUCT)
-      await page.locator('.sd-seg').getByText('Approved', { exact: true }).click(); await page.locator('#sd-form input[type="date"]').fill(today); await page.locator('[data-deal-send]').click()
+      await page.locator('.sd-seg').getByText('Approved', { exact: true }).click(); await page.locator('#sd-form input[type="date"]').fill(today); await oldPolicy(page, page.locator('[data-deal-form]'), false); await page.locator('[data-deal-send]').click()
       await shows(page, '[data-deal-sent]', 'it never said the deal was saved')
       const [d] = await kept('the deal', () => read(ctx.db.from('deals').select('product').eq('agent_id', who.id).eq('last', last), 'deals'), r => r.length === 1); must(d.product === PRODUCT, `the deal has "${d.product}", not the product they picked`)
     })
