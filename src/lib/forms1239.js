@@ -91,11 +91,18 @@ export const PROOF = {
   portal(p) { return { v: null, saw: [(p.carriers?.length || p.done?.eterna) && 'They’re in Eterna', p.done?.groups && 'They said they joined Discord'].filter(Boolean).join('. ') || 'Nothing on file yet' } },
   crm() { return { v: null, saw: 'Only you know' } },
 }
+// The same thing, also when its day reads one day apart: in the evening the door's clock (UTC) is a day ahead of the leader's own (P1300).
+const dayIn = s => /, ([A-Z][a-z]{2} \d{1,2})(?=\.|$)/.exec(s || '')?.[1]
+const sameSaw = (a, b) => {
+  const x = dayIn(a), y = dayIn(b), apart = Math.round(Math.abs(new Date(`${x}, 2025`) - new Date(`${y}, 2025`)) / 864e5)
+  return a === b || (!!x && !!y && a.replace(x, '') === b.replace(y, '') && (apart <= 1 || apart === 364))
+}
 // A leader's answer to one question. An "it's true" about something that has changed since is asked again.
 export const factKey = (form, k) => (form === 'upline' ? `up_${k}` : k)
 export function factOf(p, form, k, rules) {
   const a = p.forms?.facts?.[factKey(form, k)], proof = PROOF[k](p, rules)
-  return { ...proof, answer: a && (a.saw === proof.saw || !a.saw) ? a : null, old: a && a.saw && a.saw !== proof.saw ? a : null }
+  const same = a && (!a.saw || sameSaw(a.saw, proof.saw))
+  return { ...proof, answer: same ? a : null, old: a && !same ? a : null }
 }
 const LEADER_ASKS = { dialpad: ['dialpad', n => `Has ${n} asked for Dialpad in Eterna’s portal?`], contracts: ['contracts', n => `Has ${n} signed every carrier contract?`], academyDone: ['academy', n => `Did ${n} finish Eterna Academy?`] }
 

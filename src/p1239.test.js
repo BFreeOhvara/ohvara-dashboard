@@ -47,6 +47,14 @@ test('the leader’s own form asks every line, and a line is asked again when wh
   assert.equal(formState('upline', q, {}).state, 'ready'); assert.deepEqual(formState('upline', { ...q, info: { ...q.info, email: 'new@example.invalid' } }, {}).asks.map(a => a.k), ['details'])
   assert.equal(needsLeader([p], {})[0].kind, 'ask')
 })
+test('in the evening the door’s clock is a day ahead of the leader’s, and it’s still the same certificate (P1300)', () => {
+  const at = '2027-01-01T05:09:00Z', day = n => new Date(Date.parse(at) + n * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const p = person({ done: { academy_exam: { by: 'Nate Lead' } }, files: [{ id: 'f1', kind: 'Academy certificate', at }], forms: { ...person().forms, oks: oks('upline') } })
+  const facts = Object.fromEntries(formState('upline', p, {}).asks.map(a => [`up_${a.k}`, { v: 'Yes', saw: a.saw }]))
+  const said = n => formState('upline', { ...p, forms: { ...p.forms, facts: { ...facts, up_academy: { v: 'Yes', saw: `Certificate on file, ${day(n)}` } } } }, {})
+  for (const n of [-1, 0, 1]) assert.equal(said(n).state, 'ready', day(n))
+  assert.deepEqual(said(-3).asks.map(a => a.k), ['academy'])
+})
 test('the page is read back before anyone sees it', () => {
   const a = fillIn('orientation', person(), {}).answers, good = a.map(x => ({ field: x.label, value: x.how === 'file' ? 'certificate.pdf' : x.value }))
   assert.deepEqual(readBack(a, good, '2026-12-27'), []); assert.deepEqual(readBack(a, good.map(x => (x.field === 'NPN' ? { ...x, value: '20010098' } : x)), '2026-12-27'), ['NPN']); assert.equal(readBack(a, null, '2026-12-27').length, a.length)

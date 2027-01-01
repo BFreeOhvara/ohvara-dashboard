@@ -112,7 +112,8 @@ const marcus = { area: 'recruits', does: 'gets in from the email, checks in, fil
       await tab(page, 'info'); await group(page, 'live', 'Where you live')
       await save('city', 'Tulsa'); await pick(page, page.locator('[data-group="live"] .tp-field', { hasText: 'State' }).locator('button').first(), 'Oklahoma', 'Oklahoma')
       await kept('where they live', () => portalNow(ctx, who), p => p.info?.city === 'Tulsa' && p.info.state === 'Oklahoma')
-      await page.locator('[data-group="live"] .r46-next').click(); await shows(page, '[data-group="reach"]', 'Next never opened "How to reach you"')
+      const on = () => page.locator('[data-group="live"] .r46-next').click(); await on(); await shows(page, '[data-group="live"] .r46-err', 'Next went on with an empty street')   // P1300: a later step needs it
+      await save('street', '1 Elm St'); await save('zip', '74103'); await on(); await shows(page, '[data-group="reach"]', 'Next never opened "How to reach you"')
       await save('phone', num.slice(2)); await save('email', who.email)
       await kept('how to reach them', () => portalNow(ctx, who), p => p.info.phone?.replace(/\D/g, '').endsWith(num.slice(2)) && p.info.email === who.email)
     })
@@ -123,7 +124,7 @@ const marcus = { area: 'recruits', does: 'gets in from the email, checks in, fil
     await step(page, 'tapped I need help', async () => {
       await go(page, '/recruit'); await page.locator('[data-help]:visible').first().click()
       await page.getByRole('radio', { name: 'I can’t get into the course' }).click(); await page.locator('[data-help-send]').click()
-      await words(page, /Sent to Robot/, 'it never said it was sent')
+      await words(page, /Robot has it/, 'it never said who has it'); await page.locator('[data-help-done]').click(); await shows(page, '[data-stuck]', 'it doesn\'t stay on top of their page')   // P1300
       await kept('that they need help', () => personNow(ctx, who), p => /I can’t get into the course/.test(p.blocker?.note))
     })
   })
