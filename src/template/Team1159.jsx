@@ -308,7 +308,7 @@ function TeamBody({ page, phone, admin = false, extra = null }) {
         <div className="t65-drawer" data-settings-drawer>
           <h3 className="tm-h3">Team calling</h3>
           <LiveCalls api={api} />
-          {tr.on && tr.data && <GearRows onPick={setDrawer} eterna={admin && !!tr.api?.door} book={admin && !!tr.api?.book} forms={admin && !!tr.api?.formsAdmin} />}
+          {tr.on && tr.data && <GearRows onPick={setDrawer} eterna={admin && !!tr.api?.door} book={admin && !!tr.api?.book} forms={admin && !!tr.api?.formsAdmin} need={tr.data.paths && tr.api?.need ? tr.data.rules || {} : null} />}
         </div>
       </Drawer>
       <AgentSheets sheet={drawer} setSheet={setDrawer} tr={tr} ll={ll} api={api} real={page.real} admin={admin} />

@@ -78,8 +78,28 @@ const stepApi = db => ({
   addFile: (kind, file) => sendFile(db, (...a) => fetch(...a), { action: 'next_file_new', kind }, file, 'next_file_done'),
 })
 
+// P1300: the way to the first sale, for somebody licensed on a team (migration 419): their own steps, saved like a recruit's.
+export const STEP_MOVED = 'ohvara:step-moved' // the card and the bell ask the same question: answered in one, gone from the other
+const wayApi = db => ({
+  home: () => rpc(db, 'my_way'),
+  save: change => rpc(db, 'my_way_save', { p_change: change, p_tz: zone() }),
+  addFile: (kind, file) => sendFile(db, (...a) => fetch(...a), { action: 'next_file_new', kind }, file, 'next_file_done'),
+  openFile: id => invoke(db, 'recruit-path', { action: 'back_file', id }).then(d => d.url),
+  resend: () => invoke(db, 'account-email', { action: 'resend' }),
+})
+
+// P1300: what waits for a leader, and the answers new people always ask for (migration 419). Everything else on the page reads again after a save.
+const turnsApi = db => ({
+  home: () => rpc(db, 'my_turns'),
+  seen: (id, key) => rpc(db, 'turn_seen', { p_person: id, p_key: key }).then(moved),
+  answer: (id, key, text) => rpc(db, 'turn_answer', { p_person: id, p_key: key, p_text: text || null }).then(moved),
+  who: (id, yes) => rpc(db, 'turn_who', { p_person: id, p_yes: yes === true }).then(moved),
+  done: (id, key) => rpc(db, 'team_tracker_change', { p_id: id, p_change: { done: key } }).then(moved),
+  undo: (id, key) => rpc(db, 'team_tracker_change', { p_id: id, p_change: { undo: key } }).then(moved),
+})
+
 export const teamApi = db => ({
-  step: stepApi(db),
+  step: stepApi(db), way: wayApi(db), turns: turnsApi(db),
   athena: athenaApi(db), asks: asksApi(db),
   // P1224: the admin's test team (migration 361)
   testTeam: { home: () => rpc(db, 'admin_test_team'), reset: () => rpc(db, 'admin_test_team_reset'), answer: () => rpc(db, 'admin_test_team_answer') },
@@ -160,6 +180,7 @@ export const teamApi = db => ({
     linkSet: ({ on = null, reset = false } = {}) => rpc(db, 'leader_link_set', { p_on: on, p_reset: reset === true }),
     linkCall: (id, cancel) => rpc(db, 'leader_link_call', { p_call: id, p_cancel: cancel === true }),
     rules: r => rpc(db, 'team_tracker_rules', { p_rules: r }),
+    need: r => rpc(db, 'team_need_rules', { p: r }), // P1300: What new people need
     // P1245: agents update themselves (migration 390). Only where it's on: d.own.
     own: { nudge: id => rpc(db, 'team_own_nudge', { p_id: id }), confirm: (id, key) => rpc(db, 'team_own_confirm', { p_id: id, p_key: key }), rules: r => rpc(db, 'team_own_rules', { p: r }) },
     // P1246: the recruit portal (migration 378, recruit-path). Shown only where the team has it on.

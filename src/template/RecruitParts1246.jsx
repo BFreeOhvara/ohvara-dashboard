@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Check, Copy, FileText, Lock, Mail, Phone, Plus, Trash2, Upload, X } from 'lucide-react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Check, Copy, FileText, Lock, Mail, Phone, Plus, Trash2, Upload, X } from 'lucide-react'
 import { Avatar, Drawer, Field, useNote } from './kit'
 import { Select } from './Select'
 import { BottomSheet } from './m/AppKit'
@@ -8,20 +8,27 @@ import { STATE_OPTIONS, timeOptions } from './selectOptions'
 import { dayList } from './days1244.js'
 import { ago } from '../lib/team1120'
 import { dayDate, stepIndex } from '../lib/tracker1223.js'
-import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, hasNpn, lastMonths, lastWord, listItem, liveSessions, messageReady, oldContracts, releaseWord } from '../lib/path1234.js'
-import { SAID, accessOf, checkedToday, canStart, planDay, planRules, streakOf, todayWords, twoWeeks } from '../lib/plan1246.js'
+import { CHAPTERS, FILE_KINDS, RECORDINGS, RELEASE, TERMINATION, agreeWords, bringList, chaptersDone, dayTime, firstName, groupMessage, hasNpn, insuranceMail, lastMonths, lastWord, listItem, liveSessions, messageReady, oldContracts, releaseWord } from '../lib/path1234.js'
+import { SAID, accessOf, checkedToday, canStart, planDay, planRules, todayWords, twoWeeks } from '../lib/plan1246.js'
+import { needsFor } from '../lib/need1300.js'
+import { MUST, infoScreens, openScreens, screenWords } from '../lib/way1300.js'
 import { sure } from '../lib/licensed1278.js'
-import { filledBy, useRecruit } from './recruitCtx1246.js'
+import { GROUPS, filledBy, firstScreen, screenNo, telOf, upAlready, useRecruit, whoHas } from './recruitCtx1246.js'
 import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
 import { doneForThem } from '../lib/forms1239.js'
 import { DoneForYou, SentForYou, TheirForms } from './RecruitForms1239'
+import { Answer, Carriers, MyMail, NeedLinks, Out, PickStates, StuckNow, Turn } from './Parts1300'
 import './recruit1246.css'
 
 // P1246 — what the desktop and the phone build of the recruit portal share: the one thing to do, a step, the questions and
 // the sheets. The layouts are each their own (Recruit1246.jsx, m/MRecruit1246.jsx).
 // me = the recruit. by = the leader's first name while a leader has it open; everything they fill in carries it, and signing,
 // agreeing and sharing stay his.
-const HELP = ['I can’t get into the course', 'A chapter isn’t making sense', 'No test dates near me', 'Money is tight right now', 'I ran out of time this week', 'Something else']
+const ELSE = 'Something else'
+const HELP = ['I can’t get into the course', 'A chapter isn’t making sense', 'No test dates near me', 'Money is tight right now', 'I ran out of time this week', ELSE]
+// P1300: somebody with a license has other things in the way.
+const helpFor = (me, rules) => (me.path !== 'licensed' && !me.way ? HELP : rules?.eterna === false ? ['I can’t find the email about a contract', 'A carrier said no', 'I don’t know what to do next', 'I ran out of time this week', ELSE]
+  : ['I can’t find the email from Eterna or SureLC', 'I can’t get into Eterna or the Academy', 'A carrier said no', 'I don’t know what to do next', 'I ran out of time this week', ELSE])
 const ONLY_THEM = ['contracts', 'expectations', 'old_contracts'] // signing
 
 export function Sheet({ open, onClose, title, sub, children, footer }) {
@@ -29,17 +36,16 @@ export function Sheet({ open, onClose, title, sub, children, footer }) {
   if (!phone) return <Drawer open={open} onClose={onClose} title={title} sub={sub} footer={footer}>{children}</Drawer>
   return <BottomSheet open={open} onClose={onClose} label={title}><div className="r46-sheet"><h2>{title}</h2>{sub && <p className="r46-q">{sub}</p>}{children}{footer && <div className="r46-sheet-f">{footer}</div>}</div></BottomSheet>
 }
-const Out = ({ href, children, className, onClick, ...p }) => <a className={className} href={href} target="_blank" rel="noopener noreferrer" onClick={onClick} {...p}>{children}<ArrowUpRight size={17} aria-hidden="true" /></a>
 
 // ── The one thing ──────────────────────────────────────────────────────────────────────────────────────────────────
 // The only place on the Today screen that says what to do.
-export function Now() {
+export function Now({ last = null }) { // last (P1300) = said in place of today's step: the agent's first call and first sale
   const c = useRecruit()
   // P1245: what the email or the leader's list is waiting on goes first, unless it's the very thing the page already asks.
   const ask = !c.by && c.own?.ask, same = ask && c.t.kind === 'result' && ask.kind === 'result'
   return <>{!c.by && c.own?.last && <div className="r46-undo"><OwnSaved said={c.own.last.said} onUndo={() => c.save({ own_undo: c.own.last.key }, 'Put back')} /></div>}
-    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}
-    {ask && !same ? <One kicker="Quick question" title={ask.text} kind="ask"><OwnAnswers key={ask.key} answers={ask.answers} first={c.pick} onPick={pick => c.save({ own: { key: ask.key, pick } })} /></One> : <Today />}</>
+    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}<Answer /><StuckNow /><MyMail />
+    {ask && !same ? <One kicker="Quick question" title={ask.text} kind="ask"><OwnAnswers key={ask.key} answers={ask.answers} first={c.pick} onPick={pick => c.save({ own: { key: ask.key, pick } })} /></One> : last || <Today />}</>
 }
 function Today() {
   const c = useRecruit(), { me, t } = c
@@ -48,26 +54,31 @@ function Today() {
   const w = todayWords(me, t, c.rules), n = t.next
   const said = checkedToday(me)
   const dayN = planDay(me), of = planRules(c.rules, me).days
-  const day = dayN && dayN <= of ? `Day ${dayN} of ${of}` : null
+  const day = dayN && dayN <= of ? `Day ${dayN} of ${of}` : null, big = !c.small, got = said?.said === 'finished'
   const course = (label = 'Open my course', main = true) => <Out className={main ? 'r46-go' : 'r46-alt'} href={c.course} onClick={() => setWent(true)} data-open-course>{label}</Out>
 
   if (t.kind === 'course' && !w.resting) return <One kicker={went ? 'Welcome back' : day} title={went ? 'How far did you get?' : w.title} line={went ? null : w.line} more={went ? null : w.time} kind="course">
     {went ? <CheckIn went onAgain={() => setWent(false)} /> : <>{course()}<CheckIn />{t.early && <Also list={[t.early]} word="Book it" />}</>}
   </One>
   if (t.kind === 'course') return <One done kicker={day} title={w.title} line={w.line} kind="rest">{course('Keep going', false)}<Streak />{t.early && <Also list={[t.early]} word="Book it" />}</One>
-  if (t.kind === 'practice') return <One done={!!said} kicker={dayTime(t.at)} title={said ? 'Practice exam done' : w.title} line={said ? `${t.left} ${t.left === 1 ? 'day' : 'days'} to your test. Another one tomorrow.` : w.line} more={said ? null : 'About an hour · in your XCEL course'} kind="practice">
-    {course(said ? 'Take another' : 'Open my course', !said)}{said ? <Streak /> : <Answers list={[['finished', 'I took one'], ['still', 'Not today'], ['stuck', 'I’m stuck']]} onSay={c.say} />}</One>
+  // P1300: "Not today" is an answer, not a practice exam: it stays open, and it doesn't count as a day.
+  if (t.kind === 'practice') return <One done={got} kicker={dayTime(t.at)} title={got ? 'Practice exam done' : w.title} line={got ? `${t.left} ${t.left === 1 ? 'day' : 'days'} to your test. Another one tomorrow.` : w.line} more={got ? null : said?.said === 'still' ? 'Not today is fine. It’s here if you change your mind.' : 'About an hour · in your XCEL course'} kind="practice">
+    {course(got ? 'Take another' : 'Open my course', !got)}{got ? <Streak /> : <Answers list={[['finished', 'I took one'], ['still', 'Not today'], ['stuck', 'I’m stuck']]} onSay={c.say} />}</One>
   if (t.kind === 'testday') return <One kicker={dayTime(t.at)} title={w.title} line="You’re ready. Bring these:" kind="testday"><ul className="r46-bring">{bringList(me.st).map(b => <li key={b}><Check size={15} aria-hidden="true" />{b}</li>)}</ul></One>
   if (t.kind === 'result') return <One kicker={dayTime(t.at)} title={w.title} line={w.line} kind="result"><div className="r46-answers">
     <button type="button" className="is-main" onClick={() => c.save({ result: 'passed' }, 'You passed!')}>I passed</button><button type="button" onClick={() => c.save({ result: 'failed' }, `${me.leader} knows. Next is a new date.`)}>Not this time</button><button type="button" onClick={() => c.save({ result: 'no_show' }, 'Let’s get you a new date.')}>I didn’t take it</button></div></One>
   if (t.kind === 'wait') return <One kicker={c.where} title={w.title} line={w.line} kind="wait"><Also list={t.meanwhile} waiting />
     <button type="button" className="r46-text" onClick={() => setAsking(n)} data-have-npn>My license came back</button><Ask item={asking} onClose={() => setAsking(null)} /></One>
-  if (t.kind === 'leader') { const ready = messageReady(me, c.rules); return <One kicker={c.where} title={w.title} line={`${w.line} ${n.does || ''}`} kind="leader">{c.by ? <Act item={n} hero /> : !ready && !t.meanwhile.length && <p className="r46-calm">Nothing for you to do on this one.</p>}<Also list={t.meanwhile} waiting />{ready && <GroupMessage p={me} />}</One> }
-  if (t.kind === 'done') return <One done kicker="All 7 steps" title={w.title} line={w.line} kind="done"><GroupMessage p={me} /></One>
+  // P1300: a contract waits for their signature: first on the page, whatever step they're on. held = only a carrier can finish it.
+  if (t.kind === 'sign') return <One kicker={c.where} title={w.title} line={w.line} kind="sign"><Carriers only="sign" foot={false} /><Also list={t.meanwhile} waiting /></One>
+  if (t.kind === 'held') return <One kicker={c.where} title={w.title} line={w.line} kind="held"><Also list={t.meanwhile} waiting /></One>
+  if (t.kind === 'leader') { const ready = messageReady(me, c.rules); return <One kicker={c.where} title={w.title} line={`${w.line} ${n.does || ''}`} kind="leader">{c.by ? <Act item={n} hero /> : <>{!ready && !t.meanwhile.length && !n.links?.length && <p className="r46-calm">Nothing for you to do on this one.</p>}<NeedLinks i={n} first={big ? 'r46-go' : 'tp-primary fx-accent'} className={big ? 'r46-alt' : 'r46-soft'} /><Turn k={n.tk || n.key} quiet className={big ? 'r46-alt' : 'r46-soft'} /></>}<Also list={t.meanwhile} waiting />{ready && <GroupMessage p={me} />}</One> }
+  if (t.kind === 'done') return <One done kicker="Every step" title={w.title} line={w.line} kind="done"><Turn k="agent" quiet className="r46-alt" /><GroupMessage p={me} /></One>
   if (t.kind === 'out') return <One title="This portal is closed" line={`If you want to come back, message ${me.leader}.`} kind="out" />
   // Any other step.
-  const over = { info: ['Tell us about you', 'Three short questions. You only do this once.'], course_exam: ['Take the course exam', 'It’s in your XCEL course. Save the certificate when you pass.'], course_start: ['Start the course', 'It opens in a new tab. Come back here when you’re in.'] }[n.key]
-  return <One kicker={day && ['course_exam', 'exam_booked'].includes(n.key) ? `${day} · all 12 chapters done` : c.where} title={over?.[0] || w.title} line={over?.[1] || w.line} more={[w.late, n.ask].filter(Boolean).join(' ')} kind={n.key}><Act item={n} hero /><Src s={n.src} />{!me.dates.course_start && <HaveIt />}</One>
+  const over = { info: ['Tell us about you', screenWords(infoScreens(me).length)], course_exam: ['Take the course exam', 'It’s in your XCEL course. Save the certificate when you pass.'], course_start: ['Start the course', ['It opens in a new tab. Come back here when you’re in.', needsFor('course_start', c.rules).say].filter(Boolean).join(' ')] }[n.key]
+  const first = ['npn_issued', 'before'].includes(n.key) && me.path === 'licensed' && !me.agreed_at ? screenWords(openScreens(me).length) : null // P1300: what's ahead of somebody licensed on their first day
+  return <One kicker={day && ['course_exam', 'exam_booked'].includes(n.key) ? `${day} · all 12 chapters done` : c.where} title={over?.[0] || w.title} line={over?.[1] || w.line} more={[w.late, n.ask, first].filter(Boolean).join(' ')} kind={n.key}><Act item={n} hero /><Src s={n.src} />{t.meanwhile?.length > 0 && <Also list={t.meanwhile} word="Start" />}{!me.dates.course_start && me.path !== 'licensed' && <HaveIt />}</One>
 }
 // P1278: they made this account from an invite and their email isn't confirmed yet. It never stops them.
 function ConfirmMail({ to, send }) {
@@ -78,8 +89,9 @@ function ConfirmMail({ to, send }) {
 // P1278: "I already have my license", easy to find until the course starts (after that it's in My info): no course, straight to contracts. And back, until
 // there's an NPN. Their leader can do the same from here. can_say = the question is on for their team.
 function HaveIt() {
-  const { me, by, save } = useRecruit(), [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
+  const { me, by, save, agent } = useRecruit(), [open, setOpen] = useState(false), [busy, setBusy] = useState(false)
   const has = me.path === 'licensed', f = firstName(me.name), w = sure(!has)
+  if (agent) return null // an agent changes that in Settings
   if (!me.can_say || hasNpn(me) || (me.covered || []).includes('npn') || (!has && stepIndex(me.step) >= stepIndex('npn'))) return null
   const go = async () => { setBusy(true); const ok = await save({ licensed: !has }, has ? 'Saved. The course is back.' : 'Saved. No course, straight to contracts.'); setBusy(false); if (ok) setOpen(false) }
   return <><button type="button" className="r46-text" onClick={() => setOpen(true)} data-have-license={has ? 'no' : 'yes'}>{has ? by ? `${f} isn’t licensed yet` : 'I’m not licensed yet' : by ? `${f} already has a license` : 'I already have my license'}</button>
@@ -94,13 +106,15 @@ function Also({ list, waiting, word = 'Start' }) {
 }
 // Where a price comes from, and the day it was read.
 const Src = ({ s }) => (s ? <a className="r46-src" href={s.link} target="_blank" rel="noopener noreferrer">{s.word}</a> : null)
+// small (P1300) = on an agent's Overview: the same thing to do, in today's card instead of the big one.
 export function One({ kicker, title, line, more, children, kind, done }) {
+  if (useRecruit().small) return <div className="w13-one" data-one={kind}><small>{kind === 'ask' ? kicker : 'What’s next'}</small><h2>{title}</h2>{line && <p>{line}</p>}{more && <p>{more}</p>}<div className="w13-do">{children}</div></div>
   return <section className={`r46-one fx-tile is-fill is-${done ? 'green' : 'blue'}`} data-one={kind} aria-labelledby="r46-one">
     {kicker && <p className="r46-kick">{done && <Check size={15} aria-hidden="true" />}{kicker}</p>}<h2 id="r46-one">{title}</h2>{line && <p className="r46-line">{line}</p>}{more && <p className="r46-more">{more}</p>}
     <div className="r46-do">{children}</div></section>
 }
 const Answers = ({ list, onSay }) => <div className="r46-answers" role="group" aria-label="Check in">{list.map(([k, l], i) => <button key={k} type="button" className={i === 0 ? 'is-first' : ''} onClick={() => onSay(k)} data-say={k}>{l}</button>)}</div>
-function Streak() { const n = streakOf(useRecruit().me); return n > 1 ? <p className="r46-calm">{n} days in a row. See you tomorrow.</p> : <p className="r46-calm">See you tomorrow.</p> }
+function Streak() { const n = useRecruit().run; return n > 1 ? <p className="r46-calm">{n} days in a row. See you tomorrow.</p> : <p className="r46-calm">See you tomorrow.</p> }
 // Finished it / Still on it / I'm stuck. Their chapter is already picked; they can say they got further.
 function CheckIn({ went, onAgain }) {
   const c = useRecruit(), { me, t } = c
@@ -117,22 +131,27 @@ function CheckIn({ went, onAgain }) {
 
 // ── One step's button ──────────────────────────────────────────────────────────────────────────────────────────────
 export function Act({ item, hero }) {
-  const c = useRecruit(), [asking, setAsking] = useState(null)
-  const main = hero ? 'r46-go' : 'tp-primary fx-accent', alt = hero ? 'r46-alt' : 'r46-soft'
+  const c = useRecruit(), [asking, setAsking] = useState(null), big = hero && !c.small
+  const main = big ? 'r46-go' : 'tp-primary fx-accent', alt = big ? 'r46-alt' : 'r46-soft'
   if (c.by && ONLY_THEM.includes(item.key)) return <Theirs what="sign this" />
   if (item.who === 'leader' && c.by) { const link = listItem(item)?.link; return <>{link && <Out className={main} href={link}>Open the form</Out>}<button type="button" className={link ? alt : main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')} data-lead-done={item.key}>{item.key === 'cleared' ? `Clear ${firstName(c.me.name)} for calls` : 'Mark it done'}</button></> }
-  if (item.who === 'leader') return <p className="r46-calm">{c.me.leader} does this one.</p>
+  // P1300: it waits for somebody else, and says so above. Contracts from Eterna tick themselves: the list is the step.
+  if (item.list) return <Carriers />
+  if (item.waits) return null
+  if (item.who === 'leader') return <><NeedLinks i={item} first={item.daily || item.key === 'mocks' ? main : alt} className={alt} />{!item.daily && <Turn k={item.tk || item.key} quiet={hero} className={alt} />}</>
+  if (item.key === 'headshot' && c.addFile) return <><AddFile kind="photo" small="A photo from your phone is fine." onPick={async f => { if (await c.addFile('Headshot', f) !== false) await c.save({ done: 'headshot' }, 'Got it. Your team sees it.') }} /><button type="button" className={alt} onClick={() => c.save({ done: 'headshot' }, 'Done')} data-step-done="headshot">I sent it</button></>
   const ours = !c.by && doneForThem(c.me, item.tk, c.rules) // P1239: they said yes, so we send it
-  if (ours) return <><DoneForYou ours={ours} hero={hero} /><button type="button" className={alt} onClick={() => setAsking(item)} data-step-done={item.key}>I sent it myself</button><Ask item={asking} onClose={() => setAsking(null)} /></>
-  if (item.recs) return <Recs hero={hero} />
+  if (ours) return <><DoneForYou ours={ours} hero={big} /><button type="button" className={alt} onClick={() => setAsking(item)} data-step-done={item.key}>I sent it myself</button><Ask item={asking} onClose={() => setAsking(null)} /></>
+  if (item.recs) return <Recs hero={big} />
   if (item.key === 'exam_passed') return <p className="r46-calm">After the test, Today asks how it went.</p>
   if (item.key === 'chapters') return <Out className={main} href={c.course} data-open-course>Open my course</Out>
-  if (['info', 'before', 'profile', 'new_email'].includes(item.key)) return <button type="button" className={main} onClick={() => c.go('info', { info: 'name', before: 'before', profile: 'live', new_email: 'reach' }[item.key])}>{item.button}</button>
+  if (['info', 'before', 'profile', 'new_email'].includes(item.key)) return <button type="button" className={main} onClick={() => c.go('info', { info: firstScreen(c.me), before: 'before', profile: 'live', new_email: 'reach' }[item.key])} data-step-go={item.key}>{item.button}</button>
   const out = ['course_start', 'course_exam'].includes(item.key) ? { link: c.course, word: 'Open my course' } : item.book || (item.link ? { link: item.link, word: `Open ${item.linkWord}` } : null)
-  const tap = () => (item.date || item.up || item.key === 'npn_issued' ? setAsking(item) : c.save({ done: item.key }, 'Done'))
+  const tap = () => (item.date || item.up || item.picks || item.key === 'npn_issued' ? setAsking(item) : c.save({ done: item.key }, 'Done'))
   return <>
     {out && <Out className={main} href={out.link}>{out.word}</Out>}
-    <button type="button" className={out ? alt : main} onClick={tap} data-step-done={item.key}>{item.button || 'I did it'}</button>
+    <NeedLinks i={item} first={out ? alt : main} className={alt} />
+    <button type="button" className={out || item.links?.length ? alt : main} onClick={tap} data-step-done={item.key}>{item.button || 'I did it'}</button>
     <Ask item={asking} onClose={() => setAsking(null)} />
   </>
 }
@@ -144,17 +163,20 @@ function Recs({ hero }) {
 // A date, an NPN or a file: one small question.
 function Ask({ item, onClose }) {
   const c = useRecruit()
-  const [day, setDay] = useState(''), [time, setTime] = useState(''), [npn, setNpn] = useState(''), [file, setFile] = useState(null)
-  const isNpn = item?.key === 'npn_issued', sessions = item?.session ? liveSessions(item.session, undefined, (c.by && c.me.tz) || undefined, 6, c.by ? firstName(c.me.name) : 'you') : null
-  const ok = isNpn ? /^\d{5,10}$/.test(npn) : item?.date ? !!day && !!time : true
+  const [day, setDay] = useState(''), [time, setTime] = useState(''), [typed, setNpn] = useState(null), [file, setFile] = useState(null), [picked, setPicked] = useState(null)
+  // P1300: picks = the states they have by now, with what we know already on. pair = their license number and the states, on one screen.
+  const isNpn = item?.key === 'npn_issued', picks = !!(item?.picks || item?.pair), npn = typed ?? (item?.pair && (c.me.info.npn || c.me.npn) || ''), states = picked ?? (c.me.states?.length ? c.me.states : c.me.st ? [c.me.st] : [])
+  const sessions = item?.session ? liveSessions(item.session, undefined, (c.by && c.me.tz) || undefined, 6, c.by ? firstName(c.me.name) : 'you') : null
+  const why = isNpn && !/^\d{5,10}$/.test(npn) ? 'An NPN is 5 to 10 digits.' : picks && !states.length ? 'Pick at least one state.' : item?.date && !sessions ? !day ? 'Pick the day.' : !time ? 'Add a time too.' : '' : item?.date && !day ? 'Pick one.' : ''
   const send = async () => {
     if (file && await c.addFile(item.up, file) === false) return
-    if (await c.save(isNpn ? { done: item.key, info: { npn } } : { done: item.key, ...(item.date ? { date: `${day}T${time}` } : null) }, 'Saved') !== false) onClose()
+    if (await c.save({ done: item.key, ...(isNpn ? { info: { npn } } : item.date ? { date: `${day}T${time}` } : null), ...(picks ? { states } : null) }, 'Saved') !== false) onClose()
   }
-  return <Sheet open={!!item} onClose={onClose} title={isNpn ? 'What’s your NPN?' : sessions ? (item.session === 'orientation' ? 'Which week?' : 'Which session?') : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? 'It’s your agent number, on your new license.' : item?.label}
-    footer={<button type="button" className="tp-primary fx-accent" disabled={!ok} onClick={send}>Save</button>}>
+  return <Sheet open={!!item} onClose={onClose} title={item?.pair ? 'Your license' : isNpn ? 'What’s your NPN?' : picks ? 'Which states do you have?' : sessions ? (item.session === 'orientation' ? 'Which week?' : 'Which session?') : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? 'It’s your agent number, on your new license.' : item?.label}
+    footer={<><button type="button" className="tp-primary fx-accent" disabled={!!why} onClick={send} data-ask-save>Save</button>{why && <small className="r46-q" data-why>{why}</small>}</>}>
     <div className="r46-form">
-      {isNpn && <Field label="NPN"><input className="tp-input" inputMode="numeric" maxLength={10} value={npn} onChange={e => setNpn(e.target.value.replace(/\D/g, ''))} /></Field>}
+      {isNpn && <Field label="NPN"><input className="tp-input" inputMode="numeric" maxLength={10} value={npn} onChange={e => setNpn(e.target.value.replace(/\D/g, ''))} data-npn /></Field>}
+      {picks && <PickStates value={states} onChange={setPicked} from={item.pair ? [] : item.from} />}
       {item?.date && (sessions ? <Select label={item.session === 'orientation' ? 'It starts' : 'Session'} placeholder="Pick one" value={day && `${day}T${time}`} search={false} options={sessions} onChange={v => { const [d, h] = v.split('T'); setDay(d); setTime(h) }} />
         : <div className="r46-two"><Select label="Day" placeholder="Day" value={day} options={dayList(true)} search={false} onChange={setDay} /><Select label="Time" placeholder="Time" value={time} options={timeOptions(7, 20)} search={false} onChange={setTime} /></div>)}
       {item?.up && c.addFile && <AddFile kind={item.up} name={file?.name} onPick={setFile} />}
@@ -168,8 +190,8 @@ export function NewFile({ onAdd, busy }) {
   return <div className="r46-newfile" data-new-file><Select label="What is it?" placeholder="Add a file: what is it?" value={kind} search={false} options={FILE_KINDS.map(k => ({ value: k, label: k === 'Other' ? 'Something else' : k }))} onChange={setKind} />
     {kind && (on || busy ? <p className="r46-q" role="status">Adding it…</p> : <AddFile kind={kind === 'Other' ? 'file' : kind} onPick={pick} />)}<p className="r46-q">Never a photo of a license or an ID.</p></div>
 }
-export function AddFile({ kind, name, onPick }) {
-  return <label className="r46-file"><Upload size={17} aria-hidden="true" /><span><b>{name || `Add the ${/^[A-Z]{2}|&/.test(kind) ? kind : kind.toLowerCase()}`}</b><small>{name ? 'Ready to save' : 'A photo or a PDF. You can add it later.'}</small></span><input type="file" accept="image/*,application/pdf" onChange={e => e.target.files[0] && onPick(e.target.files[0])} /></label>
+export function AddFile({ kind, name, small, onPick }) {
+  return <label className="r46-file"><Upload size={17} aria-hidden="true" /><span><b>{name || `Add the ${/^[A-Z]{2}|&/.test(kind) ? kind : kind.toLowerCase()}`}</b><small>{name ? 'Ready to save' : small || 'A photo or a PDF. You can add it later.'}</small></span><input type="file" accept="image/*,application/pdf" onChange={e => e.target.files[0] && onPick(e.target.files[0])} /></label>
 }
 
 // ── A step in a stage ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -188,31 +210,48 @@ export function Step({ i }) {
 }
 
 // ── My info: a few questions at a time ─────────────────────────────────────────────────────────────────────────────
-export function Group({ g, onNext, next }) {
-  const c = useRecruit(), { me, by } = c
-  return <div className="r46-group" data-group={g.key}>
-    <h2>{g.ask}</h2>{g.sub && <p className="r46-q">{g.sub}</p>}
-    {g.f && <div className="r46-fields">{g.f.map(([k, label, auto]) => <Saved key={k} k={k} label={label} auto={auto} />)}</div>}
+// P1300: Next is never gray. It waits for what was just typed, and when a box that a later step needs is empty it says which one and puts them in it.
+export function Group({ g, onNext, next, onDone }) {
+  const c = useRecruit(), { me, by } = c, root = useRef(null), boxes = useRef({}), [miss, setMiss] = useState(null), [busy, setBusy] = useState(false)
+  const no = by ? '' : screenNo(g, me), mail = g.key === 'reach' && !by && !me.agreed_at ? c.known.email ? 'This is the email you sign in with. Change it if your carriers have another one.' : me.path === 'licensed' ? '' : `No email for insurance yet? Make a free one at gmail.com, like ${insuranceMail(me.name)}. We send a link there, so we know it’s yours.` : ''
+  const onwards = async () => {
+    const all = (g.f || []).map(([k]) => boxes.current[k]).filter(Boolean), empty = !by && (MUST[g.key] || []).find(k => boxes.current[k] && !boxes.current[k].value())
+    if (empty) { setMiss(empty); const el = root.current?.querySelector(`[data-f="${empty}"]`); (el?.matches('input') ? el : el?.querySelector('button, input'))?.focus(); return }
+    setBusy(true); const ok = await Promise.all(all.map(b => b.save())); setBusy(false)
+    if (!ok.includes(false)) onNext()
+  }
+  return <div className="r46-group" data-group={g.key} ref={root}>
+    {no && <p className="r46-no" data-screen={no}>{no}</p>}<h2>{g.ask}</h2>{g.sub && <p className="r46-q">{g.sub}</p>}
+    {g.f && <div className="r46-fields">{g.f.map(([k, label, auto]) => <Saved key={k} ref={b => { boxes.current[k] = b }} k={k} label={label} auto={auto} miss={miss === k} onType={() => setMiss(null)} />)}</div>}
+    {mail && <p className="r46-q" data-mail-how>{mail}</p>}
     {g.key === 'work' && <HaveIt />}
     {g.key === 'before' && <Before key={me.before?.at || 'new'} />}
     {g.key === 'share' && <Share />}{g.key === 'forms' && <TheirForms />}
     {g.key === 'files' && <><ul className="r46-files">{me.files.map(f => <li key={f.id}><FileText size={18} aria-hidden="true" /><span><b>{f.kind}</b><small>{f.by ? `${firstName(f.by)} added this` : 'Added'} {dayDate(f.at)}</small></span>{c.openFile && <button type="button" className="r46-mini" onClick={() => c.openFile(f)}>Open</button>}</li>)}</ul>{c.addFile && <NewFile onAdd={c.addFile} />}</>}
-    {g.key === 'remind' && <div className="r46-remind"><p>One email at 7 PM, only on days you haven’t checked in.</p><button type="button" className="tp-btn ov-ghost" onClick={() => c.save({ reminders: me.reminders === false }, me.reminders === false ? 'Reminders are on' : 'Reminders are off')}>{me.reminders === false ? 'Turn them on' : 'Turn them off'}</button></div>}
-    {next && <button type="button" className="tp-primary fx-accent r46-next" onClick={onNext}>Next: {next.label.toLowerCase()}</button>}
+    {g.key === 'remind' && <div className="r46-remind"><p>{me.path === 'licensed' ? 'One email a day at most, and only when something is waiting for you.' : 'One email at 7 PM, only on days you haven’t checked in.'}</p><button type="button" className="tp-btn ov-ghost" onClick={() => c.save({ reminders: me.reminders === false }, me.reminders === false ? 'Reminders are on' : 'Reminders are off')}>{me.reminders === false ? 'Turn them on' : 'Turn them off'}</button></div>}
+    {next ? <button type="button" className="tp-primary fx-accent r46-next" disabled={busy} onClick={onwards} data-next={next.key}>Next: {next.label.toLowerCase()}</button>
+      : onDone && !by && g.key === 'share' && me.agreed_at && <button type="button" className="tp-primary fx-accent r46-next" onClick={onDone} data-next="done">Done, what’s next?</button>}
     {g.f && <p className="r46-q">{by ? `Saves as you type. ${firstName(me.name)} sees that you filled it in.` : 'Saves as you go.'}</p>}
   </div>
 }
-function Saved({ k, label, auto }) {
+function Saved({ k, label, auto, miss, onType, ref }) {
   const c = useRecruit(), have = c.me.info[k] || ''
-  const [v, setV] = useState(have), [ok, setOk] = useState(false), t = useRef(0)
+  const [v, setV] = useState(have), [ok, setOk] = useState(false), t = useRef(0), last = useRef({ v: c.known[k] ? '' : have, p: null }) // what we sent last. Filled in for them (known) = not sent yet.
   useEffect(() => () => clearTimeout(t.current), [])
   const covered = (c.me.covered || []).includes(k) // a leader is looking, and it isn't shared yet
-  const keep = async x => { if (x === have || await c.save({ info: { [k]: x } }) === false) return; setOk(true); clearTimeout(t.current); t.current = setTimeout(() => setOk(false), 1800) }
+  const keep = x => {
+    const was = last.current
+    if (x === was.v) return was.p || Promise.resolve(true)
+    const p = Promise.resolve(c.save({ info: { [k]: x } })).then(y => { if (y === false) { last.current = { v: was.v, p: null }; return false } setOk(true); clearTimeout(t.current); t.current = setTimeout(() => setOk(false), 1800); return true })
+    last.current = { v: x, p }
+    return p
+  }
+  useImperativeHandle(ref, () => (covered ? null : k === 'state' ? { value: () => last.current.v || have, save: () => keep(last.current.v || have) } : { value: () => v.trim(), save: () => keep(v.trim()) })) // for Next
   const who = c.me.info_by?.[k]
-  const hint = ok ? <span className="r46-ok"><Check size={13} aria-hidden="true" />Saved</span> : who ? filledBy(who) : null
+  const hint = miss ? <span className="r46-err" role="alert">We need this one.</span> : ok ? <span className="r46-ok"><Check size={13} aria-hidden="true" />Saved</span> : who ? filledBy(who) : null
   if (covered) return <div className="tp-field" data-covered={k}><span>{label}</span><p className="r46-theirs"><Lock size={15} aria-hidden="true" />Filled in. You see it once {firstName(c.me.name)} shares it.</p></div>
-  if (k === 'state') return <div className="tp-field"><span>{label}</span><Select label={label} placeholder="Pick your state" value={STATE_OPTIONS.find(s => s.label === have)?.value || ''} options={STATE_OPTIONS} onChange={x => keep(STATE_OPTIONS.find(s => s.value === x).label)} />{hint && <small>{hint}</small>}</div>
-  return <Field label={label} hint={hint}><input className="tp-input" value={v} maxLength={160} autoComplete={c.by ? 'off' : auto} inputMode={k === 'phone' ? 'tel' : ['zip', 'npn'].includes(k) ? 'numeric' : undefined} type={k === 'email' ? 'email' : 'text'} onChange={e => setV(e.target.value)} onBlur={() => keep(v.trim())} data-f={k} /></Field>
+  if (k === 'state') return <div className="tp-field" data-f="state"><span>{label}</span><Select label={label} placeholder="Pick your state" value={STATE_OPTIONS.find(s => s.label === have)?.value || ''} options={STATE_OPTIONS} onChange={x => { onType?.(); keep(STATE_OPTIONS.find(s => s.value === x).label) }} />{hint && <small>{hint}</small>}</div>
+  return <Field label={label} hint={hint}><input className="tp-input" value={v} maxLength={160} autoComplete={c.by ? 'off' : auto} inputMode={k === 'phone' ? 'tel' : ['zip', 'npn'].includes(k) ? 'numeric' : undefined} type={k === 'email' ? 'email' : 'text'} onChange={e => { setV(e.target.value); onType?.() }} onBlur={() => keep(v.trim())} data-f={k} /></Field>
 }
 // ── Their last agency: one yes or no, and only a yes asks for more ──
 const EMPTY = { name: '', number: '', last: '' }
@@ -256,11 +295,12 @@ export function BeforeCard({ b, first }) {
 }
 
 // ── "Onboarding complete": ready to paste into the VTR group. They can fix a line first. ──
+// P1300: only on their own page, with the group's name and link once their leader filled those in.
 export function GroupMessage({ p }) {
-  const note = useNote(), [t, setT] = useState(() => groupMessage(p))
+  const note = useNote(), [t, setT] = useState(() => groupMessage(p)), need = needsFor('message', useRecruit().rules)
   const copy = async () => { try { await navigator.clipboard.writeText(t); note('Copied. Paste it in the VTR group.') } catch { note.bad('Couldn’t copy. Press and hold the words to copy them.') } }
-  return <div className="r46-msg" data-group-message><b>Send this to the VTR group</b><p>Check your states and your SureLC line, then copy it.</p>
-    <textarea className="tp-input" rows={7} value={t} maxLength={900} aria-label="Onboarding complete message" onChange={e => setT(e.target.value)} /><button type="button" className="r46-mini" onClick={copy} data-copy-message><Copy size={16} aria-hidden="true" />Copy message</button></div>
+  return <div className="r46-msg" data-group-message><b>Send this to {need.say || 'the VTR group'}</b><p>Check your states and your SureLC line, copy it, then paste it in the group.</p>
+    <textarea className="tp-input" rows={7} value={t} maxLength={900} aria-label="Onboarding complete message" onChange={e => setT(e.target.value)} /><button type="button" className="r46-mini" onClick={copy} data-copy-message><Copy size={16} aria-hidden="true" />Copy message</button><NeedLinks i={need} className="r46-mini" /></div>
 }
 
 // ── Delete my account: type DELETE, like every other account ──
@@ -281,22 +321,35 @@ export function DeleteMe({ open, onClose, team, leader, other, onDelete }) {
       <Field label="Type DELETE to confirm"><input className="tp-input" value={v} autoComplete="off" autoCapitalize="characters" spellCheck={false} disabled={busy} onChange={e => { setErr(''); setV(e.target.value) }} data-delete-word /></Field>
       {err && <p role="alert" className="r46-err">{err}</p>}</div></Sheet>
 }
+const BOX = Object.fromEntries(GROUPS.flatMap(g => (g.f || []).map(([k, l]) => [k, k === 'zip' ? 'ZIP code' : l.toLowerCase()])))
 function Share() {
-  const { me, by, save } = useRecruit()
-  return <div className="r46-share"><ul><li><b>Your leaders</b> at {me.team}, to help you</li><li><b>Eterna</b>, to set up your carrier contracts</li><li><b>VTR</b>, our bigger team, to register you</li></ul>
-    {me.agreed_at ? <p className="r46-ok"><Check size={15} aria-hidden="true" />{by ? `${firstName(me.name)} said yes` : 'You said yes'} {dayDate(me.agreed_at)}</p> : by ? <Theirs what="say yes to this" /> : <button type="button" className="tp-primary fx-accent" onClick={() => save({ agree: true, words: agreeWords(me.team) }, 'Thanks. You’re set.')} data-agree>Yes, share my info with them</button>}
+  const { me, by, save, go, rules, known } = useRecruit(), eterna = rules?.eterna !== false
+  const open = by || me.agreed_at ? null : infoScreens(me).find(k => MUST[k]), miss = open && MUST[open].filter(k => !me.info[k]) // P1300: what's missing comes first, with a button to it
+  return <div className="r46-share"><ul><li><b>Your leaders</b> at {me.team}, to help you</li>{eterna && <><li><b>Eterna</b>, to set up your carrier contracts</li><li><b>VTR</b>, our bigger team, to register you</li></>}</ul>
+    {open ? <div className="r46-note" data-share-first={open}><p>First we need your {miss.map(k => BOX[k]).join(miss.length > 2 ? ', ' : ' and ')}.</p><button type="button" className="tp-primary fx-accent" onClick={() => go('info', open)}>Add {miss.length > 1 ? 'them' : 'it'}</button></div>
+      : me.agreed_at ? <p className="r46-ok"><Check size={15} aria-hidden="true" />{by ? `${firstName(me.name)} said yes` : 'You said yes'} {dayDate(me.agreed_at)}</p> : by ? <Theirs what="say yes to this" /> : <button type="button" className="tp-primary fx-accent" onClick={() => save({ agree: true, words: agreeWords(me.team, eterna), ...(Object.keys(known).length ? { info: known } : null) }, 'Thanks. You’re set.')} data-agree>Yes, share my info with them</button>}
     <p className="r46-never"><Lock size={16} aria-hidden="true" /><span>We never ask for your Social Security number, birth date, bank details or passwords. If someone does, tell {me.leader}.</span></p></div>
 }
 
 // ── Pieces both builds place where they want ───────────────────────────────────────────────────────────────────────
+// open = 'stuck' (P1300): they tapped "I'm stuck", so their leader has it already, with what it's about; here they can say more. Once it's sent it says
+// who has it and how to call them, and it stays on top of their page until somebody answers (StuckNow).
 export function HelpSheet({ open, onClose }) {
-  const { me, by, save } = useRecruit(), [why, setWhy] = useState(''), [more, setMore] = useState('')
-  const done = () => { onClose(); setWhy(''); setMore('') }
-  return <Sheet open={open} onClose={done} title="What’s in the way?" sub={by ? 'This is what your recruit taps when they’re stuck.' : `${me.leader} gets this right away.`}
-    footer={<button type="button" className="tp-primary fx-accent" disabled={!!by || !why || (why === 'Something else' && !more.trim())} onClick={async () => { if (await save({ stuck: [why === 'Something else' ? '' : why, more.trim()].filter(Boolean).join(': ') }, `Sent to ${me.leader}`) !== false) done() }} data-help-send>Send it</button>}>
-    <div className="r46-why" role="radiogroup" aria-label="What’s in the way">{HELP.map(h => <button key={h} type="button" role="radio" aria-checked={why === h} onClick={() => setWhy(h)}>{h}</button>)}</div>
-    <Field label={why === 'Something else' ? 'Tell us in your words' : 'Anything to add? (optional)'}><textarea className="tp-input" rows={2} maxLength={400} value={more} onChange={e => setMore(e.target.value)} /></Field>
+  const { me, by, save, rules } = useRecruit(), [why, setWhy] = useState(''), [more, setMore] = useState(''), [sent, setSent] = useState(false), who = whoHas(me), told = open === 'stuck' && !by
+  const done = () => { onClose(); setWhy(''); setMore(''); setSent(false) }
+  const send = async () => { if (await save({ stuck: [why === ELSE ? '' : why, more.trim()].filter(Boolean).join(': ') }) !== false) setSent(true) }
+  const call = !by && me.leader_phone && <a className="r46-soft r46-call" href={telOf(me.leader_phone)} data-help-call><Phone size={16} aria-hidden="true" />Call {firstName(me.leader)}</a>
+  if (sent) return <Sheet open={open} onClose={done} title={`${who} has it`} sub="It stays on top of your page until you get an answer." footer={<>{call}<button type="button" className="tp-primary fx-accent" onClick={done} data-help-done>Done</button></>}>{null}</Sheet>
+  return <Sheet open={!!open} onClose={done} title={told ? `${who} knows you’re stuck` : 'What’s in the way?'} sub={by ? 'This is what your recruit taps when they’re stuck.' : told ? 'Want to say what it is? It helps them answer.' : `${who} gets this right away.`}
+    footer={<>{call}<button type="button" className="tp-primary fx-accent" disabled={!!by || !why || (why === ELSE && !more.trim())} onClick={send} data-help-send>Send it</button></>}>
+    <div className="r46-why" role="radiogroup" aria-label="What’s in the way">{helpFor(me, rules).map(h => <button key={h} type="button" role="radio" aria-checked={why === h} onClick={() => setWhy(h)}>{h}</button>)}</div>
+    <Field label={why === ELSE ? 'Tell us in your words' : 'Anything to add? (optional)'}><textarea className="tp-input" rows={2} maxLength={400} value={more} onChange={e => setMore(e.target.value)} /></Field>
   </Sheet>
+}
+// Their carriers, four of them, and all of them in a sheet.
+export function CarriersBox({ max = 4 }) {
+  const c = useRecruit(), [all, setAll] = useState(false)
+  return <><Carriers max={max} skip={upAlready(c)} onAll={() => setAll(true)} /><Sheet open={all} onClose={() => setAll(false)} title="Your carriers"><Carriers /></Sheet></>
 }
 export function LeaderCard({ children }) {
   const { me, help } = useRecruit()

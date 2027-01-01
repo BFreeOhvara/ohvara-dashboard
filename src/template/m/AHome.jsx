@@ -23,7 +23,7 @@ import { targetOf } from '../../lib/deedstoneCall'
 import { AddLeadsCard } from '../Products955'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamNews, PastNews } from '../Announce1242'
-import { NextStep } from '../Own1245'
+import { WayOrStep } from '../Way1300'
 import { DealCard } from '../SubmitDeal1282'
 import { BoardCard } from '../Board1282'
 import { useDeals } from '../useDeals1282'
@@ -187,7 +187,7 @@ export default function AHome() {
         <h1>{greeting(hour)}, {o.name}</h1>
       </div>
 
-      <NextStep phone />{/* P1245: one question or one next step */}
+      <WayOrStep phone />{/* P1245: one question or one next step. P1300: or the way to the first sale */}
       <SavingLine phone />{/* P1240 */}
       <DealCard phone />{/* P1282: Submit a deal, and what's waiting for approval */}
       <TeamNews phone />{/* P1242: the team's announcement until it's read or ends */}

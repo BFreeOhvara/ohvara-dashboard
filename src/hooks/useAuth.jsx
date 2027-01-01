@@ -86,7 +86,9 @@ export function AuthProvider({ children }) {
       // Supabase fires TOKEN_REFRESHED (and replays SIGNED_IN) when the
       // tab regains visibility. Same user + profile already loaded →
       // update the session silently and touch nothing else.
-      if (profileUserId.current === session.user.id) return
+      // P1300: unless they went from recruit to agent, or back. It's the same user with another kind of sign-in, so who they are is read again.
+      const turned = !!latest.current.profile && isRecruitToken(session.access_token) !== (latest.current.profile.role === 'recruit')
+      if (profileUserId.current === session.user.id && !turned) return
       // P1173: the previous account's profile (name, role) goes at once; the loader holds until this one's is read.
       if (profileUserId.current) { profileUserId.current = null; setProfile(null) }
       fetchProfile(session.user.id, event === 'SIGNED_IN', session.access_token)

@@ -3,7 +3,7 @@ import { Check, ChevronDown, Copy, Download, TriangleAlert, Upload } from 'lucid
 import { Drawer, Chip, useNote } from './kit'
 import { Select } from './Select'
 import { dayDate, shortDate } from '../lib/tracker1223.js'
-import { CHAPTERS, chapterBlocks, chapterRows, chaptersDone, courseFrom, dayOfCourse, eternaRows, firstName, groupStuck, minutesWord, onChapter } from '../lib/path1234.js'
+import { CHAPTERS, chapterBlocks, chapterRows, chaptersDone, courseFrom, dayOfCourse, eternaForm, firstName, groupStuck, minutesWord, onChapter } from '../lib/path1234.js'
 import { planDay, planRules } from '../lib/plan1246.js'
 import './path1234.css'
 
@@ -60,15 +60,15 @@ export function CopyForm({ title, rows, first, foot, ...more }) {
       <p className="c34-line">{foot}</p></>}</>
 }
 // What came from their portal that a leader uses: the files, and Eterna's invite form ready to copy.
-export function TheirFiles({ p, me, api, run, busy }) {
+export function TheirFiles({ p, me, api, run, busy, form = true }) { // form = false: it's on the step already (P1300)
   const first = firstName(p.name)
   const openFile = f => run(async () => { window.location.assign(await api.file(f.id)) })
-  const rows = eternaRows(p.info, { upline: me, program: p.program || 'Spark', ...p.leader_info })
-  if (!p.files?.length && !p.agreed_at) return null
+  const invite = form && p.info && p.agreed_at
+  if (!p.files?.length && !invite) return null
   return <div className="c34" data-their-files>
     {p.files?.length > 0 && <ul className="c34-copy" data-path-files>{p.files.map(f => <li key={f.id}><span><b>{f.kind}</b><small>{f.by ? `${firstName(f.by)} added this` : 'Added'} {dayDate(f.at)}</small></span>
       <button type="button" disabled={busy} onClick={() => openFile(f)} aria-label={`Download ${first}’s ${f.kind}`}><Download size={16} aria-hidden="true" /></button></li>)}</ul>}
-    {p.info && p.agreed_at && <CopyForm title="Fill out the Eterna invite" rows={rows} first={first} foot={`Same order as Eterna’s form. ${first} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-info />}
+    {invite && <CopyForm title="Fill out the Eterna invite" rows={eternaForm(p, me)} first={first} foot={`Same order as Eterna’s form. ${first} agreed to share this ${dayDate(p.agreed_at)}.`} data-copy-info />}
   </div>
 }
 

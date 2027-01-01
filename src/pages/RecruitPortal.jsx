@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 // The same styles, in the same order, as the portal's own frame (template/TemplateFrame.jsx).
 import '../template/template.css'
 import '../template/glass.css'
@@ -23,7 +23,7 @@ import { isRecruitToken } from '../lib/deviceGuard'
 import { LogoWait } from '../components/shared/Loader'
 import { Field, NoteProvider, useNote } from '../template/kit'
 import { usePhone } from '../template/m/phone'
-import { Ctx, TABS, portalOf } from '../template/recruitCtx1246'
+import { Ctx, TABS, portalOf, stuckOn } from '../template/recruitCtx1246'
 import { DeleteMe, Sheet } from '../template/RecruitParts1246'
 import Recruit, { Gate, Hello, YoureIn } from '../template/Recruit1246'
 import MRecruit from '../template/m/MRecruit1246'
@@ -44,12 +44,13 @@ const SignedOut = ({ agent }) => { const nav = useNavigate(); return agent
   ? <Gate kind="agent" title="This page is for people getting licensed" text="You’re already an agent, so your own portal is what you want."><button type="button" className="tp-primary fx-accent" onClick={() => nav('/')}>Open my portal</button></Gate>
   : <Gate kind="out" title="You’re signed out" text="Open the newest email from your leader and tap the link. If you added a password, sign in with it."><button type="button" className="tp-primary fx-accent" onClick={() => nav('/login')}>Sign in with a password</button></Gate> }
 
-// They became an agent: hello once, then a read-only copy of the seven steps. Anyone else who is an agent is sent to their own portal.
+// They became an agent: hello and a password, then a read-only copy of the seven steps (/recruit/steps). P1300: with a password already, and for
+// anyone else who is an agent, this address is the agent's own portal.
 function OldPath({ name }) {
   const [busy, setBusy] = useState(false), [got, setGot] = useState(null), [api] = useState(() => myOldPath(supabase)), nav = useNavigate(), note = useNote(), { tab } = useParams()
   useEffect(() => { let on = true; api.home().then(d => on && setGot({ d }), () => on && setGot({})); return () => { on = false } }, [api])
   if (!got) return <LogoWait size="page" />
-  if (!got.d || got.d.me?.out) return <SignedOut agent />
+  if (!got.d || got.d.me?.out || (!got.d.ask && tab !== 'steps')) return <Navigate to="/" replace />
   const p = portalOf(got.d)
   const home = async pass => {
     if (pass) { setBusy(true); try { await myPortal(supabase).password(pass) } catch (e) { note.bad(e.message); setBusy(false); return } }
@@ -90,9 +91,10 @@ function Portal({ api: api0, id = null, by = null }) {
     if (!d || d.me.out || d.me.none) return null
     const todo = (f, said) => { const p = line.current.then(f).then(x => { setGot({ d: x }); if (said) note(said); return true }, async e => { if (!await lost(e)) note.bad(e.message); return false }); line.current = p; return p }
     const save = (x, said) => todo(() => api.save(x), said), to = (tab, at) => `${base}/${tab}${at ? `/${at}` : ''}`
-    return { ...portalOf(d, by), pick, note, save, to, mail: !id && d.me.confirm ? { to: inbox, send: licensedApi(supabase).resend } : null, go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true),
+    const p = portalOf(d, by)
+    return { ...p, pick, note, save, to, mail: !id && d.me.confirm ? { to: inbox, send: licensedApi(supabase).resend } : null, go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true),
       leave: () => nav(`/agent/team?tab=agents&person=${id}`),
-      say: async (said, n) => { if (await save({ said, ...(said === 'finished' && n ? { chapters: n } : null) }) && said === 'stuck') setHelping(true) },
+      say: async (said, n) => { if (await save({ said, ...(said === 'finished' && n ? { chapters: n } : null), ...(said === 'stuck' ? { stuck: stuckOn(p.t, n) } : null) }) && said === 'stuck') setHelping('stuck') }, // P1300: their leader has it on the first tap
       addFile: api.addFile && ((kind, f) => todo(() => api.addFile(kind, f), 'File added')),
       openFile: async f => { try { window.location.assign(await api.openFile(f.id)) } catch (e) { note.bad(e.message) } },
       signOut: async () => { await signOut(); nav('/recruit') }, addPassword: api.password && (() => setPass(true)), deleteMe: api.deleteMe && (() => setDel(true)) }

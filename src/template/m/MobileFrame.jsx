@@ -39,6 +39,7 @@ import { AClient } from './AClient'
 import { AHelp } from './AHelp'
 import { ANotif, AActivity } from './ANotes'
 import { useTrackerAsks } from '../useTrackerAsks1233'
+import { useTurns } from '../useTurns1300'
 import { useBell } from '../../hooks/useBell'
 import ABilling from './ABilling'
 import ASettings from './ASettings'
@@ -153,7 +154,7 @@ function Frame() {
   const { serve } = useProducts()
   const needClients = serve && tabs.includes('clients') ? clients.filter(c => statusOf(c) === 'needs_attention').length : 0
   const asks = useTrackerAsks() // P1233: questions about a Team Leader's people count too
-  const unseen = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count
+  const unseen = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count + useTurns().mine.length
   // the daily alert opens the bell (?bell=1)
   useEffect(() => { if (new URLSearchParams(loc.search).get('bell')) navigate(`${loc.pathname}?s=notif`, { replace: true, state: loc.state }) }, [loc, navigate])
   const now = clockNow()

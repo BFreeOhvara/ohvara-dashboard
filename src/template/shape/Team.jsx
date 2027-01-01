@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { BadgeCheck, CalendarClock, CircleDollarSign, GraduationCap, Headphones, ListChecks, Settings, Square, UserPlus } from 'lucide-react'
+import { BadgeCheck, CalendarClock, CircleDollarSign, GraduationCap, Headphones, ListChecks, MessageCircleQuestion, Settings, Square, UserPlus } from 'lucide-react'
 import { TeamBilling } from '../Agency1131'
 import { addItems } from '../addMenu1244'
 import { AgentSheets } from '../Agents1244'
+import { emptyWord } from '../../lib/need1300.js'
 import { Drawer, useNote } from '../kit'
 import { RecruitHoursDrawer } from '../RecruitCall1211'
 import { useRecruitCalls } from '../recruitCalls1211'
@@ -51,6 +52,7 @@ function Lead({ page }) {
   const gear = [
     { key: 'settings', icon: Headphones, label: 'Team calling', sub: 'Who can call from here, and their numbers', onClick: () => setOpen('settings') },
     house && calls?.data?.leader && { key: 'hours', icon: CalendarClock, label: 'Your recruiting hours', sub: 'When people can book a call with you', onClick: () => setOpen('hours') },
+    tr.data?.paths && tr.api?.need && { key: 'need', icon: MessageCircleQuestion, label: 'What new people need', sub: `${emptyWord(tr.data.rules || {})} · links, training times, states`, onClick: () => setOpen('need') },
     tr.on && tr.data && { key: 'training', icon: GraduationCap, label: 'Who came to training', sub: 'Tick them off, day by day', onClick: () => setOpen('training') },
     tr.on && tr.data && { key: 'rules', icon: ListChecks, label: 'When somebody is off track', sub: 'The rules behind the list', onClick: () => setOpen('rules') },
     keeps.data === 'team' && { key: 'keeps', icon: BadgeCheck, label: 'Who keeps their policies', sub: 'What stays on the books, and what doesn’t', to: '/team?tab=retention' },

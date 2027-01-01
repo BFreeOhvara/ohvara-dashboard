@@ -40,10 +40,20 @@ export function needBad(v) {
 }
 const SECRET = /pass\s*word|passcode|\bpw\b|\bpin\b\s*[:=]/i
 
+// The states a leader can pick, and what the settings row says.
+export const PICK_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
+export const emptyWord = rules => { const n = emptyNeeds(rules).length; return n ? `${n} still empty` : 'All filled in' }
+
 // A step's own answers: links to open, a line to read, and what to ask for when it's empty.
+// rules.held = filled in, but the team's private links only go to an email we know is theirs: later says so, and nobody has to ask.
+const HELD = 'The link shows here once you’ve confirmed your email.'
 export function needsFor(step, rules) {
+  const held = k => (rules?.held || []).includes(k), r = answers(step, rules, held)
+  return forTeam(rules).some(n => n.step === step && held(n.key)) ? { ...r, later: HELD } : r
+}
+function answers(step, rules, held) {
   const v = k => needOf(rules, k), open = (key, word) => (v(key) ? [{ key, link: v(key), word }] : [])
-  const ask = (...keys) => keys.filter(k => !v(k)).map(k => ({ key: k, word: needWord(k) }))
+  const ask = (...keys) => keys.filter(k => !v(k) && !held(k)).map(k => ({ key: k, word: needWord(k) }))
   if (step === 'course_start') return { say: v('course_login') ? `Your login comes from ${v('course_login')}.` : '', links: [], asks: ask('course_login') }
   if (step === 'groups') return { say: '', links: [...open('discord', 'Open Discord'), ...open('whatsapp', 'Open WhatsApp')], asks: ask('discord', 'whatsapp') }
   if (step === 'roleplay') return { say: v('training_time') ? `Monday to Friday, ${v('training_time')}.` : '', links: open('training_link', 'Join the training'), asks: ask('training_time', 'training_link') }

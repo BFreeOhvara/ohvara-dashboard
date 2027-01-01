@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, ListChecks, Sun as Today_, UserRound, Users } from 'lucide-react'
 import { CHAPTERS, chaptersDone } from '../../lib/path1234.js'
-import { planRules, streakOf } from '../../lib/plan1246.js'
-import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
+import { planRules } from '../../lib/plan1246.js'
+import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
 import { FormsNudge } from '../RecruitForms1239'
-import { TABS, groupDone, groupWord, groupsOf, useRecruit } from '../recruitCtx1246.js'
+import { TABS, groupDone, groupWord, groupsOf, nextGroup, showCarriers, useRecruit } from '../recruitCtx1246.js'
 import { Lately, LeadBar } from '../Recruit1246'
 import { useTheme } from '../../hooks/useTheme'
 import { BottomSheet, useStill } from './AppKit'
@@ -35,9 +35,10 @@ const H = ({ children, side }) => <div className="ma-h2"><h2>{children}</h2>{sid
 const Card = ({ children, className = '' }) => <section className={`r46-card ${className}`}>{children}</section>
 
 function TodayPage() {
-  const c = useRecruit(), { me, t, rules } = c, r = planRules(rules, me), run = streakOf(me)
+  const c = useRecruit(), { me, t, rules, run } = c, r = planRules(rules, me)
   const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
   return <><Top title="Today" sub={run > 1 ? `${run} days in a row` : c.where} /><Now /><FormsNudge />
+    {showCarriers(c) && <><H>Your carriers</H><Card><CarriersBox /></Card></>}
     <H side={t.view.step ? `${t.view.step.n} of ${t.view.step.of}` : 'All done'}>Your steps</H><Card><Line onPick={k => c.go('steps', k)} />{t.view.step && <p className="r46-here">You’re on <b>{t.view.step.label}</b></p>}</Card>
     <div className="r46-gap" /><Card><LeaderCard /></Card>
     {studying ? <><H side={`${chaptersDone(me.course)} of ${CHAPTERS} chapters`}>{r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}</H><Card><Days /></Card></> : <><H>Done so far</H><Card><Lately /></Card></>}</>
@@ -52,10 +53,10 @@ function StepsPage() {
 function InfoPage() {
   const { me, at, tab, go, by, sample, signOut, addPassword, deleteMe } = useRecruit(), GROUPS = groupsOf(me), [pick, setPick] = useState(null)
   const g = GROUPS.find(x => x.key === (pick ?? (tab === 'info' ? at : null)))
-  const close = () => { setPick(''); if (at) go('info') }, next = GROUPS[GROUPS.indexOf(g) + 1]
+  const close = () => { setPick(''); if (at) go('info') }
   return <><Top title="My info" sub="A few questions at a time" /><Card className="is-list">{GROUPS.map(x => <button key={x.key} type="button" className="r46-row" onClick={() => setPick(x.key)} data-row={x.key}><i className={groupDone(x, me) ? 'is-done' : ''}>{groupDone(x, me) && <Check size={14} aria-hidden="true" />}</i><span><b>{x.label}</b><small>{groupWord(x, me)}</small></span><ChevronRight size={18} aria-hidden="true" /></button>)}</Card>
     {!by && !sample && <div className="r46-acct">{addPassword && <button type="button" className="r46-text" onClick={addPassword} data-add-password>Add a password</button>}<button type="button" className="r46-text" onClick={signOut} data-sign-out>Sign out</button>{deleteMe && <button type="button" className="r46-text" onClick={deleteMe} data-delete-account>Delete my account</button>}</div>}
-    <BottomSheet open={!!g} onClose={close} label={g?.label || ''}><div className="r46-sheet">{g && <Group key={g.key} g={g} next={g.f || g.key === 'share' || (g.key === 'before' && me.before) ? next : null} onNext={() => setPick(next.key)} />}</div></BottomSheet></>
+    <BottomSheet open={!!g} onClose={close} label={g?.label || ''}><div className="r46-sheet">{g && <Group key={g.key} g={g} next={nextGroup(g, me)} onNext={() => setPick(nextGroup(g, me).key)} onDone={() => { setPick(''); go('today') }} />}</div></BottomSheet></>
 }
 function TeamPage() {
   return <><Top title="My team" sub={useRecruit().me.team} /><Card><LeaderCard /></Card><H>From the team</H><Card><News /></Card><H>Who’s furthest</H><Card><Board /></Card></>

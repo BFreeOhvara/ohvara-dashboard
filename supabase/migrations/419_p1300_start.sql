@@ -359,7 +359,7 @@ create or replace function public.path_rules(w team_path, r jsonb, p_all boolean
     from (select not p_all and path_held(w) h) x, (select '{discord,whatsapp,vtr_link,training_link}'::text[] l) k $$;
 -- What they wait for, for their own page: since when, and when they last reminded somebody.
 create or replace function public.path_turns_json(p_person uuid) returns jsonb language sql stable security definer set search_path = public as $$
-  select coalesce(jsonb_object_agg(t.key, jsonb_strip_nulls(jsonb_build_object('since', t.since, 'asked_at', t.asked_at))), '{}'::jsonb) from path_turns t
+  select coalesce(jsonb_object_agg(t.key, jsonb_strip_nulls(jsonb_build_object('since', t.since, 'asked_at', t.asked_at, 'note', case when t.key = 'stuck' then t.note end))), '{}'::jsonb) from path_turns t
    where t.person_id = p_person and t.seen_at is null and t.key <> 'sign' and t.key not like 'no:%' $$;
 create or replace function public.path_turns_open(p_team uuid) returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('person_id', p.id, 'leader_id', x.lead, 'name', p.name, 'phone', p.phone, 'who', (select split_part(btrim(u.full_name), ' ', 1) from profiles u where u.id = x.lead), 'turns', x.turns) order by x.since, p.id), '[]'::jsonb)
@@ -405,13 +405,15 @@ begin
     perform team_people_say(p.id, null, p_page, 'note', case when on_ then 'Signed the ' || k || ' contract' else 'Didn’t sign the ' || k || ' contract yet' end);
   end if;
   if c ? 'ask' then
-    k := c ->> 'ask';
-    if k is null or not path_need_kinds() ? k then raise exception 'That isn''t on the list' using errcode = 'P0001'; end if;
-    if path_need(p.team_id, k) <> '' then
-      if path_held(w) then raise exception 'It''s here already. Confirm your email and it shows.' using errcode = 'P0001', hint = 'confirm'; end if;
-      raise exception 'It''s here now. Open this page again.' using errcode = 'P0001', hint = 'again'; end if;
-    insert into path_turns (person_id, key, team_id) values (p.id, 'need:' || k, p.team_id) on conflict do nothing;
-    if found then perform team_people_say(p.id, null, p_page, 'note', 'Asked for ' || (path_need_kinds() -> k ->> 1)); end if;
+    -- one thing, or the two a step needs at once (one alert)
+    for k in select distinct x #>> '{}' from jsonb_array_elements(case jsonb_typeof(c -> 'ask') when 'array' then c -> 'ask' else jsonb_build_array(c -> 'ask') end) x loop
+      if k is null or not path_need_kinds() ? k then raise exception 'That isn''t on the list' using errcode = 'P0001'; end if;
+      if path_need(p.team_id, k) <> '' then
+        if path_held(w) then raise exception 'It''s here already. Confirm your email and it shows.' using errcode = 'P0001', hint = 'confirm'; end if;
+        raise exception 'It''s here now. Open this page again.' using errcode = 'P0001', hint = 'again'; end if;
+      insert into path_turns (person_id, key, team_id) values (p.id, 'need:' || k, p.team_id) on conflict do nothing;
+      if found then perform team_people_say(p.id, null, p_page, 'note', 'Asked for ' || (path_need_kinds() -> k ->> 1)); end if;
+    end loop;
   end if;
   if c ? 'remind' then
     k := c ->> 'remind';
@@ -425,6 +427,11 @@ begin
     perform team_people_say(p.id, null, p_page, 'note', 'Reminded their leader: ' || path_turn_words(k, t.note, p.name));
   end if;
   if c ? 'answer' then update team_path set answer = null where person_id = p.id; end if;
+  -- they got it solved themselves
+  if c ? 'unstuck' and p.blocker ->> 'by' like '%(their page)' then
+    update team_people set blocker = null, updated_at = now() where id = p.id;
+    perform team_people_say(p.id, null, p_page, 'note', 'Not stuck anymore');
+  end if;
   if c ? 'states' then
     if jsonb_typeof(c -> 'states') is distinct from 'array' then raise exception 'Pick your states' using errcode = 'P0001'; end if;
     if jsonb_array_length(c -> 'states') > 60 or exists (select 1 from jsonb_array_elements(c -> 'states') x where jsonb_typeof(x) <> 'string' or x #>> '{}' !~ '^[A-Z]{2}$') then raise exception 'Pick your states' using errcode = 'P0001'; end if;
@@ -554,7 +561,7 @@ create or replace function public.path_turn_link(p_lead uuid, p_person uuid) ret
 -- Everything that waits for somebody on the team I lead. mine = it's me they wait for.
 create or replace function public.my_turns() returns jsonb language sql stable security definer set search_path = public as $$
   select case when t.id is null or not coalesce((select s.paths_on from team_tracker_settings s where s.team_id = t.id), false) then '{"on":false}'::jsonb
-              else jsonb_build_object('on', true, 'rows', coalesce((select jsonb_agg((r - 'leader_id') || jsonb_build_object('mine', coalesce((r ->> 'leader_id')::uuid = real_me(), false)) order by i) from jsonb_array_elements(path_turns_open(t.id)) with ordinality z(r, i)), '[]'::jsonb)) end
+              else jsonb_build_object('on', true, 'eterna', path_eterna(t.id), 'rows', coalesce((select jsonb_agg((r - 'leader_id') || jsonb_build_object('mine', coalesce((r ->> 'leader_id')::uuid = real_me(), false)) order by i) from jsonb_array_elements(path_turns_open(t.id)) with ordinality z(r, i)), '[]'::jsonb)) end
     from (select coalesce(team_recruit_team(), case when is_admin() then agent_team_ours() end) id) t $$;
 -- "Got it", for what needs no step: a carrier's no, and a contract somebody still hasn't signed.
 create or replace function public.turn_seen(p_person uuid, p_key text) returns jsonb language plpgsql security definer set search_path = public as $$
@@ -859,13 +866,13 @@ create temp table p1300 on commit drop as select fn, replace(was, E'\r', '') was
     ('public.recruit_change(uuid,jsonb,text,text)', 'when ''dialpad'' then ''crm'' else c ->> ''done'' end',
       'when ''dialpad'' then ''crm'' when ''lessons'' then ''prework'' else c ->> ''done'' end', 1, 10),
     ('public.recruit_change(uuid,jsonb,text,text)', 'if p_by is not null and (c ? ''agree'' or',
-      'if p_by is not null and (c ?| ''{signed,ask,remind,answer,mail_again}''::text[] or c ? ''agree'' or', 1, 11),
+      'if p_by is not null and (c ?| ''{signed,ask,remind,answer,mail_again,unstuck}''::text[] or c ? ''agree'' or', 1, 11),
     ('public.recruit_change(uuid,jsonb,text,text)', '    update team_path set info = w.info, info_by = w.info_by, agreed_at = w.agreed_at, agreed_words = w.agreed_words, done = w.done where person_id = p.id;',
       '    update team_path set info = w.info, info_by = w.info_by, agreed_at = w.agreed_at, agreed_words = w.agreed_words, done = w.done where person_id = p.id;
     if p_by is null and c ? ''info'' and add_ ? ''email'' then perform path_mail_want(p.id); end if;   -- P1300', 1, 12),
     ('public.recruit_change(uuid,jsonb,text,text)', '  if c ? ''forms'' then perform forms_say(p.id, c -> ''forms'', c ->> ''words''); end if;   -- P1239',
       '  if c ? ''forms'' then perform forms_say(p.id, c -> ''forms'', c ->> ''words''); end if;   -- P1239
-  if c ?| ''{signed,ask,remind,answer,states,mail_again}''::text[] or c -> ''info'' ? ''npn'' then perform path_say(p.id, c, page, today); end if;   -- P1300', 1, 13),
+  if c ?| ''{signed,ask,remind,answer,states,mail_again,unstuck}''::text[] or c -> ''info'' ? ''npn'' then perform path_say(p.id, c, page, today); end if;   -- P1300', 1, 13),
     ('public.my_path_save(text,jsonb,text)', '"academy_exam":["Pass the Academy exam, 80%+"],"expectations"',
       '"academy_exam":["Pass the Academy exam, 80%+"],"prework":["Finish Academy pre-work"],"expectations"', 1, 14),
     ('public.recruit_save(jsonb,text)', 'declare w team_path := recruit_row();',
@@ -884,7 +891,7 @@ create temp table p1300 on commit drop as select fn, replace(was, E'\r', '') was
       '''done'', coalesce((select jsonb_object_agg(w.person_id, w.done) from team_path w where w.team_id = p_team), ''{}''::jsonb),
       ''turns'', path_turns_open(p_team),', 1, 21),
     ('public.team_paths_json(uuid)', 'jsonb_build_object(''agent_now'', true, ''agent_pass'', recruit_has_pass(p.id))',
-      'jsonb_build_object(''agent_now'', true, ''agent_pass'', recruit_has_pass(p.id), ''way'', w.way)', 1, 22),
+      'jsonb_build_object(''agent_now'', true, ''agent_pass'', recruit_has_pass(p.id), ''way'', w.way, ''first_call'', case when w.way is not null and p.step <> ''selling'' then path_first_call(p.id) end)', 1, 22),
     ('public.team_paths_json(uuid)', 'else ''{}''::jsonb end || jsonb_build_object(',
       'else ''{}''::jsonb end || case when w.mail_ok is not null then jsonb_build_object(''mail_ok'', w.mail_ok) else ''{}''::jsonb end || jsonb_build_object(', 1, 23),
     ('public.team_tracker()', '''rules'', coalesce(s.rules, ''{}''::jsonb),',
@@ -910,100 +917,102 @@ create temp table p1300 on commit drop as select fn, replace(was, E'\r', '') was
       'made_at = now(), sent_at = null, opened_at = null, page_due = null, unproven = unproven and email = em,', 1, 33),
     ('public.team_path_sent(uuid)', 'update team_path set sent_at = now(),',
       'update team_path set auto_at = coalesce(auto_at, now()), page_due = null, sent_at = now(),', 1, 34),
+    ('public.team_people_json(uuid)', '''guess'', p.confirmed_at is null and p.imported_at is null and p.application_id is null and p.step in (''studying'', ''contracting'') and p.done = ''{}''::jsonb',
+      '''guess'', p.confirmed_at is null and p.imported_at is null and p.application_id is null and p.step in (''studying'', ''contracting'') and p.done = ''{}''::jsonb and not exists (select 1 from team_path g where g.person_id = p.id and g.auto_at is not null)', 1, 35),
     ('public.recruit_to_agent(uuid,uuid,integer)', 'update team_path set token = encode(extensions.gen_random_bytes(32), ''hex'') where person_id = p.id;',
-      'update team_path set token = encode(extensions.gen_random_bytes(32), ''hex''), page_due = null, unproven = false, way = case when path_sold(p.id) then null else ''after'' end where person_id = p.id;   -- P1300: their steps come along until the first sale', 1, 35),
+      'update team_path set token = encode(extensions.gen_random_bytes(32), ''hex''), page_due = null, unproven = false, way = case when path_sold(p.id) then null else ''after'' end where person_id = p.id;   -- P1300: their steps come along until the first sale', 1, 36),
     ('public.recruit_from_agent(uuid,uuid)', '  if p.agent_id is distinct from w.user_id or p.agent_id in (select team_leaders(p.team_id))',
       '  if w.way = ''new'' and w.user_id = p.agent_id then joined := true; end if;      -- P1300: came licensed, so it was never a recruit''s page
-  if p.agent_id is distinct from w.user_id or p.agent_id in (select team_leaders(p.team_id))', 1, 36),
+  if p.agent_id is distinct from w.user_id or p.agent_id in (select team_leaders(p.team_id))', 1, 37),
     ('public.recruit_from_agent(uuid,uuid)', '  update team_people set agent_id = null, updated_at = now() where id = p.id;',
       '  update team_people set agent_id = null, updated_at = now() where id = p.id;
-  update team_path set licensed_at = case when way = ''new'' then null else licensed_at end, way = null, page_due = null, auto_at = coalesce(auto_at, now()) where person_id = p.id;      -- P1300', 1, 37),
+  update team_path set licensed_at = case when way = ''new'' then null else licensed_at end, way = null, page_due = null, auto_at = coalesce(auto_at, now()) where person_id = p.id;      -- P1300', 1, 38),
     ('public.recruit_agent_link(uuid,uuid)', 'coalesce(p_by, p.handler, w.made_by, t.leader_id)',
-      'coalesce(p_by, path_leader(p.id))', 1, 38),
-    ('public.recruit_reply(uuid,uuid)', 'coalesce(p_by, p.handler, w.made_by, t.leader_id)',
       'coalesce(p_by, path_leader(p.id))', 1, 39),
+    ('public.recruit_reply(uuid,uuid)', 'coalesce(p_by, p.handler, w.made_by, t.leader_id)',
+      'coalesce(p_by, path_leader(p.id))', 1, 40),
     ('public.licensed_can(uuid)', 'if exists (select 1 from team_path where user_id = u.id) then return ''portal''; end if;',
-      'if exists (select 1 from team_path where user_id = u.id and way is distinct from ''new'') then return ''portal''; end if;', 1, 40),
+      'if exists (select 1 from team_path where user_id = u.id and way is distinct from ''new'') then return ''portal''; end if;', 1, 41),
     ('public.licensed_not_yet(uuid)', '  return licensed_place(u.id, pid);',
       '  if exists (select 1 from team_path where user_id = u.id and way = ''new'') then return way_back(u.id, pid); end if;      -- P1300: they had their way to the first sale
-  return licensed_place(u.id, pid);', 1, 41),
+  return licensed_place(u.id, pid);', 1, 42),
     ('public.recruit_back()', 'and p.agent_id = w.user_id where w.user_id = auth.uid()',
-      'and p.agent_id = w.user_id where w.user_id = auth.uid() and w.way is distinct from ''new''', 1, 42),
+      'and p.agent_id = w.user_id where w.user_id = auth.uid() and w.way is distinct from ''new''', 1, 43),
     ('public.recruit_link_look(text)', '  if not good or h = ''agent'' then return coalesce(moved, jsonb_build_object(''state'', ''old'')); end if;',
       '  -- P1300: somebody licensed, before their account is there. It opens the agent portal, so they pick a password and see the terms first
   if good and exists (select 1 from team_path w where w.person_id = pid and w.way = ''new'') then return jsonb_build_object(''state'', ''good'', ''agent'', true, ''ask'', not recruit_has_pass(pid), ''terms'', true, ''first'', split_part(btrim(p.name), '' '', 1), ''team'', t); end if;
-  if not good or h = ''agent'' then return coalesce(moved, jsonb_build_object(''state'', ''old'')); end if;', 1, 43),
+  if not good or h = ''agent'' then return coalesce(moved, jsonb_build_object(''state'', ''old'')); end if;', 1, 44),
     ('public.recruit_link_look(text)', '''agent'', true, ''ask'', not recruit_has_pass(pid), ''first'', split_part(btrim(p.name), '' '', 1), ''team'', t);
   end if;',
       '''agent'', true, ''ask'', not recruit_has_pass(pid) or licensed_unproven(p.agent_id), ''first'', split_part(btrim(p.name), '' '', 1), ''team'', t);
-  end if;', 1, 44),
+  end if;', 1, 45),
     ('public.licensed_confirm(uuid,uuid,boolean)', '  if u.role::text <> ''recruit'' or (pid is null and l.licensed is distinct from false)',
       '  if u.role::text = ''agent'' then perform path_turns_sync(x.id) from team_people x where x.agent_id = u.id; end if;      -- P1300: is this them?
-  if u.role::text <> ''recruit'' or (pid is null and l.licensed is distinct from false)', 1, 45),
+  if u.role::text <> ''recruit'' or (pid is null and l.licensed is distinct from false)', 1, 46),
     ('public.recruit_link_use(text)', '  select * into w from team_path where person_id = pid;',
       '  select * into w from team_path where person_id = pid;
   -- P1300: a link we emailed to that address was opened, so it''s theirs
-  if w.unproven and exists (select 1 from recruit_links k where k.hash = recruit_hash(p_raw) and k.how in (''email'', ''again'', ''mail'', ''agent'') and coalesce(k.for_email, w.email) = w.email) then update team_path set unproven = false where person_id = pid; end if;', 1, 46),
+  if w.unproven and exists (select 1 from recruit_links k where k.hash = recruit_hash(p_raw) and k.how in (''email'', ''again'', ''mail'', ''agent'') and coalesce(k.for_email, w.email) = w.email) then update team_path set unproven = false where person_id = pid; end if;', 1, 47),
     ('public.licensed_account(uuid,uuid,text,uuid)', 'k.how <> ''copy''',
-      'k.how not in (''copy'', ''screen'')', 1, 47),
-    ('public.licensed_me(uuid)', 'k.how <> ''copy''',
       'k.how not in (''copy'', ''screen'')', 1, 48),
+    ('public.licensed_me(uuid)', 'k.how <> ''copy''',
+      'k.how not in (''copy'', ''screen'')', 1, 49),
     ('public.licensed_joined(uuid)', ''' Said they’re licensed.'');',
       ''' Said they’re licensed.'');
-      perform way_make(p_user);      -- P1300', 1, 49),
+      perform way_make(p_user);      -- P1300', 1, 50),
     ('public.licensed_joined(uuid)', '''They said they’re licensed.'', case when p.id is not null',
-      '''They said they’re licensed.'' || case when exists (select 1 from team_path w where w.user_id = p_user and w.way = ''new'') then '' They have their page. Nothing for you to do yet.'' else '''' end, case when p.id is not null', 1, 50),
+      '''They said they’re licensed.'' || case when exists (select 1 from team_path w where w.user_id = p_user and w.way = ''new'') then '' They have their page. Nothing for you to do yet.'' else '''' end, case when p.id is not null', 1, 51),
     ('public.team_link_joined(uuid,uuid)', 'then '' They said they’re licensed.'' else '''' end',
-      'then '' They said they’re licensed.'' || case when t.kind = ''house'' and exists (select 1 from team_tracker_settings s where s.team_id = t.id and s.paths_on) then '' They have their page. Nothing for you to do yet.'' else '''' end else '''' end', 1, 51),
+      'then '' They said they’re licensed.'' || case when t.kind = ''house'' and exists (select 1 from team_tracker_settings s where s.team_id = t.id and s.paths_on) then '' They have their page. Nothing for you to do yet.'' else '''' end else '''' end', 1, 52),
     ('public.licensed_place(uuid,uuid)', '  perform licensed_path(p.id, u.id, lead);',
       '  perform licensed_path(p.id, u.id, lead);
   update team_path set auto_at = coalesce(auto_at, now()) where person_id = p.id;      -- P1300
-  if l.how is distinct from ''settings'' then perform page_want(p.id); end if;', 1, 52),
+  if l.how is distinct from ''settings'' then perform page_want(p.id); end if;', 1, 53),
     ('public.licensed_place(uuid,uuid)', 'else ''Not licensed yet. They have their recruit portal, at '' || team_step_word(p.step) || ''.'' end,',
-      'else ''Not licensed yet. They have their page, at '' || team_step_word(p.step) || ''. Nothing for you to do yet.'' end,', 1, 53),
+      'else ''Not licensed yet. They have their page, at '' || team_step_word(p.step) || ''. Nothing for you to do yet.'' end,', 1, 54),
     ('public.leader_link_apply(text,text,text,text,text,text,boolean,text,text,text,date)', 'alone boolean := false; used text;   -- P1264',
-      'alone boolean := false; used text; pg jsonb := ''{}''::jsonb;   -- P1264 P1300', 1, 54),
+      'alone boolean := false; used text; pg jsonb := ''{}''::jsonb;   -- P1264 P1300', 1, 55),
     ('public.leader_link_apply(text,text,text,text,text,text,boolean,text,text,text,date)', '  -- One ping, to this leader only (once a day per person, however often they press the button).',
       '  pg := link_page(p, p.id, known, em, ph, pth, l.leader_id, alone);      -- P1300: their page
 
-  -- One ping, to this leader only (once a day per person, however often they press the button).', 1, 55),
+  -- One ping, to this leader only (once a day per person, however often they press the button).', 1, 56),
     ('public.leader_link_apply(text,text,text,text,text,text,boolean,text,text,text,date)', 'recruit_when(c.starts_at) || ''. Cancel it?'' else '''' end,
     ''/agent/team?tab=agents'', true, ''leader_link:'' || p.id || '':'' || today,',
       'recruit_when(c.starts_at) || ''. Cancel it?'' else '''' end
     || case pg ->> ''page'' when ''screen'' then '' They have their page. Nothing for you to do yet.'' when ''mail'' then '' Their page is on its way to their email. Nothing for you to do yet.''
          when ''check'' then '' They typed an email we don’t have for them. Check that it’s them, then send their page.'' else '''' end,
-    ''/agent/team?tab=agents'' || case when pg ? ''page'' then ''&person='' || p.id else '''' end, c.id is not null or coalesce(pg ->> ''page'', '''') not in (''screen'', ''mail''), ''leader_link:'' || p.id || '':'' || today,', 1, 56),
+    ''/agent/team?tab=agents'' || case when pg ? ''page'' then ''&person='' || p.id else '''' end, c.id is not null or coalesce(pg ->> ''page'', '''') not in (''screen'', ''mail''), ''leader_link:'' || p.id || '':'' || today,', 1, 57),
     ('public.leader_link_apply(text,text,text,text,text,text,boolean,text,text,text,date)', 'return jsonb_build_object(''ok'', true, ''link'', true, ''first'', ld);',
-      'return jsonb_build_object(''ok'', true, ''link'', true, ''first'', ld) || pg;', 1, 57),
+      'return jsonb_build_object(''ok'', true, ''link'', true, ''first'', ld) || pg;', 1, 58),
     ('public.team_people_match(team_people,team_people)', '  if (x.person_id is not null and y.person_id is not null) or x.user_id <> b.agent_id',
       '  if x.person_id is not null and y.person_id is not null then if x.way = ''new'' and x.user_id = a.agent_id then x := null; elsif y.way = ''new'' and y.user_id = b.agent_id then y := null; end if; end if;      -- P1300: made for somebody who came licensed
-  if (x.person_id is not null and y.person_id is not null) or x.user_id <> b.agent_id', 1, 58),
+  if (x.person_id is not null and y.person_id is not null) or x.user_id <> b.agent_id', 1, 59),
     ('public.team_people_sync(uuid)', 'exists (select 1 from team_path w where w.person_id = p.id) po,',
-      'exists (select 1 from team_path w where w.person_id = p.id and (w.way is distinct from ''new'' or w.user_id is distinct from p.agent_id or p.agent_id is null)) po,', 1, 59),
+      'exists (select 1 from team_path w where w.person_id = p.id and (w.way is distinct from ''new'' or w.user_id is distinct from p.agent_id or p.agent_id is null)) po,', 1, 60),
     ('public.team_people_merge(uuid,uuid,boolean)', '  delete from team_people where id = d.id;',
       '  update path_turns t set person_id = k.id where t.person_id = d.id and not exists (select 1 from path_turns o where o.person_id = k.id and o.key = t.key);      -- P1300: what rang already doesn''t ring again
-  delete from team_people where id = d.id;', 1, 60),
+  delete from team_people where id = d.id;', 1, 61),
     ('public.team_people_merge(uuid,uuid,boolean)', 'tz = w.tz, tz_known = w.tz_known where t.token = w.token;',
-      'tz = w.tz, tz_known = w.tz_known, auto_at = w.auto_at, mail_ok = w.mail_ok, page_due = w.page_due where t.token = w.token;', 1, 61),
+      'tz = w.tz, tz_known = w.tz_known, auto_at = w.auto_at, mail_ok = w.mail_ok, page_due = w.page_due where t.token = w.token;', 1, 62),
     ('public.team_path_join(team_path,team_path)', '  if l.tz_known and not w.tz_known then w.tz := l.tz; w.tz_known := true; end if;',
       '  if l.tz_known and not w.tz_known then w.tz := l.tz; w.tz_known := true; end if;
-  w.auto_at := coalesce(w.auto_at, l.auto_at); w.mail_ok := coalesce(w.mail_ok, l.mail_ok); if w.sent_at is not null then w.page_due := null; end if;      -- P1300', 1, 62),
+  w.auto_at := coalesce(w.auto_at, l.auto_at); w.mail_ok := coalesce(w.mail_ok, l.mail_ok); if w.sent_at is not null then w.page_due := null; end if;      -- P1300', 1, 63),
     ('public.account_clear_person(uuid,profiles,boolean)', '  delete from recruit_links where person_id = p.id;',
       '  delete from recruit_links where person_id = p.id;
-  delete from path_turns where person_id = p.id;', 1, 63),
+  delete from path_turns where person_id = p.id;', 1, 64),
     ('public.notify_email_on(uuid,text)', '           when ''notify'' then',
       '           when ''daily'' then coalesce((p.notification_prefs -> ''email'' ->> p_type)::boolean, t.email_default)      -- P1300: one a day, path_turns_tick() sends it
-           when ''notify'' then', 1, 64),
+           when ''notify'' then', 1, 65),
     ('public.my_notification_list()', '     and (t.type <> ''tracker_day'' or exists (select 1 from lead where team_own_on(id)))',
       '     and (t.type <> ''tracker_day'' or exists (select 1 from lead where team_own_on(id)))
-     and (t.type <> ''leader_turn'' or exists (select 1 from lead d join team_tracker_settings s on s.team_id = d.id and s.paths_on))', 1, 65),
+     and (t.type <> ''leader_turn'' or exists (select 1 from lead d join team_tracker_settings s on s.team_id = d.id and s.paths_on))', 1, 66),
     ('public.team_people_emails(team_people)', '    select p.email e union all select w.email from team_path w where w.person_id = p.id',
       '    select p.email e union all select w.email from team_path w where w.person_id = p.id
-    union all select w.mail_ok from team_path w where w.person_id = p.id', 1, 66),
+    union all select w.mail_ok from team_path w where w.person_id = p.id', 1, 67),
     ('public.eterna_proof(team_people)', 'array_remove(array[account_email(q.agent_id)], null)',
-      'array_remove(array[account_email(q.agent_id), (select w.mail_ok from team_path w where w.person_id = q.id)], null)', 1, 67),
+      'array_remove(array[account_email(q.agent_id), (select w.mail_ok from team_path w where w.person_id = q.id)], null)', 1, 68),
     ('public.team_course_open(team_people)', 'where w.person_id = p.id and not w.done ? ''course_exam'')',
-      'where w.person_id = p.id and not w.done ? ''course_exam'' and w.licensed_at is null)', 1, 68)
+      'where w.person_id = p.id and not w.done ? ''course_exam'' and w.licensed_at is null)', 1, 69)
   ) v(fn, was, now, times, k);
 do $do$
 declare f record; r record; d text; n int;

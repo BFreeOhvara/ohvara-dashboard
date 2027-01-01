@@ -1,0 +1,78 @@
+/* P1300 — the pieces the recruit's portal and the licensed agent's card share (Parts1300.jsx), and that card (Way1300.jsx). Tokens only (DESIGN.md). */
+
+/* ── Your carriers ── */
+.p13-cars { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.p13-cars ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.p13-cars li { --c: var(--ov-mid); display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; }
+.p13-cars li + li { border-top: 1px solid var(--ov-line); }
+.p13-cars li > i { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--c); }
+.p13-cars li > span { flex: 1; min-width: 0; }
+.p13-cars b { display: block; font-size: 15.5px; font-weight: 650; color: var(--ov-hi); overflow-wrap: anywhere; }
+.p13-cars small { display: block; margin-top: 1px; font-size: 13.5px; line-height: 1.4; color: var(--ov-mid); overflow-wrap: anywhere; }
+.p13-cars em { font-style: normal; font-weight: 600; color: var(--ov-hi); }
+.p13-cars .is-sign { --c: var(--sh-acc); } .p13-cars .is-sign > i { background: radial-gradient(circle, var(--sh-acc) 0 4px, transparent 4.5px); }
+.p13-cars .is-bad { --c: var(--sh-f-coral); } .p13-cars .is-part { --c: var(--sh-f-apricot); } .p13-cars .is-wait { --c: var(--sh-f-sky); } .p13-cars .is-none { --c: var(--ov-line); }
+.p13-cars .is-ok > i { border-color: transparent; background: var(--sh-f-sage); color: var(--sh-fi-sage); }
+.p13-do { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--sh-acc); color: var(--sh-on-accent, white); font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+.p13-do.is-undo { padding: 0 6px; background: none; color: var(--ov-mid); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.p13-all { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ov-hi); font: inherit; font-size: 14.5px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.p13-foot { font-size: 13px; line-height: 1.45; color: var(--ov-mid); }
+.r46-one .p13-cars li + li { border-color: color-mix(in srgb, white 24%, transparent); }
+.r46-one .p13-cars li { --c: white; } .r46-one .p13-cars .is-sign > i { background: radial-gradient(circle, white 0 4px, transparent 4.5px); }
+.r46-one .p13-do { background: white; color: var(--sh-fi-sky); } .r46-one .p13-foot { color: var(--ov-mid); }
+
+/* ── An answer, and "I'm stuck", on top of the page ── */
+.p13-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 18px; border-radius: 20px; background: color-mix(in srgb, var(--sh-f-apricot) 24%, transparent); color: var(--ov-hi); }
+.p13-note.is-good { background: color-mix(in srgb, var(--sh-f-sage) 26%, transparent); }
+.p13-note > svg { flex: none; } .p13-note > div { flex: 1 1 220px; min-width: 0; }
+.p13-note b { font-size: 15.5px; font-weight: 650; } .p13-note p { margin-top: 2px; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; } .p13-note p a { color: inherit; font-weight: 650; }
+.p13-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.p13-note .r46-soft { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; text-decoration: none; }
+.is-phone .p13-note, .is-phone .r46-mail { margin-bottom: 12px; }
+.is-phone .p13-acts { width: 100%; } .is-phone .p13-acts > * { flex: 1 1 120px; }
+
+/* ── The states they have ── */
+.p13-states { display: grid; gap: 10px; }
+.p13-states [role="group"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.p13-states [aria-pressed] { display: grid; place-items: center; padding: 0; text-align: center; min-height: 44px; border-radius: 12px; border: 1px solid var(--ov-line); background: none; color: var(--ov-hi); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.p13-states [aria-pressed="true"] { border-color: transparent; background: var(--sh-acc); color: var(--sh-on-accent, white); }
+.p13-states .r46-text { justify-self: start; }
+
+/* ── The line to agree to, in the portal's own colors (TermsLine, the same words as on Create account) ── */
+.r46-terms { --sx-soft: var(--ov-mid); --sx-blue-hi: var(--ov-hi); --sx-line-strong: color-mix(in srgb, var(--ov-hi) 42%, transparent); --sx-field: transparent; --sx-teal: var(--sh-acc); --sx-teal-hi: var(--sh-acc); --sx-teal-ink: var(--sh-on-accent, white); }
+.r46-terms .sx-check { margin: 0; padding: 0; font-size: 14.5px; } .r46-terms .sx-link { color: var(--ov-hi); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.r46-terms .pa-texts { margin: 6px 0 0 32px; font-size: 13px; line-height: 1.45; color: var(--ov-mid); }
+
+/* ── The way to the first sale, on top of Overview (WayCard1300.jsx). The recruit portal's pieces are white on blue there; here they're on a plain card. ── */
+.w13 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+.w13.is-phone { --ov-hi: var(--ma-ink); --ov-mid: var(--ma-ink2); --ov-line: var(--ma-line); gap: 12px; }
+.w13 > .fx-tile { gap: 20px; padding: 22px 24px; } .w13.is-phone > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; padding: 16px; }
+.w13 .r46-mail, .w13 .p13-note { margin: 0; }
+.w13-one { min-width: 0; } .w13-one > small { display: block; font-size: 13px; font-weight: 600; color: var(--ov-mid); }
+.w13-one h2 { margin-top: 3px; font-size: 21px; font-weight: 650; line-height: 1.25; letter-spacing: -.01em; color: var(--ov-hi); text-wrap: balance; }
+.w13-one > p { margin-top: 5px; max-width: 64ch; font-size: 14.5px; line-height: 1.5; color: var(--ov-mid); } .w13-one > p b { color: var(--ov-hi); font-weight: 600; overflow-wrap: anywhere; }
+.w13-do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; } .w13-do:empty { display: none; } .w13-do > * { min-height: 44px; } .w13-do > .r46-calm { min-height: 0; }
+.w13 :is(.r46-calm, .r46-wait > p) { font-size: 14.5px; font-weight: 600; color: var(--ov-mid); } .w13 .r46-wait > p { margin-bottom: 8px; }
+.w13 .r46-wait > div { background: color-mix(in srgb, var(--ov-hi) 5%, transparent); } .w13 .r46-wait b { font-size: 15px; font-weight: 650; color: var(--ov-hi); }
+.w13 .r46-mini, .w13-sheet .r46-mini { background: color-mix(in srgb, var(--sh-acc) 24%, transparent); color: var(--ov-hi); }
+.w13 a:is(.r46-soft, .r46-alt) { text-decoration: none; }
+.w13-main.is-wait.fx-tile, .w13-main.is-wait { display: flex; flex-direction: row; align-items: flex-start; gap: 14px; }
+.w13-way { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--ov-line); } .w13-way header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; } .w13-way header b { font-size: 14.5px; font-weight: 650; color: var(--ov-hi); } .w13-way .r46-text { font: inherit; font-size: 14px; font-weight: 600; }
+.w13-line { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.w13-line li { position: relative; min-width: 0; } .w13-line li + li::before { content: ''; position: absolute; top: 16px; right: calc(100% - 2px); width: calc(100% - 38px); height: 2px; border-radius: 2px; background: var(--ov-line); }
+.w13-line li.is-done + li::before { background: var(--sh-f-sage); }
+.w13-line button { width: 100%; min-height: 44px; display: grid; justify-items: start; gap: 8px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--ov-mid); font: inherit; text-align: left; cursor: pointer; }
+.w13-line button:focus-visible, .p13-cars button:focus-visible, .p13-states button:focus-visible, .w13-rows button:focus-visible { outline: 3px solid var(--sh-acc); outline-offset: 2px; }
+.w13-line i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--ov-line); background: var(--sh-surface); font-style: normal; font-size: 14px; font-weight: 650; }
+.w13-line b { display: block; font-size: 14.5px; font-weight: 600; } .w13-line small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; }
+.w13-line :is(.is-now, .is-going, .is-done) b { color: var(--ov-hi); }
+.w13-line .is-done i { border-color: transparent; background: var(--sh-f-sage); color: var(--sh-fi-sage); } .w13-line .is-now i { border-color: transparent; background: var(--sh-acc); color: var(--sh-on-accent, white); } .w13-line .is-going i { border: 2px solid var(--sh-acc); color: var(--ov-hi); }
+.w13.is-phone .w13-line { gap: 0; } .w13.is-phone .w13-line li + li::before { right: calc(50% + 19px); width: calc(100% - 38px); } .w13.is-phone .w13-line button { justify-items: center; gap: 6px; text-align: center; } .w13.is-phone .w13-line b { font-size: clamp(10.5px, 3.15vw, 12.5px); } .w13.is-phone .w13-line small { display: none; }
+.w13-cars h2 { font-family: var(--font-display); font-size: 15.5px; font-weight: 600; letter-spacing: -.01em; color: var(--ov-hi); } .w13 > .w13-cars { gap: 6px; align-content: start; }
+.w13-sheet .r46-steps { list-style: none; margin: 0; padding: 0; } .w13-sheet .r46-step:first-child { padding-top: 0; border-top: 0; }
+.w13-rows { display: grid; } .w13-rows > b { margin: 6px 0 4px; font-size: 15px; color: var(--ov-hi); }
+.w13-rows button { display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 6px 0; border: 0; border-top: 1px solid var(--ov-line); background: none; color: var(--ov-hi); font: inherit; text-align: left; cursor: pointer; } .w13-rows span { flex: 1; min-width: 0; } .w13-rows span b { display: block; font-size: 15px; font-weight: 600; } .w13-rows small { display: block; font-size: 13px; color: var(--ov-mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w13-rows i { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--ov-line); } .w13-rows i.is-done { border-color: transparent; background: var(--sh-f-sage); color: var(--sh-fi-sage); } .w13-rows svg { flex: none; }
+.r46-no { font-size: 13.5px; font-weight: 600; color: var(--ov-mid); } .tp-sheet .r46-sheet.w13-sheet { padding: 0; }
+@media (min-width: 1100px) { .w13.has-cars:not(.is-phone) { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); } }
+@media (max-width: 767px) { .r46-call { width: 100%; } }

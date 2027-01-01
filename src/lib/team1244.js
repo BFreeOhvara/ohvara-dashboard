@@ -86,6 +86,10 @@ function sameAs(p, people) {
   }).filter(Boolean).sort((x, y) => !!y.waits - !!x.waits).slice(0, 3)
 }
 
+// P1300: on the list, no account, and never sent a page. early = they applied or have a call booked, so their leader hasn't met them yet.
+export const pagesToSend = people => (people || []).filter(p => !p.out && !p.leader && !p.agent_id && p.step !== 'selling' && (!p.path_link || (p.path_link.mailed === false && !p.path_link.copied && !p.path_link.opened_at)))
+  .map(p => ({ id: p.id, name: p.name, step: p.step, mail: p.path_link?.email || p.email || null, early: ['applied', 'call'].includes(p.step) })).sort((a, b) => a.early - b.early || a.name.localeCompare(b.name))
+
 export const splitPeople = people => { const o = { new: [], lic: [] }; for (const p of people) o[p.view].push(p); return o }
 export const countPeople = list => ({ ...countRows(list), call: list.filter(p => p.call).length })
 // Opens on the view that needs a leader most: more off track, then more on Watch, then Getting licensed if anyone's there.

@@ -1,0 +1,18 @@
+/* P1300 — what waits for a leader: the bell's own question cards (trackerAsks1233.css), and a card for it on the Agents page. */
+.tu-card { margin: 0; padding: 14px 16px; border: 1px solid var(--ov-line); border-radius: 18px; background: color-mix(in srgb, var(--ov-warn, var(--sh-f-butter)) 12%, transparent); }
+.tu-card .nb-h { font-size: 15px; font-weight: 600; } .tu-card .tu-one { background: var(--sh-surface, transparent); }
+.tu-one .tn-btn { text-decoration: none; } .tu-one .at-hand { line-height: 1.45; }
+.tu-more { justify-self: start; align-self: flex-start; min-height: 40px; font-size: 13.5px; }
+.tu-last { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13.5px; color: var(--ov-mid); } .tu-last > span { flex: 1; min-width: 0; } .tu-last .at-name { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; }
+.tn-one > span > small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ov-mid); }
+.tu-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--sh-f-apricot); } .tu-dot.is-hot { background: var(--sh-f-coral); }
+
+/* "Send everybody their page", and "What new people need" */
+.sp13-list { list-style: none; margin: 0; padding: 0; } .sp13-list li + li { border-top: 1px solid var(--ov-line); }
+.sp13-list :is(label, .sp13-row) { display: flex; align-items: center; gap: 12px; min-height: 56px; } .sp13-list label { cursor: pointer; } .sp13-list :is(label, .sp13-row) > span { flex: 1; min-width: 0; } .sp13-list b { display: block; font-size: 15px; font-weight: 600; color: var(--ov-hi); } .sp13-list small { display: block; font-size: 13px; color: var(--ov-mid); overflow-wrap: anywhere; }
+.sp13-list input { width: 22px; height: 22px; flex: none; accent-color: var(--sh-acc); } .sp13-list em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--ov-mid); } .sp13-list em.is-bad { color: var(--ov-hi); }
+.sp13-none { margin: 14px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ov-mid); }
+.nd13 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; } .nd13 > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; } .nd13 h3 { margin: 0; font-size: 16px; font-weight: 650; color: var(--ov-hi); }
+.nd13-empty { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ov-hi); background: color-mix(in srgb, var(--sh-f-apricot) 30%, transparent); }
+.nd13 .t23-picks button { min-height: 40px; }
+.nd13 .is-at .tp-input { outline: 3px solid var(--sh-acc); outline-offset: 2px; }

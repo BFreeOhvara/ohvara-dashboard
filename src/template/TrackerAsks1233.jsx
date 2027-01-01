@@ -137,14 +137,14 @@ const useOpenPerson = close => {
   return useCallback(id => { close?.(); nav(`${paths.team()}?tab=agents&person=${id}`) }, [nav, close])
 }
 
-export function Needs({ t, close }) {
+export function Needs({ t, close, title = 'Needs you' }) {
   const [all, setAll] = useState(false)
   const openPerson = useOpenPerson(close)
   if (!t.needs.length) return null
   const rows = all ? t.needs : t.needs.slice(0, SHOW)
   return (
-    <section className="tn-needs" aria-label="Needs you">
-      <h3 className="nb-h">Needs you<span className="tm-mono">{t.needs.length}</span></h3>
+    <section className="tn-needs" aria-label={title}>
+      <h3 className="nb-h">{title}<span className="tm-mono">{t.needs.length}</span></h3>
       <Stack t={t} list={rows} openPerson={openPerson} />
       {t.needs.length > rows.length && <button type="button" className="tn-else" onClick={() => setAll(true)}>Show {t.needs.length - rows.length} more</button>}
     </section>

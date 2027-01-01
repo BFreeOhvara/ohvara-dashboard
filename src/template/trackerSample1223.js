@@ -2,7 +2,7 @@
 import { doorOn, sampleDoorFor, SAMPLE_DOOR } from './doorSample1237.js'
 import { SAMPLE_FORMS_ADMIN, formsOn, sampleForms, sampleFormsApi } from './formsSample1239.js'
 import { SAMPLE_BOOK } from './handbookSample1229.js'
-import { RECRUITS46 } from './recruitSample1246.js'
+import { RECRUITS46, WAY46 } from './recruitSample1246.js'
 import { DEFAULT_RULES, applyChange, stepIndex, withRules } from '../lib/tracker1223.js'
 import { mergeCarriers } from '../lib/trackerImport1223.js'
 import { courseOf } from './pathSample1234.js'
@@ -17,27 +17,29 @@ const LEAD_STATES = DEFAULT_RULES.states
 const car = (...list) => list.map(([name, status, ago]) => ({ name, status, at: ago == null ? null : day(-ago) }))
 const by = 'Marcus Taylor'
 const mark = (keys, n) => Object.fromEntries(keys.map(k => [k, { at: back(n), by }]))
+// P1300: somebody who has their own page, opened, with what they shared
+const page = (name, ago, x = {}) => { const [first, last] = name.split(' '), email = `${first}.${last}`.toLowerCase(); return { path_link: { sent_at: back(ago), opened_at: back(ago), mailed: true, reminders: true, email: `${email}@example.com` }, agreed_at: back(ago), info: { first, last, email: `${email}.vtr@example.com`, phone: '(512) 555-3100', state: 'Texas', ...x } } }
 const FULL = car(['Americo', 'Completed', 60], ['Corebridge', 'Completed', 58], ['Foresters', 'Completed', 55], ['Mutual of Omaha', 'Partial', 60])
 
 // id, name, step, days in step, handler, the rest
 const PEOPLE = [
   ['t1', 'Tasha Greene', 'studying', 17, 's-marcus', { course_pct: 35, course: courseOf([16, 14, 10, 4], { src: 'xcel', at: 0.2, mins: [95, 140, 210, 260], quiz: [88, 76, 74, 71] }), path_link: { sent_at: back(17), opened_at: back(4) }, dates: { course_start: day(-17) } }],
-  ['t2', 'Malik Osborne', 'contracting', 21, 's-own', { npn: '20010002', program: 'Spark', states: LEAD_STATES.slice(0, 7), dates: { eterna_at: day(-21), npn_at: day(-24) }, carriers: car(['Mutual of Omaha', 'Partial', 18], ['TransAmerica', 'Sent to Carrier', 16], ['Corebridge', 'Completed', 12], ['Ethos', 'Not Started'], ['Foresters', 'Not Started'], ['North American', 'Rejected', 10]) }],
+  ['t2', 'Malik Osborne', 'contracting', 21, 's-own', { ...page('Malik Osborne', 24, { npn: '20010002' }), path: 'licensed', st: 'TX', before: { had: true, agency: 'Bright Path Life', release: 'yes', at: back(22), carriers: [] }, done: mark(['before', 'info', 'new_email', 'eo', 'aml', 'profile', 'groups', 'eterna'], 20), npn: '20010002', program: 'Spark', states: LEAD_STATES.slice(0, 7), dates: { eterna_at: day(-21), npn_at: day(-24) }, carriers: car(['Mutual of Omaha', 'Partial', 18], ['TransAmerica', 'Sent to Carrier', 16], ['Corebridge', 'Completed', 12], ['Ethos', 'Not Started'], ['Foresters', 'Not Started'], ['North American', 'Rejected', 10]) }],
   ['t3', 'Renee Castillo', 'selling', 64, 's-marcus', { npn: '20010003', program: 'Spark', states: LEAD_STATES.slice(0, 14), carriers: FULL, dates: { live_at: day(-60) }, stats: { close: 11, calls: 72, m3: 71 }, sales: { week: { ap: 0, deals: 0 }, month: { ap: 1880, deals: 2 }, last: back(15) } }],
-  ['t4', 'Owen Pratt', 'studying', 12, 's-own', { course_pct: 60, course: courseOf([11, 10, 9, 8, 6, 4, 2], { at: 2 }), dates: { course_start: day(-12) } }],
+  ['t4', 'Owen Pratt', 'studying', 12, 's-own', { email: 'owen.pratt@example.com', course_pct: 60, course: courseOf([11, 10, 9, 8, 6, 4, 2], { at: 2 }), dates: { course_start: day(-12) } }],
   ['t5', 'Bianca Flores', 'studying', 15, 's-marcus', { course_pct: 90, course: courseOf([14, 13, 12, 10, 7, 6, 5, 4, 3, 2, 1], { src: 'xcel', at: 0.2, mins: [80, 90, 85, 100, 190, 95, 70, 88, 92, 75, 81], quiz: [92, 90, 85, 88, 78, 90, 95, 86, 88, 91, 90] }), dates: { course_start: day(-15) }, blocker: { note: 'no test dates near her until January', at: back(2), by } }],
-  ['t6', 'Curtis Yates', 'exam', 6, null, { course_pct: 100, course: courseOf([19, 18, 17, 16, 14, 13, 12, 11, 10, 9, 8, 7]), dates: { course_start: day(-20), exam_at: day(-1, '14:00') } }],
+  ['t6', 'Curtis Yates', 'exam', 6, null, { email: 'curtis.yates@example.com', course_pct: 100, course: courseOf([19, 18, 17, 16, 14, 13, 12, 11, 10, 9, 8, 7]), dates: { course_start: day(-20), exam_at: day(-1, '14:00') } }],
   ['t7', 'Imani Brooks', 'contracting', 9, 's-own', { npn: '20010007', program: 'Limitless', states: LEAD_STATES.slice(0, 11), dates: { eterna_at: day(-9), npn_at: day(-11) }, carriers: car(['Americo', 'Completed', 6], ['Ethos', 'Sent to Producer', 8], ['Foresters', 'Sent to Carrier', 4]) }],
   ['t8', 'Derek Lawson', 'selling', 40, 's-marcus', { npn: '20010008', program: 'Spark', states: LEAD_STATES.slice(0, 12), carriers: FULL, dates: { live_at: day(-38) }, stats: { close: 9, calls: 54, m3: 80 }, sales: { week: { ap: 1140, deals: 1 }, month: { ap: 4260, deals: 4 }, last: back(1) } }],
-  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { licensed: { said: false, at: back(4), how: 'invite', email: 'jasmine.whitmore.vtr@example.com', sure: true }, course_pct: 20, course: courseOf([3, 2, 1, 0]), path_link: { sent_at: back(4), opened_at: back(0) }, agreed_at: back(4), info: { first: 'Jasmine', last: 'Whitmore', email: 'jasmine.whitmore.vtr@example.com', phone: '(512) 555-3808', state: 'Texas' }, dates: { course_start: day(-4) } }],
+  ['t9', 'Jasmine Whitmore', 'studying', 4, 's-own', { licensed: { said: false, at: back(4), how: 'invite', email: 'jasmine.whitmore.vtr@example.com', sure: true }, course_pct: 20, course: courseOf([3, 2, 1, 0]), path_link: { sent_at: back(4), opened_at: back(0), mailed: true, reminders: true, email: 'jasmine.whitmore@example.com' }, agreed_at: back(4), done: mark(['info', 'new_email', 'course_start'], 4), info: { first: 'Jasmine', last: 'Whitmore', email: 'jasmine.whitmore.vtr@example.com', phone: '(512) 555-3808', state: 'Texas' }, dates: { course_start: day(-4) } }],
   ['t10', 'Peter Nolan', 'exam', 3, 's-marcus', { course_pct: 100, course: courseOf([8, 7, 7, 6, 5, 4, 4, 3, 3, 2, 2, 1]), dates: { course_start: day(-9), exam_at: day(8, '10:30') } }],
   ['t11', 'Sofia Ramirez', 'passed', 1, 's-own', { dates: { course_start: day(-16), exam_at: day(-1, '09:00'), exam_result: 'passed', fingerprints_at: day(3) }, done: mark(['exam_passed', 'fingerprints_booked'], 1) }],
-  ['t12', 'Terrence Hall', 'npn', 5, null, { dates: { npn_applied_at: day(-5), license_at: day(-5) }, done: mark(['fingerprints_done'], 3) }],
+  ['t12', 'Terrence Hall', 'npn', 5, null, { email: 'terrence.hall@example.com', dates: { npn_applied_at: day(-5), license_at: day(-5) }, done: mark(['fingerprints_done'], 3) }],
   ['t13', 'Grace Kim', 'academy', 6, 's-marcus', { npn: '20010013', program: 'Spark', states: LEAD_STATES.slice(0, 13), carriers: FULL.slice(0, 3), dates: { eterna_at: day(-18), npn_at: day(-20) }, done: mark(['state_proof', 'prework', 'expectations'], 3), training: [day(-3), day(-4), day(-5)] }],
-  ['t14', 'Victor Andrade', 'signoff', 3, 's-own', { npn: '20010014', program: 'Spark', states: LEAD_STATES.slice(0, 15), carriers: FULL, dates: { orientation_at: day(7) }, done: mark(['crm', 'state_proof'], 1), training: [day(-3), day(-4), day(-5), day(-6)] }],
+  ['t14', 'Victor Andrade', 'signoff', 3, 's-own', { ...page('Victor Andrade', 40, { npn: '20010014' }), st: 'TX', npn: '20010014', program: 'Spark', states: LEAD_STATES.slice(0, 15), carriers: FULL, dates: { orientation_at: day(7) }, done: mark(['crm', 'state_proof'], 1), training: [day(-3), day(-4), day(-5), day(-6)] }],
   ['t15', 'Vanessa Park', 'selling', 90, 's-marcus', { npn: '20010015', program: 'Spark', states: LEAD_STATES, carriers: FULL, dates: { live_at: day(-88) }, stats: { close: 18, calls: 140, m3: 84 }, sales: { week: { ap: 5567, deals: 3 }, month: { ap: 14820, deals: 11 }, last: back(0.2) } }],
   ['t16', 'Caleb Turner', 'selling', 33, 's-own', { npn: '20010016', program: 'Spark', states: LEAD_STATES.slice(0, 10), carriers: FULL, dates: { live_at: day(-30) }, stats: { close: 21, calls: 22, m3: null }, sales: { week: { ap: 1190, deals: 1 }, month: { ap: 3380, deals: 3 }, last: back(2) } }],
-  ['t17', 'Nadia Voss', 'call', 1, null, { dates: {} }],
+  ['t17', 'Nadia Voss', 'call', 1, null, { email: 'nadia.voss@example.com', dates: {} }],
   ['t18', 'Hector Ruiz', 'contracting', 2, null, { npn: '20010018', dates: {}, guess: true, confirmed_at: null, confirmed_by: null, log: [] }],
   // P1244: the same people as the sample team and its WhatsApp, so everyone is on the one list, once. Ana, a Team Leader
   // who sells, has no steps; Eli and Hana joined with nothing known yet; "Renee 🌸" posts from a number nobody named.
@@ -56,8 +58,10 @@ const PEOPLE = [
 const AGENT_IDS = ['s-own', 's-ana', 's-ben', 's-cara', 's-dev', 's-eli', 's-fay', 's-gus', 's-hana']
 const crowdIds = (list, n) => list.map((p, i) => ({ ...p, sender_keys: [], agent_id: i < Math.ceil(n / 2) ? AGENT_IDS[i] || `crowd${i}` : null }))
 // P1246: ?marcus=<day1|day5|behind|license|almost|ready|new> puts Marcus Dunn on the list, with his portal
+// P1300: ?newagent=<start|sign|leader|train|call|sale> puts Dana Ortiz on it: licensed, an agent already, and no sale yet
 const marcusRow = () => {
-  const k = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('marcus'), m = RECRUITS46[k === 'new' ? 'day1' : k]
+  const q = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search), k = q?.get('marcus'), a = WAY46[q?.get('newagent')], m = RECRUITS46[k === 'new' ? 'day1' : k]
+  if (a) return { training: [], step_dates: {}, handler: 's-own', handler_name: 'Casey Rivers', step_at: back(3), log: [], out: null, blocker: null, course: null, ...a, leader: undefined, id: 'm1', phone: '+15125550142', agent_id: 's-dana', agent_now: true, agent_pass: true, guess: false, licensed: { said: true, at: back(3), how: 'invite', email: 'dana.ortiz@example.com', sure: true }, portal: false, sample: 'signing', npn: a.info.npn || null, states: a.states || null }
   return m ? { carriers: [], training: [], step_dates: {}, handler: 's-own', handler_name: 'Casey Rivers', step_at: back(1), confirmed_at: back(0), confirmed_by: 'Casey Rivers', log: [], out: null, blocker: null, ...m, leader: undefined, id: 'm1', phone: '+15125550142', portal: true, sample: k === 'new' ? 'day1' : k, npn: m.info.npn || null, ...(m.info.npn && m.done.contracts ? { carriers: FULL } : null), states: m.done.states ? LEAD_STATES.slice(0, 10) : null, ...(k === 'new' ? { path_link: null } : null) } : null
 }
 let store = null
@@ -145,6 +149,7 @@ export const SAMPLE_TRACKER = {
     async rules(r) { await wait(); put({ rules: withRules({ ...get().rules, path: { ...get().rules?.path, ...r } }) }) },
   },
   async rules(patch) { await wait(); put({ rules: withRules({ ...get().rules, ...patch }) }) },
+  async need(v) { await wait(); put({ rules: withRules({ ...get().rules, need: { ...get().rules?.need, ...v } }) }) }, // P1300
   // items: previewImport's fresh + changed. A sheet fills blanks; an export replaces what it owns.
   async importSave(kind, items) {
     await wait()

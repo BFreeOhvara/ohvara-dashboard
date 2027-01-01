@@ -278,13 +278,14 @@ export function pathItems(p, rules) {
           : i.key === 'contracts' ? inEterna(p) ? { list: true, button: null, does: `Each one comes by email, from Eterna or SureLC. Only you can sign it. ${NO_SSN}` } : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` }
             : i.key === 'eterna' && !eterna ? { does: `${lead} sets them up. Then they come to you by email.` }
               : i.key === 'old_contracts' && !eterna ? { link: null, linkWord: null }
+                : i.key === 'cleared' && p.way ? { does: 'It’s the last one before your first call.' }
                 : i.key === 'lessons' ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null)
   const mine = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['npn_issued', 'eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
     .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true) && (eterna || !i.eterna))
     .map(i => {
       const mail = i.key === 'new_email' && insuranceMail(p.name), need = i.need ? needsFor(i.need, rules) : null
       const x = { ...i, ...(mail ? { does: `Something like ${mail}` } : null), ...words(i), ...stateStep(p, i), done: own(i) || settled(p, i) }
-      return need ? { ...x, does: [x.does, need.say].filter(Boolean).join(' '), links: need.links, asks: need.asks } : x
+      return need ? { ...x, does: [x.does, need.say].filter(Boolean).join(' '), links: need.links, asks: need.asks, later: need.later } : x
     })
   const has = k => { const i = mine.find(x => x.key === k); return !i || i.done }
   const held = mine.map(i => { const w = i.done ? '' : waitsOn(p, i, rules, has); return w ? { ...i, waits: w, does: w, closed: true } : i })
@@ -352,6 +353,8 @@ export const NEVER = ['Social Security number', 'birth date', 'bank details', 'l
 // The leader's Eterna invite, in the order its form asks. from: 'recruit' | 'leader'
 export const ETERNA_ORDER = [['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['npn', 'NPN'], ['state', 'State'], ['upline', 'Upline', 'leader'], ['program', 'Program', 'leader'], ['referral', 'Referral', 'leader'], ['debt', 'Carrier debt', 'leader'], ['concerns', 'Concerns', 'leader']]
 // info is null from the server until they agree to share it.
+// The invite form for one person, ready to copy: me = the leader who fills it in.
+export const eternaForm = (p, me) => eternaRows(p.info, { upline: me, program: p.program || 'Spark', ...p.leader_info })
 export const eternaRows = (info, mine) => ETERNA_ORDER.map(([k, label, from]) => ({ key: k, label, from: from || 'recruit', value: (from ? mine : info)?.[k] || '' }))
 
 // VTR's own form for a brand-new agent, from what we know. The two that are the leader's stay open.
@@ -393,7 +396,8 @@ const BRING = { TX: TWO_IDS, GA: TWO_IDS, FL: ['A government photo ID with your 
 export const stateCode = p => US_STATES.find(s => s.name === p.info?.state)?.code || p.st || null
 export const forState = me => { const st = stateCode(me); return { ...me, st, fingerprints: me.done?.no_fingerprints ? false : STATES[st]?.fp?.need ?? undefined } }
 // The one form's own words for sharing, kept with their answer.
-export const agreeWords = team => `Who gets this: Your leaders at ${team}, to help you. Eterna, to set up your carrier contracts. VTR, our bigger team, to register you. Yes, share my info with them to get me set up.`
+// P1300: a team without Eterna has no Eterna and no VTR to share with, so those two aren't on the screen or in what's kept.
+export const agreeWords = (team, eterna = true) => `Who gets this: Your leaders at ${team}, to help you.${eterna ? ' Eterna, to set up your carrier contracts. VTR, our bigger team, to register you.' : ''} Yes, share my info with them to get me set up.`
 // A line shows only once it has an amount Brayden has checked; until then the whole card stays away.
 export const COSTS = [
   { label: 'Course' }, { label: 'State test', sub: 'You pay this one' }, { label: 'State license and fingerprints', sub: 'Depends on your state' }, { label: 'Your first states', sub: 'After you’re licensed' },

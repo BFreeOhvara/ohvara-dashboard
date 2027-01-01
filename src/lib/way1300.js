@@ -32,17 +32,14 @@ export function wayWords(me, t, rules) {
 }
 
 // ── The first questions, one screen each ──
-// Only what we don't know yet, so nobody types something twice. Each screen says which one it is and how many there are.
+// Only what we don't know yet, so nobody types something twice. Each screen says which one it is and how many there are. MUST = the boxes a later step
+// needs, so a screen doesn't let go while one is empty. Covered = filled in, and hidden from a leader until it's shared.
+export const MUST = { name: ['first', 'last'], live: ['street', 'city', 'state', 'zip'], reach: ['phone', 'email'] }
+export const filled = (me, k) => !!String(me.info?.[k] || '').trim() || (me.covered || []).includes(k)
 export function screensOf(me) {
-  const i = me.info || {}, has = (...k) => k.every(x => String(i[x] || '').trim())
-  return [
-    ['npn', hasNpn(me) && !!me.states?.length],
-    ['before', !!me.before],
-    ['name', has('first', 'last')],
-    ['reach', has('phone', 'email')],
-    ['live', has('street', 'city', 'state', 'zip')],
-    ['share', !!me.agreed],
-  ].map(([key, done]) => ({ key, done }))
+  return [['npn', hasNpn(me) && !!me.states?.length], ['before', !!me.before], ...Object.entries(MUST).map(([k, boxes]) => [k, boxes.every(b => filled(me, b))]), ['share', !!(me.agreed || me.agreed_at)]].map(([key, done]) => ({ key, done }))
 }
 export const openScreens = me => screensOf(me).filter(s => !s.done).map(s => s.key)
+// "Tell us about you": the same without the license and the old agency, which are steps of their own.
+export const infoScreens = me => openScreens(me).filter(k => MUST[k] || k === 'share')
 export const screenWords = n => `${n === 1 ? 'One short screen' : `${['', '', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][n] || n} short screens`}. You only do this once.`

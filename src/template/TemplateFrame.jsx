@@ -23,6 +23,7 @@ import { useBellAsks } from './useBellAsks1233'
 import { useMyStep } from './useMyStep1245'
 import { usePayOn } from './usePay1243'
 import { useTrackerAsks } from './useTrackerAsks1233'
+import { useTurns } from './useTurns1300'
 import { useNavKeys, useProducts } from './useProducts'
 import { liveCalls, agentStatusOf } from './agentView'
 import { useClientStatusOf } from './checkSettings'
@@ -495,7 +496,7 @@ export default function TemplateFrame() {
   // P910: the Leads count = leads waiting on the agent (calls to mark, live calls pinned), in its grey circle.
   const needs = new Set([...needList.now.filter(n => n.kind === 'lead').map(n => n.ref), ...liveCalls(allLeads).map(l => l.id)]).size
   const asks = useTrackerAsks()
-  const bell = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count
+  const bell = useBell('agent', asks.on).unread + asks.needs.length + useMyStep().count + useTurns().mine.length
   // P1233: the daily alert opens the bell (?bell=1). P1285: ?s=help opens Help and ?app=1 Get the phone app, the same addresses as on a phone.
   const goTo = useNavigate()
   const linked = panelOf(loc.search), byLink = linked ? loc.key : null

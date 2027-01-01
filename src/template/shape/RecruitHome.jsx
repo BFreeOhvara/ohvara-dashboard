@@ -3,15 +3,15 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Check, ChevronRight, CircleHelp, ListChecks, LogOut, Menu as MenuIcon, Moon, Sun, SunMedium, UserRound, Users } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
 import { CHAPTERS, chaptersDone } from '../../lib/path1234.js'
-import { planDay, planRules, streakOf } from '../../lib/plan1246.js'
+import { planDay, planRules } from '../../lib/plan1246.js'
 import { Drawer, initials, useNote } from '../kit'
 import { usePhone } from '../m/phone'
 import { paths } from '../paths'
 import { sampleMine, sayForms } from '../formsSample1239.js'
 import { FormsNudge } from '../RecruitForms1239'
 import { Hello, Lately, LeadBar, OldLink } from '../Recruit1246'
-import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
-import { Ctx, TABS, groupDone, groupWord, groupsOf, portalOf, useRecruit } from '../recruitCtx1246.js'
+import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
+import { Ctx, TABS, groupDone, groupWord, groupsOf, nextGroup, portalOf, showCarriers, stepsTitle, stuckOn, useRecruit, whoWord } from '../recruitCtx1246.js'
 import { CLASS46, NEWS46, RECRUITS46, sampleChange } from '../recruitSample1246.js'
 import { beside } from './beside'
 import Side, { Bird, You } from './Side'
@@ -31,9 +31,10 @@ function Portal({ who }) {
   const c = useMemo(() => {
     const by = lead ? raw.leader.split(' ')[0] : null, to = (tab, at) => paths.recruit(who, { tab, at, leader: lead })
     const save = async (x, said) => { setMe(p => { const n = x.forms ? sayForms(p, x) : sampleChange(p, { ...x, by }); if (x.info && by) n.info_by = { ...p.info_by, ...Object.fromEntries(Object.keys(x.info).map(k => [k, by])) }; return n }); if (said) note(said) }
-    return { ...portalOf({ me: raw, rules: {}, group: CLASS46, news: NEWS46 }, by), sample: true, note, save, to,
+    const p = portalOf({ me: raw, rules: {}, group: CLASS46, news: NEWS46 }, by)
+    return { ...p, sample: true, note, save, to,
       go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true), leave: () => nav(paths.recruitRow(who)), signOut: () => note('Sign out works once you sign in for real'),
-      say: (said, n) => { save({ said, ...(said === 'finished' && n ? { chapters: n } : null) }); if (said === 'stuck') setHelping(true) },
+      say: (said, n) => { save({ said, ...(said === 'finished' && n ? { chapters: n } : null), ...(said === 'stuck' ? { stuck: stuckOn(p.t, n) } : null) }); if (said === 'stuck') setHelping('stuck') },
       addFile: (kind, f) => setMe(p => ({ ...p, files: [{ id: `${kind}${p.files.length}`, kind, name: f.name, at: new Date().toISOString() }, ...p.files] })) }
   }, [raw, lead, who, nav, note])
   return <Ctx.Provider value={{ ...c, tab, at, helping, setHelping }}>{raw.hello && !lead ? <Hello /> : <Desk />}</Ctx.Provider>
@@ -41,7 +42,7 @@ function Portal({ who }) {
 
 function Desk() {
   const c = useRecruit(), { me, tab, by, signOut } = c, phone = usePhone(), [theme, setTheme] = useTheme(), dark = theme === 'dark', [at, setAt] = useState(null), [open, setOpen] = useState(false), page = { today: Today, steps: Steps, info: Info, team: Team }, P = page[tab]
-  const lines = TABS.map(([k, label]) => ({ k, label, to: c.to(k), icon: ICON[k] })), show = e => { setAt(beside(e, 'above')); setOpen(true) }, you = { name: me.name, two: initials(me.name), role: 'Getting licensed', 'aria-expanded': open }
+  const lines = TABS.map(([k, label]) => ({ k, label, to: c.to(k), icon: ICON[k] })), show = e => { setAt(beside(e, 'above')); setOpen(true) }, you = { name: me.name, two: initials(me.name), role: whoWord(me), 'aria-expanded': open }
   const mine = [
     { key: 'theme', icon: dark ? SunMedium : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: () => setTheme(dark ? 'light' : 'dark') }, { key: 'l1', line: true },
     by ? { key: 'close', icon: LogOut, label: 'Close their portal', onClick: c.leave } : { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
@@ -61,19 +62,19 @@ function Desk() {
       </div>
       {phone && <nav className="nw-bar" aria-label="Pages">{lines.map(({ k, to, icon: I, label }) => <Link key={k} to={to} className={`nw-bt${k === tab && !open ? ' is-on' : ''}`} aria-current={k === tab ? 'page' : undefined} data-tab={k}><I size={22} aria-hidden="true" />{label}</Link>)}
         <button type="button" className={`nw-bt${open ? ' is-on' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={show} data-act="menu"><MenuIcon size={22} aria-hidden="true" />Menu</button></nav>}
-      <Menu open={open} onClose={() => setOpen(false)} at={at} label="Your account" className="is-mine" rows={mine} head={phone ? <header className="fx-menu-h"><span className="fx-av nw-av">{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header> : null} />
+      <Menu open={open} onClose={() => setOpen(false)} at={at} label="Your account" className="is-mine" rows={mine} head={phone ? <header className="fx-menu-h"><span className="fx-av nw-av">{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>{whoWord(me)}</small></span></header> : null} />
       <HelpSheet open={c.helping} onClose={() => c.setHelping(false)} />
     </div>
   )
 }
 
 function Today() {
-  const c = useRecruit(), { me, t, rules } = c, r = planRules(rules, me), day = planDay(me), run = streakOf(me), studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
+  const c = useRecruit(), { me, t, rules, run } = c, r = planRules(rules, me), day = planDay(me), studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
   const n = [t.view.step && [null, 'Step', t.view.step.n, `of ${t.view.step.of}, ${t.view.step.label.toLowerCase()}`], day && day <= r.days && [null, 'Day', day, `of ${r.days}`], me.course && [null, 'Chapters done', chaptersDone(me.course), `of ${CHAPTERS}`], run > 1 && [null, 'Days in a row', run, 'keep it going']].filter(Boolean)
   return (
     <Page title="Today" n={me.name.split(' ')[0]} className="nw-r-today">
-      <div className="nw-two"><div className="nw-stack"><Now />{n.length > 0 && <div className="nw-stats is-4 nw-r-n" aria-label="Where you are" style={{ '--n': n.length }}>{n.map(([color, k, v, small]) => <Stat key={k} color={color} title={k} fig={v} small={small} />)}</div>}<Card title="Your seven steps" sub={t.view.step ? 'Tap any step to look' : 'All done'}><Line onPick={k => c.go('steps', k)} /></Card></div>
-        <div className="nw-side is-flat"><FormsNudge /><Card title="Your leader"><LeaderCard /></Card>{studying ? <Card title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}><Days /></Card> : <Card title="Done so far"><Lately /></Card>}</div></div>
+      <div className="nw-two"><div className="nw-stack"><Now />{n.length > 0 && <div className="nw-stats is-4 nw-r-n" aria-label="Where you are" style={{ '--n': n.length }}>{n.map(([color, k, v, small]) => <Stat key={k} color={color} title={k} fig={v} small={small} />)}</div>}<Card title={stepsTitle(t)} sub={t.view.step ? 'Tap any step to look' : 'All done'}><Line onPick={k => c.go('steps', k)} /></Card></div>
+        <div className="nw-side is-flat"><FormsNudge /><Card title="Your leader"><LeaderCard /></Card>{showCarriers(c) && <Card title="Your carriers"><CarriersBox /></Card>}{studying ? <Card title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}><Days /></Card> : <Card title="Done so far"><Lately /></Card>}</div></div>
     </Page>
   )
 }
@@ -90,8 +91,8 @@ function Steps() {
   )
 }
 function Info() {
-  const { me, at, go } = useRecruit(), phone = usePhone(), all = groupsOf(me), picked = all.find(x => x.key === at), g = picked || all.find(x => !x.later && !groupDone(x, me)) || all[0], next = all[all.indexOf(g) + 1], done = all.filter(x => groupDone(x, me)).length
-  const form = <Group key={g.key} g={g} next={g.f || g.key === 'share' || (g.key === 'before' && me.before) ? next : null} onNext={() => go('info', next.key)} />
+  const { me, at, go } = useRecruit(), phone = usePhone(), all = groupsOf(me), picked = all.find(x => x.key === at), g = picked || all.find(x => !x.later && !groupDone(x, me)) || all[0], done = all.filter(x => groupDone(x, me)).length
+  const form = <Group key={g.key} g={g} next={nextGroup(g, me)} onNext={() => go('info', nextGroup(g, me).key)} onDone={() => go('today')} />
   return (
     <Page title="My info" n={`${done} of ${all.length} done`}>
       <div className="nw-r-split"><Pick on={phone ? null : g.key} onPick={k => go('info', k)} rows={all.map((x, i) => ({ key: x.key, n: i + 1, state: groupDone(x, me) ? 'done' : 'later', label: x.label, small: groupWord(x, me) }))} />

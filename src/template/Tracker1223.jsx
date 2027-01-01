@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
-import { Avatar, Drawer, Empty, Field, Switch } from './kit'
+import { Avatar, Drawer, Empty, Switch } from './kit'
 import { Select } from './Select'
 import { stepIndex, dailyLine, CARRIERS } from '../lib/tracker1223.js'
 import { ownRules } from '../lib/own1245.js'
@@ -37,26 +37,26 @@ const NUM = [
   ['No exam booked', 'days into the course', 'exam_watch', 'exam_off'], ['A carrier is waiting', 'days without moving', 'carrier_watch', 'carrier_off'],
   ['Selling, no deal', 'days since the last one', 'deal_watch', 'deal_off'],
 ]
-const PICK_STATES = 'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 // P1234: the course and the recruit's page, when it's on for this team
 const PATH_NUM = [['On one chapter', 'days on the same chapter', 'chapter_watch', 'chapter_off'], ['No check-in', 'hours: email them, then tell the leader', 'quiet_nudge', 'quiet_leader']]
 const PATH_ONE = [['Behind the group', 'chapters behind', 'behind_by'], ['Low quiz score', 'under this is Watch, %', 'quiz_low'], ['Much slower than usual', 'times the usual hours on a chapter', 'slow_times']]
+const MOVED = ['states', 'states_now', 'states_later', 'need', 'path', 'own'] // P1300: the states and the course link are under "What new people need" (NeedRules1300.jsx); the other two save on their own
 export function Rules({ open, rules, rows, admin, real, paths, own, busy, onClose, onSave }) {
   const [v, setV] = useState(rules)
   const [o, setO] = useState(() => ownRules(rules)) // P1245
-  const [w, setW] = useState(() => ({ course_link: '', ...pathRules(rules) }))
+  const [w, setW] = useState(() => pathRules(rules))
   const pn = (k, label) => <input className="tp-input tm-mono" inputMode="numeric" aria-label={label} value={w[k]} onChange={e => setW(x => ({ ...x, [k]: e.target.value === '' ? '' : Number(e.target.value.replace(/\D/g, '').slice(0, 3)) }))} />
   const set = p => setV(x => ({ ...x, ...p }))
   const flip = (k, x) => set({ [k]: v[k].includes(x) ? v[k].filter(y => y !== x) : [...v[k], x] })
   const n = (k, label) => <input className="tp-input tm-mono" inputMode="numeric" aria-label={label} value={v[k]} onChange={e => set({ [k]: e.target.value === '' ? '' : Number(e.target.value.replace(/\D/g, '').slice(0, 3)) })} />
-  const nums = ['exam_watch', 'exam_off', 'carrier_watch', 'carrier_off', 'deal_watch', 'deal_off', 'same_step', 'close_goal', 'close_min_calls', 'states_now', 'states_later']
-  const pathBad = !paths ? '' : [...PATH_NUM.flatMap(x => x.slice(2)), ...PATH_ONE.map(x => x[2])].some(k => !w[k]) ? 'Fill in every number.' : w.chapter_off <= w.chapter_watch ? 'Off Track has to be more days than Watch.' : w.quiet_leader <= w.quiet_nudge ? 'Telling the leader comes after the email.' : w.course_link && !/^https:\/\/[^\s"<>]+$/.test(w.course_link) ? 'The course link starts with https://' : ''
-  const bad = pathBad ? pathBad : own && (o.nudges === '' || !o.quiet_days) ? 'Fill in every number.' : own && o.to <= o.from ? 'The last hour comes after the first.' : nums.some(k => v[k] === '') ? 'Fill in every number.' : NUM.some(([, , a, b]) => v[b] <= v[a]) ? 'Off Track has to be more days than Watch.' : !v.states.length || !v.tier1.length || !v.tier2.length ? 'Pick at least one carrier and state in each list.' : ''
+  const nums = ['exam_watch', 'exam_off', 'carrier_watch', 'carrier_off', 'deal_watch', 'deal_off', 'same_step', 'close_goal', 'close_min_calls']
+  const pathBad = !paths ? '' : [...PATH_NUM.flatMap(x => x.slice(2)), ...PATH_ONE.map(x => x[2])].some(k => !w[k]) ? 'Fill in every number.' : w.chapter_off <= w.chapter_watch ? 'Off Track has to be more days than Watch.' : w.quiet_leader <= w.quiet_nudge ? 'Telling the leader comes after the email.' : ''
+  const bad = pathBad ? pathBad : own && (o.nudges === '' || !o.quiet_days) ? 'Fill in every number.' : own && o.to <= o.from ? 'The last hour comes after the first.' : nums.some(k => v[k] === '') ? 'Fill in every number.' : NUM.some(([, , a, b]) => v[b] <= v[a]) ? 'Off Track has to be more days than Watch.' : !v.tier1.length || !v.tier2.length ? 'Pick at least one carrier in each list.' : ''
   const line = dailyLine(rows)
   const picks = (k, all, label) => <div className="t23-picks" role="group" aria-label={label}>{all.map(x => <button key={x} type="button" aria-pressed={v[k].includes(x)} onClick={() => flip(k, x)}>{x}</button>)}</div>
   return (
     <Drawer open={open} onClose={onClose} title="Status rules" sub="Same for every Team Leader"
-      footer={<><button type="button" className="tp-primary fx-accent" disabled={!!bad || busy} onClick={() => onSave(v, paths ? Object.fromEntries(Object.entries(w).filter(([k]) => k !== 'course_days')) : null, own ? o : null)}>Save</button>{bad && <span className="t23-ask" role="alert">{bad}</span>}</>}>
+      footer={<><button type="button" className="tp-primary fx-accent" disabled={!!bad || busy} onClick={() => onSave(Object.fromEntries(Object.entries(v).filter(([k]) => !MOVED.includes(k))), paths ? Object.fromEntries(Object.entries(w).filter(([k]) => !['course_days', 'course_link'].includes(k))) : null, own ? o : null)}>Save</button>{bad && <span className="t23-ask" role="alert">{bad}</span>}</>}>
       <div className="t23-p t23-rules" data-tracker-rules>
         <section className="t23-sec"><div className="t23-rule is-head"><span className="tp-grow" /><small>Watch</small><small>Off Track</small></div>
           {NUM.map(([label, sub, a, b]) => <div key={a} className="t23-rule"><span className="tp-grow"><b>{label}</b><small>{sub}</small></span>{n(a, `${label}, Watch`)}{n(b, `${label}, Off Track`)}</div>)}
@@ -69,14 +69,10 @@ export function Rules({ open, rules, rows, admin, real, paths, own, busy, onClos
         {paths && <section className="t23-sec" data-path-rules><h3>Course and their own page</h3>
           {PATH_NUM.map(([label, sub, a, b]) => <div key={a} className="t23-rule"><span className="tp-grow"><b>{label}</b><small>{sub}</small></span>{pn(a, `${label}, first`)}{pn(b, `${label}, second`)}</div>)}
           {PATH_ONE.map(([label, sub, k]) => <div key={k} className="t23-rule"><span className="tp-grow"><b>{label}</b><small>{sub}</small></span>{pn(k, label)}<i /></div>)}
-          <Field label="Course link" hint="The “Open the course” button on their page. Blank hides it."><input className="tp-input" type="url" placeholder="https://" value={w.course_link} onChange={e => setW(x => ({ ...x, course_link: e.target.value.trim() }))} /></Field>
         </section>}
         <section className="t23-sec"><h3>Tier 1 carriers</h3>{picks('tier1', CARRIERS, 'Tier 1 carriers')}</section>
         <section className="t23-sec"><h3>Tier 2 carriers</h3>{picks('tier2', CARRIERS, 'Tier 2 carriers')}</section>
         <section className="t23-sec"><h3>“Partial” counts as done</h3>{picks('partial_counts', CARRIERS, 'Partial counts as done')}</section>
-        <section className="t23-sec"><h3>Lead states ({v.states.length})</h3>{picks('states', PICK_STATES, 'Lead states')}
-          <div className="t23-rule"><span className="tp-grow"><b>States to start</b>{paths && <small>Shown on their page too</small>}</span>{n('states_now', 'States to start')}</div>
-          <div className="t23-rule"><span className="tp-grow"><b>States within 30 days</b>{paths && <small>Shown on their page too</small>}</span>{n('states_later', 'States within 30 days')}</div></section>
         {admin && <section className="t23-sec"><h3>Discord</h3>
           <div className="t23-rule"><span className="tp-grow"><b>One daily line in leaders-chat</b><small>{line ? `“${line}” with a link here` : 'Nothing to say today, so nothing would post'}. Agents never get a message.</small></span>
             <Switch on={v.discord_daily} onChange={x => set({ discord_daily: x })} label="One daily line in leaders-chat" /></div></section>}

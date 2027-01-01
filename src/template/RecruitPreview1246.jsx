@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePhone } from './m/phone'
 import { useNote } from './kit'
 import { CLASS46, NEWS46, RECRUITS46, sampleChange } from './recruitSample1246.js'
-import { Ctx, TABS, portalOf } from './recruitCtx1246.js'
+import { Ctx, TABS, portalOf, stuckOn } from './recruitCtx1246.js'
 import { sampleMine, sayForms } from './formsSample1239.js'
 import { paths } from './paths'
 import Recruit, { Hello, OldLink } from './Recruit1246'
@@ -24,9 +24,10 @@ function Portal({ who }) {
     const by = lead ? raw.leader.split(' ')[0] : null
     const to = (tab, at) => paths.recruit(who, { tab, at, leader: lead })
     const save = async (x, said) => { setMe(p => { const n = x.forms ? sayForms(p, x) : sampleChange(p, { ...x, by }); if (x.info && by) n.info_by = { ...p.info_by, ...Object.fromEntries(Object.keys(x.info).map(k => [k, by])) }; return n }); if (said) note(said) }
-    return { ...portalOf({ me: raw, rules: RULES, group: CLASS46, news: NEWS46 }, by), sample: true, note, save, to,
+    const p = portalOf({ me: raw, rules: RULES, group: CLASS46, news: NEWS46 }, by)
+    return { ...p, sample: true, note, save, to,
       go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true), leave: () => nav(paths.recruitRow(who)), signOut: () => note('Sign out works once you sign in for real'),
-      say: (said, n) => { save({ said, ...(said === 'finished' && n ? { chapters: n } : null) }); if (said === 'stuck') setHelping(true) },
+      say: (said, n) => { save({ said, ...(said === 'finished' && n ? { chapters: n } : null), ...(said === 'stuck' ? { stuck: stuckOn(p.t, n) } : null) }); if (said === 'stuck') setHelping('stuck') },
       addFile: (kind, f) => setMe(p => ({ ...p, files: [{ id: `${kind}${p.files.length}`, kind, name: f.name, at: new Date().toISOString() }, ...p.files] })) }
   }, [raw, lead, who, nav, note])
   const all = { ...c, tab, at, helping, setHelping }

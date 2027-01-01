@@ -17,9 +17,9 @@ const item = k => CHECKLIST.find(i => i.key === k)
 // key → what it says, the button, and where it goes. do: tick = the Done button saves it · form = a form first, then Done ·
 // call = answer the person · fill = the box in "What new people need" · person = their page · who = yes or no, is this them?
 const STEP = {
-  eterna: n => ({ text: `Start ${n}’s carrier contracts`, do: 'form', done: 'eterna', go: 'Open Eterna' }),
-  vtr: n => ({ text: `Fill out VTR’s form for ${n}`, do: 'form', done: 'vtr', go: 'Open VTR’s form' }),
-  upline: n => ({ text: `Send Eterna your form for ${n}`, do: 'form', done: 'upline', go: 'Open the form' }),
+  eterna: n => ({ text: `Start ${n}’s carrier contracts`, do: 'form', done: 'eterna', go: 'Start them' }),
+  vtr: n => ({ text: `Fill out VTR’s form for ${n}`, do: 'form', done: 'vtr', go: 'Fill it out' }),
+  upline: n => ({ text: `Send Eterna your form for ${n}`, do: 'form', done: 'upline', go: 'Fill it out' }),
   mocks: n => ({ text: `${n} is ready for the 8 practice calls`, do: 'tick', done: 'mocks', tick: 'They passed' }),
   cleared: n => ({ text: `${n} is ready to be cleared for calls`, do: 'tick', done: 'cleared', tick: 'Clear for calls' }),
   agent: n => ({ text: `Make ${n} an agent`, do: 'person', go: 'Make them an agent' }),

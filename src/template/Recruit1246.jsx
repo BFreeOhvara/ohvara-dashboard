@@ -1,15 +1,16 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarCheck, Check, Eye, Flame, GraduationCap, ListChecks, Lock, LogOut, Moon, Sun, Trash2 } from 'lucide-react'
 import { OhvaraMark } from '../components/ui/OhvaraMark'
+import { TermsLine } from '../components/auth/TermsLine'
 import { useTheme } from '../hooks/useTheme'
 import { avatarHue } from './avatarHue'
 import { Field, PillTabs, initials } from './kit'
 import { CountUp, RollTitle, useExit, wig } from './motion'
 import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
-import { planDay, planRules, streakOf } from '../lib/plan1246.js'
-import { Board, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from './RecruitParts1246'
+import { planDay, planRules } from '../lib/plan1246.js'
+import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from './RecruitParts1246'
 import { FormsNudge } from './RecruitForms1239'
-import { TABS, groupDone, groupWord, groupsOf, useRecruit } from './recruitCtx1246.js'
+import { TABS, groupDone, groupWord, groupsOf, nextGroup, showCarriers, stepsTitle, useRecruit, whoWord } from './recruitCtx1246.js'
 
 // P1246 — the recruit portal on a computer: the real portal's header, background and tiles, four tabs, no rail.
 export default function Recruit() {
@@ -44,14 +45,14 @@ function Menu({ open, onClose }) {
   const { me, by, signOut, addPassword, deleteMe } = useRecruit(), [theme, setTheme] = useTheme(), [shown, leaving] = useExit(open, 200)
   if (!shown) return null
   return <div className={`tp fx-layer fx-menu-layer${leaving ? ' is-leaving' : ''}`} role="presentation"><button type="button" className="fx-scrim is-clear tp-bare" aria-label="Close menu" tabIndex={-1} onClick={onClose} />
-    <section className="fx-menu" role="dialog" aria-label="Your account"><header className="fx-menu-h"><span className={`fx-av av-${avatarHue(me.name)}`}>{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>Getting licensed</small></span></header>
+    <section className="fx-menu" role="dialog" aria-label="Your account"><header className="fx-menu-h"><span className={`fx-av av-${avatarHue(me.name)}`}>{initials(me.name)}</span><span className="tp-grow"><b>{me.name}</b><small>{whoWord(me)}</small></span></header>
       <button type="button" className="fx-mrow" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<b className="tp-grow">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</b></button><i className="fx-mline" />
       {!by && addPassword && <button type="button" className="fx-mrow" onClick={() => { onClose(); addPassword() }} data-add-password><Lock size={17} /><b className="tp-grow">Add a password</b></button>}
       {!by && <button type="button" className="fx-mrow is-danger" onClick={signOut} data-sign-out><LogOut size={17} /><b className="tp-grow">Sign out</b></button>}
       {!by && deleteMe && <button type="button" className="fx-mrow" onClick={() => { onClose(); deleteMe() }} data-delete-account><Trash2 size={17} /><b className="tp-grow">Delete my account</b></button>}</section></div>
 }
 function Kpis() {
-  const { me, rules, t } = useRecruit(), day = planDay(me), r = planRules(rules, me), run = streakOf(me)
+  const { me, rules, t, run } = useRecruit(), day = planDay(me), r = planRules(rules, me)
   const list = [t.view.step && [ListChecks, t.view.step.n, t.view.step.of, 'Step'], day && day <= r.days && [CalendarCheck, day, r.days, 'Day'], me.course && [GraduationCap, chaptersDone(me.course), CHAPTERS, 'Chapters done'], run > 1 && [Flame, run, null, 'Days in a row']].filter(Boolean)
   return <ul className="fx-kpis" aria-label="Where you are">{list.map(([I, n, tail, l]) => <li key={l}><span className="fx-kpi-ic"><I size={17} aria-hidden="true" /></span><span className="fx-kpi-t"><b className="tp-num"><CountUp value={n} />{tail && <em>/{tail}</em>}</b><span>{l}</span></span></li>)}</ul>
 }
@@ -62,8 +63,9 @@ function Today() {
   const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
   return <div className="r46-today"><Now />
     <div className="r46-side"><FormsNudge /><Tile i={1}><LeaderCard /></Tile>
+      {showCarriers(c) && <Tile title="Your carriers" i={2}><CarriersBox /></Tile>}
       {studying ? <Tile title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`} i={2}><Days /></Tile> : <Tile title="Done so far" i={2}><Lately /></Tile>}</div>
-    <Tile title="Your seven steps" sub={t.view.step ? `You’re on step ${t.view.step.n}. Tap any step to look.` : 'All done'} i={3} className="r46-wide"><Line onPick={k => c.go('steps', k)} /></Tile></div>
+    <Tile title={stepsTitle(t)} sub={t.view.step ? `You’re on step ${t.view.step.n}. Tap any step to look.` : 'All done'} i={3} className="r46-wide"><Line onPick={k => c.go('steps', k)} /></Tile></div>
 }
 export function Lately() {
   const { t } = useRecruit(), done = t.view.stages.flatMap(s => s.items).filter(i => i.state === 'done').slice(-5).reverse()
@@ -77,9 +79,8 @@ function Steps() {
 }
 function Info() {
   const { me, at, go } = useRecruit(), GROUPS = groupsOf(me), n = Math.max(0, GROUPS.findIndex(g => g.key === at)), g = GROUPS[at ? n : Math.max(0, GROUPS.findIndex(x => !x.later && !groupDone(x, me)))]
-  const next = GROUPS[GROUPS.indexOf(g) + 1]
   return <div className="r46-split"><Tile className="r46-menu"><ol>{GROUPS.map(x => <li key={x.key}><button type="button" className={`${groupDone(x, me) ? 'is-done' : ''}${x === g ? ' is-on' : ''}`} aria-current={x === g ? 'true' : undefined} onClick={() => go('info', x.key)}><i>{groupDone(x, me) && <Check size={15} aria-hidden="true" />}</i><span><b>{x.label}</b><small>{groupWord(x, me)}</small></span></button></li>)}</ol></Tile>
-    <Tile key={g.key} className="r46-pane" i={0}><Group g={g} next={g.f || g.key === 'share' || (g.key === 'before' && me.before) ? next : null} onNext={() => go('info', next.key)} /></Tile></div>
+    <Tile key={g.key} className="r46-pane" i={0}><Group g={g} next={nextGroup(g, me)} onNext={() => go('info', nextGroup(g, me).key)} onDone={() => go('today')} /></Tile></div>
 }
 function Team() {
   const { me } = useRecruit()
@@ -103,13 +104,15 @@ export function Welcome({ first, leader, team, licensed, joined, busy, onGo }) {
 export function Hello() { const { me, save } = useRecruit(); return <Welcome first={firstName(me.name)} leader={me.leader} team={me.team} licensed={me.path === 'licensed'} joined={me.joined} onGo={() => save({ hello: true })} /> }
 // The first minute as an agent, and the look back: nothing here can be changed.
 // ask = they have no password of their own yet: they pick it here, once, and that's their sign-in from now on.
-export function YoureIn({ name, team, p, steps, ask, busy, onHome, onSteps, onFile }) {
-  const [v, setV] = useState('')
-  if (!steps) return <Gate kind="youin" title={`You’re in, ${name}`} text={`You’re an agent at ${team}. This is your portal from now on.`}>
-    <ul data-youin-real><li><CalendarCheck size={20} aria-hidden="true" /><span><b>Everything came with you</b>Your name, NPN, states and files are already in.</span></li></ul>
-    {ask ? <form className="r46-pick-pass" onSubmit={e => { e.preventDefault(); if (v.length >= 8 && !busy) onHome(v) }}>
+// P1300: fresh = licensed and new, so nothing came with them. terms = this tap also makes their account: the same line to agree to as on Create account.
+export function YoureIn({ name, team, p, steps, ask, terms, fresh, busy, onHome, onSteps, onFile }) {
+  const [v, setV] = useState(''), [yes, setYes] = useState(false), ready = v.length >= 8 && (!terms || yes)
+  if (!steps) return <Gate kind="youin" title={`${terms ? 'Welcome' : 'You’re in'}, ${name}`} text={!fresh ? `You’re an agent at ${team}. This is your portal from now on.` : terms || ask ? `This is your portal at ${team}. On top it shows your contracts, your training and what’s next, up to your first sale.` : 'One tap and we know this email is yours.'}>
+    {!fresh && <ul data-youin-real><li><CalendarCheck size={20} aria-hidden="true" /><span><b>Everything came with you</b>Your name, NPN, states and files are already in.</span></li></ul>}
+    {ask ? <form className="r46-pick-pass" onSubmit={e => { e.preventDefault(); if (ready && !busy) onHome(v, !!terms) }}>
       <Field label="Pick a password" hint="8 characters or more. You’ll sign in with your email and this."><input className="tp-input" type="password" autoComplete="new-password" value={v} onChange={e => setV(e.target.value)} data-password /></Field>
-      <button type="submit" className="tp-primary fx-accent" disabled={v.length < 8 || busy} data-youin-go>Save and open my portal<ArrowRight size={18} aria-hidden="true" /></button></form>
+      {terms && <div className="r46-terms" data-terms><TermsLine checked={yes} onChange={setYes} /></div>}
+      <button type="submit" className="tp-primary fx-accent" disabled={!ready || busy} data-youin-go>Save and open my portal<ArrowRight size={18} aria-hidden="true" /></button></form>
       : <button type="button" className="tp-primary fx-accent" disabled={busy} onClick={() => onHome()} data-youin-go>Open my portal<ArrowRight size={18} aria-hidden="true" /></button>}
     {onSteps && <button type="button" className="r46-soft" onClick={onSteps} data-youin-steps>See my seven steps</button>}</Gate>
   return <Gate kind="back" title="Your seven steps" text="How you got here. Nothing on this page can be changed.">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronRight, CircleDollarSign, CloudDownload, FileCheck2, GraduationCap, ListChecks, Search, SlidersHorizontal, UserPlus } from 'lucide-react'
+import { BookOpen, ChevronRight, CircleDollarSign, CloudDownload, FileCheck2, GraduationCap, ListChecks, MessageCircleQuestion, Search, SlidersHorizontal, UserPlus } from 'lucide-react'
 import { PageError } from '../components/shared/PageError'
 import { LogoWait } from '../components/shared/Loader'
 import { useNote, Avatar, Chip, Drawer, Empty } from './kit'
@@ -17,6 +17,11 @@ import { saidWord } from '../lib/licensed1278.js'
 import { ChapterCell, GroupStuck, XcelSheet } from './Chapters1234'
 import { useAthena } from './useAthena1224'
 import { useTrackerAsks } from './useTrackerAsks1233'
+import { useTurns } from './useTurns1300'
+import { TurnsNeed } from './Turns1300'
+import { SendPages } from './SendPages1300'
+import { NeedRules } from './NeedRules1300'
+import { emptyWord } from '../lib/need1300.js'
 import { LeaderCallAsks, LeaderLinkSheet } from './LeaderLink1225'
 import TeamJoinLink from './TeamJoinLink1184'
 import { WaOnly } from './WaOnly1282'
@@ -35,6 +40,7 @@ import { PAY_ADMIN } from '../hooks/payReal1243'
 import { isStale, whenWord } from '../lib/door1237.js'
 import { TeamSaving } from './Saving1240'
 import { FormsDrawer, FormsNeed } from './Forms1239'
+import { needsLeader } from '../lib/forms1239.js'
 import { useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
@@ -75,6 +81,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const lists = useRef(null) // where the people from Eterna begin
   const [link, setLink] = useState(asked) // a new link while someone's page is open shows the linked person
   if (link !== asked) { setLink(asked); if (asked) setPicked(null) }
+  const turns = useTurns() // P1300: what waits for a leader. An admin sees everybody's, a leader their own.
   const asks = useTrackerAsks() // P1233: open questions, on the row and first on the person's page
   const athena = useAthena().data
   const marks = asks.on ? asks.marks : athena?.unconfirmed || {}
@@ -150,7 +157,9 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => { let r = null; return run(async () => { r = await tr.api.doorAsk(a.id, o?.id || null) }, () => (o ? `Got it. ${a.name} is ${o.name}` : r?.new ? `Got it. ${a.name} has their own row now` : a.which ? 'Got it. We left it out' : 'Got it. Not one of yours')) }} />}
       {steps && !admin && <HandbookAsk api={tr.api?.book} />}
+      {steps && turns.on && <TurnsNeed t={turns} lines={notTheBots(admin ? turns.lines : turns.mine, d, rules)} card />}
       {steps && d.forms?.on && <FormsNeed people={d.people} rules={rules} onOpen={setOpen} />}
+      {steps && d.paths && tr.api?.portal && <SendPages people={d.people} api={tr.api.portal} onOpen={setOpen} reload={tr.reload} />}
       {e?.came > 0 && tr.api?.eterna && <CameLine n={e.came} busy={busy} onShow={() => came(true)} onClose={() => came(false)} />}
       {steps && <TeamSaving />}
       {subs && <SubmittedCard e={e} people={people} left={(d.people || []).filter(p => p.out)} period={sub} onPeriod={setSub} onOpen={setOpen} phone={phone} />}
@@ -212,6 +221,10 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     </section>
   )
 }
+
+// The forms bot sends the leader's own form itself. While it has a question about one, that's under Forms already, so it isn't here too.
+const notTheBots = (lines, d, rules) => { const bot = new Set(d.forms?.on ? needsLeader(d.people, rules).filter(x => x.form?.tk === 'upline').map(x => x.id) : [])
+  return bot.size ? lines.map(l => { const all = bot.has(l.person_id) ? l.all.filter(a => a.key !== 'upline') : l.all; return all.length === l.all.length ? l : all.length ? { ...l, all, top: all[0], more: all.length - 1 } : null }).filter(Boolean) : lines }
 
 const Now = ({ a }) => (a ? <span className={`t30-now is-${a.status}`} data-live={a.status}><i aria-hidden="true" />{liveOf(a.status).word}</span> : <span className="t30-now is-none" title="No portal account">—</span>)
 
@@ -282,12 +295,14 @@ export function AddButton({ items, onPick, phone, waiting = 0 }) {
   )
 }
 
-// What Add and the gear open. sheet = 'link' | 'add' | 'file' | 'xcel' | 'training' | 'rules' | null (invite and the gear's own
+// What Add and the gear open. sheet = 'link' | 'add' | 'file' | 'xcel' | 'training' | 'rules' | 'need' | null (invite and the gear's own
 // drawer are the Team page's).
 export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false }) {
   const { busy, run } = useRun(tr.on ? tr.reload : async () => {}, real), note = useNote()
+  const loc = useLocation(), nav = useNavigate(), box = new URLSearchParams(loc.search).get('need') // P1300: ?need=discord opens "What new people need" at that box
   const d = tr.data
-  const close = () => setSheet(null)
+  const to = (drop, set = {}) => { const q = new URLSearchParams(loc.search); drop.forEach(k => q.delete(k)); for (const [k, v] of Object.entries(set)) q.set(k, v); nav(`${loc.pathname}?${q}`, { replace: true, state: loc.state }) }
+  const close = () => { setSheet(null); if (box) to(['need']) }
   const rules = withRules(d?.rules)
   const join = api?.joinLink ? <TeamJoinLink api={api} real={real} {...(ll?.link?.leader ? { name: 'Team link', who: 'For anyone ready for their own Ohvara account. They’re on the team right away.' } : null)} /> : null
   return <>
@@ -295,14 +310,17 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
       : <Drawer open={sheet === 'link'} onClose={close} center title="Sign-up link" sub="Anyone who joins from it is on your team">{join}</Drawer>}
     {d && <>
       <AddPerson open={sheet === 'add'} busy={busy} onClose={close} portal={!!(d.paths && tr.api?.portal)} onAdd={async (v, mail) => {
-        let sent = null
-        if (!await run(async () => { const r = await tr.api.add(v); if (mail) sent = (await tr.api.portal.send(r.id, mail)).sent !== false }, mail ? null : `${firstOf(v.name)} is on the list`)) return
+        let sent = null, id = null
+        if (!await run(async () => { const r = await tr.api.add(v); id = r.id; if (mail) sent = (await tr.api.portal.send(r.id, mail)).sent !== false }, mail ? null : `${firstOf(v.name)} is on the list`)) return
         if (mail && sent) note('Added and sent. If they don’t see it, have them check Promotions or spam.')
-        else if (mail) note.bad(`${firstOf(v.name)} is on the list, but the email didn’t go out. Open their page to try again.`)
+        else if (mail) note.bad(`${firstOf(v.name)} is on the list, but the email didn’t go out. Try again on their page.`)
         close()
+        if (mail && id) to(['need'], { ...(admin ? null : { tab: 'agents' }), person: id }) // P1300: their page is next, so you see what they see
       }} />
       <Training open={sheet === 'training'} rows={tr.rows.filter(r => !r.leader)} busy={busy} onClose={close} onTick={(p, came, day) => run(() => tr.api.change(p.id, { train: day, came }))} />
       <Rules key={sheet === 'rules' ? 'on' : 'off'} open={sheet === 'rules'} rules={rules} rows={tr.rows} admin={admin} real={real} busy={busy} onClose={close} paths={!!(d.paths && tr.api?.path)} own={!!d.own && !!tr.api?.own} onSave={async (p, w, o) => { if (await run(async () => { await tr.api.rules(p); if (w) await tr.api.path.rules(w); if (o) await tr.api.own.rules(o) }, 'Rules saved')) close() }} />
+      {d.paths && tr.api?.need && <NeedRules key={`need-${sheet === 'need' || box ? 'on' : 'off'}${box || ''}`} open={sheet === 'need' || !!box} at={box} rules={rules} busy={busy} onClose={close}
+        onSave={async (need, states) => { if (await run(async () => { const { course_link, ...rest } = need; if (Object.keys(rest).length) await tr.api.need(rest); if (course_link != null && tr.api.path) await tr.api.path.rules({ course_link }); if (Object.keys(states).length) await tr.api.rules(states) }, 'Saved. They see it on their page')) close() }} />}
       {admin && <TrackerImport open={sheet === 'file'} people={d.people} leaders={d.leaders} busy={busy} onClose={close} onSave={(kind, items) => run(() => tr.api.importSave(kind, items), `${items.length} ${items.length === 1 ? 'person' : 'people'} updated`)} />}
       {tr.api?.xcel && <XcelSheet open={sheet === 'xcel'} people={tr.rows.filter(r => !r.leader && viewOf(r) === 'new')} plan={tr.api.xcel} onClose={close} />}
     </>}
@@ -310,12 +328,13 @@ export function AgentSheets({ sheet, setSheet, tr, ll, api, real, admin = false 
 }
 
 // The gear's rows for a team whose people have steps.
-export const GearRows = ({ onPick, eterna = false, book = false, forms = false }) => (
+export const GearRows = ({ onPick, eterna = false, book = false, forms = false, need = null }) => (
   <ul className="t44-gear">
     {eterna && <li><button type="button" onClick={() => onPick('eterna')} data-gear="eterna"><CloudDownload size={19} aria-hidden="true" /><span className="tp-grow"><b>Eterna updates</b><small>The bot that keeps this list current</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {eterna && <li><button type="button" onClick={() => onPick('pay')} data-gear="pay"><CircleDollarSign size={19} aria-hidden="true" /><span className="tp-grow"><b>Pay page</b><small>What agents’ deals should pay, and who has it</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {forms && <li><button type="button" onClick={() => onPick('forms')} data-gear="forms"><FileCheck2 size={19} aria-hidden="true" /><span className="tp-grow"><b>Forms that fill themselves</b><small>The bot that fills in new agents’ forms</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     {book && <li><button type="button" onClick={() => onPick('book')} data-gear="book"><BookOpen size={19} aria-hidden="true" /><span className="tp-grow"><b>What Eterna Watcher knows</b><small>Where Athena’s answers about Eterna come from</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
+    {need && <li><button type="button" onClick={() => onPick('need')} data-gear="need"><MessageCircleQuestion size={19} aria-hidden="true" /><span className="tp-grow"><b>What new people need</b><small>{emptyWord(need)} · links, training times, states</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>}
     <li><button type="button" onClick={() => onPick('rules')} data-gear="rules"><ListChecks size={19} aria-hidden="true" /><span className="tp-grow"><b>Status rules</b><small>When someone is On Track, Watch or Off Track</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
     <li><button type="button" onClick={() => onPick('training')} data-gear="training"><GraduationCap size={19} aria-hidden="true" /><span className="tp-grow"><b>Who came to training</b><small>Tick them off, day by day</small></span><ChevronRight size={16} aria-hidden="true" /></button></li>
   </ul>

@@ -42,6 +42,18 @@ const DANA = { ...base, name: 'Dana Ortiz', path: 'licensed', step: 'contracting
 export const BEFORE46 = { had: true, agency: 'Bright Path Life', release: 'no', at: at(1), carriers: [['Americo', 'AM4418', dayOf(-40).slice(0, 7)], ['Mutual of Omaha', '', dayOf(-100).slice(0, 7)], ['Transamerica', 'TA-90122', 'older'], ['American-Amicable', '', 'never']].map(([name, number, last]) => ({ name, number, last })) }
 const asked = before => ({ ...DANA, before, past_carriers: oldContracts(before), done: { ...DANA.done, ...did('before') } })
 Object.assign(RECRUITS46, { licensed: DANA, nonpn: { ...DANA, info: { ...DANA.info, npn: '' } }, moved: asked(BEFORE46), free: asked({ had: false, at: at(1) }) })
+// P1300: with a contract for each of Eterna's words. signing = one waits for their signature; stuck = they said so, and asked for the training time.
+export const CARS46 = [['Americo', 'Sent to Producer', 4], ['TransAmerica', 'Sent to Producer', 2], ['Royal Neighbors', 'Rejected', 1], ['Foresters', 'Partial', 3], ['Aetna', 'Sent to Carrier', 9], ['American-Amicable', 'Sent to Carrier', 6], ['Ethos', 'Not Started'], ['Mutual of Omaha', 'Partial', 5], ['Corebridge', 'Completed', 2], ['North American', 'N/A']]
+  .map(([name, status, ago]) => ({ name, status, ...(ago ? { at: dayOf(-ago) } : null) }))
+const GOING = { ...RECRUITS46.free, npn: '20010044', states: ['TX', 'AZ', 'FL'], agreed: true, turn_who: 'Casey', read_at: at(0.1), carriers: CARS46 }, inDone = (p, ...k) => ({ ...p, done: { ...p.done, ...did('npn_issued', 'groups', 'eterna', 'vtr', ...k) } })
+Object.assign(RECRUITS46, { signing: inDone(GOING), stuck: { ...inDone({ ...GOING, step: 'academy', carriers: CARS46.map(c => (c.status === 'Sent to Producer' ? { ...c, status: 'Completed' } : c)) }, 'contracts', 'lessons', 'expectations', 'carrier_proof', 'academy_exam'), turns: { stuck: { since: at(1), note: 'I can’t get into the Academy' }, 'need:training_time': { since: at(3) } } } })
+// The licensed agent's card on Overview (?way=start, sign, leader, train, call, sale): the same person, on the agent's side.
+const ON = { ...GOING, way: 'new', first_call: null }, READY46 = { ...inDone({ ...ON, step: 'signoff', carriers: CARS46.map(c => ({ ...c, status: c.status === 'N/A' ? 'N/A' : 'Completed' })) }, ...FORM, 'prework', 'lessons', 'dialpad', 'upline', 'orientation', 'states', 'state_proof', ...RECS, 'mocks', 'sign_off', 'cleared') }
+export const WAY46 = {
+  start: { ...DANA, way: 'new', info: { first: 'Dana', last: 'Ortiz', phone: '(512) 555-0142' }, sign_in: 'dana.ortiz@example.com', done: {}, before: null, agreed_at: null, turn_who: 'Casey', carriers: [] },
+  sign: inDone(ON), leader: { ...ON, carriers: [], done: { ...ON.done, ...did('npn_issued', 'groups') }, turns: { eterna: { since: at(3) }, vtr: { since: at(3) } } },
+  train: inDone({ ...ON, step: 'academy', carriers: CARS46.map(c => (c.status === 'Sent to Producer' ? { ...c, status: 'Sent to Carrier' } : c)) }, 'contracts'), call: READY46, sale: { ...READY46, first_call: at(1) },
+}
 // Already cut down to a first name and one letter, like the server sends it.
 export const CLASS46 = [['c1', 'Alana P.', 9], ['c2', 'Joel V.', 7], ['c3', 'Priya N.', 5], ['c4', 'Sam W.', 3], ['c5', 'Keisha B.', 1]].map(([id, name, done]) => ({ id, name, done }))
 export const NEWS46 = [
@@ -67,6 +79,17 @@ export function sampleChange(p, c) {
   if ((c.info || c.agree) && n.agreed_at && ['first', 'last', 'phone', 'email', 'state'].every(k => n.info[k])) { n.done.info ||= { at: now, by: c.by || null }; n.done.new_email ||= { at: now } }
   if (c.info && ['street', 'city', 'zip'].every(k => n.info[k])) n.done.profile ||= { at: now, by: c.by || null }
   if (c.reminders != null) n.reminders = c.reminders
+  // P1300: what the server answers to these, on this sample only
+  const turn = (k, v) => { n.turns = { ...n.turns }; if (v) n.turns[k] = { since: now, ...n.turns[k], ...v }; else delete n.turns[k] }
+  if (c.stuck) turn('stuck', { note: c.stuck })
+  if (c.unstuck) turn('stuck')
+  for (const k of [c.ask || []].flat()) turn(`need:${k}`, {})
+  if (c.remind) turn(c.remind, { asked_at: now })
+  if (c.answer) n.answer = null
+  if (c.states) n.states = c.states
+  if (c.signed) n.carriers = (p.carriers || []).map(x => (x.name === c.signed.name ? { ...x, signed: c.signed.on ? today : undefined } : x))
+  if (c.info?.email && p.sign_in && c.info.email !== p.sign_in) n.mail_wait = c.info.email
+  if (c.agree) n.agreed = true
   if (c.recording) { if (c.on) n.done[`rec_${c.recording}`] = { at: now }; else delete n.done[`rec_${c.recording}`] }
   if (c.done) {
     n.done[c.done] = { at: now, by: c.by || null }

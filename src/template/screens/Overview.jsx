@@ -19,7 +19,7 @@ import { AddLeadsCard } from '../Products955'
 import { FreshLeadsCard } from '../FreshLeads1119'
 import { GoLiveNote } from '../GoLive1135'
 import { TeamNews, PastNews } from '../Announce1242'
-import { NextStep } from '../Own1245'
+import { WayOrStep } from '../Way1300'
 import { SavingLine } from '../Saving1240'
 import { useProducts } from '../useProducts'
 import { NeedCard, NeedRows } from '../NeedsNow'
@@ -214,7 +214,7 @@ export default function Overview() {
   const view = cmp.mode === 'dialer' ? 'dialer' : cmp.mode === 'both' ? pick : 'fresh'
 
   return (
-    <>{/* P1245: one question or one next step, above the grid (every spot in it is named); gone when there's nothing to do */}<NextStep />
+    <>{/* P1245: one question or one next step, above the grid (every spot in it is named); gone when there's nothing to do. P1300: for somebody licensed who hasn't sold yet, the way to the first sale */}<WayOrStep />
     {/* P1282: Submit a deal and the leaderboard. In Get started's place once they have a lead or a deal, else on top */}
     {deals.on && !dealsLead && <div className="sd-top"><DealCard /><BoardCard /></div>}
     <div className="tp-page fx-page fx-ovl">

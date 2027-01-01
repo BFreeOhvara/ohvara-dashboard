@@ -78,7 +78,7 @@ export function LeaderLinkSheet({ ll, real, open, onClose, onAdd, children }) {
           <button type="button" className="tp-primary fx-accent" onClick={copy} disabled={!link.on} data-copy-link>{copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}{copied ? 'Copied' : 'Copy link'}</button>
           {canShare && <button type="button" className="tp-btn ov-ghost" onClick={share} disabled={!link.on}><Share2 size={16} aria-hidden="true" />Share</button>}
         </div>
-        <p className="t25-how">They scan it, fill in one short form, and show up in Agents under Getting licensed. Only you get a ping.</p>
+        <p className="t25-how">They scan it and fill in one short form. Their own page opens right there, and they show up in Agents. Only you get a ping.</p>
 
         <div className="t25-set">
           <div className="t25-line"><span className="tp-grow"><b>Link is {link.on ? 'on' : 'off'}</b><small>{link.on ? `${link.uses || 0} ${link.uses === 1 ? 'person has' : 'people have'} used it` : 'Opens the normal form, with a call to book'}</small></span>
