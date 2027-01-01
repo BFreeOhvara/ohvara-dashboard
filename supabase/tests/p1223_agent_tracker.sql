@@ -199,7 +199,7 @@ select pg_temp.as_bot();
 select ok(public.team_bot_tracker() is null, 'g1 Discord is off until somebody turns it on');
 select pg_temp.lee();
 select lives_ok($$ select public.team_tracker_rules('{"exam_watch":8,"exam_off":12,"carriers_needed_only":true,"states":["TX","FL"],"evil":1,"discord_daily":false}') $$, 'g2 a leader edits the rules');
-select is(public.team_tracker() -> 'rules', '{"exam_off":12,"exam_watch":8,"carriers_needed_only":true,"states":["TX","FL"],"discord_daily":false}'::jsonb, 'g3 saved, only the known ones');
+select is(public.team_tracker() -> 'rules', '{"eterna":false,"exam_off":12,"exam_watch":8,"carriers_needed_only":true,"states":["TX","FL"],"discord_daily":false}'::jsonb, 'g3 saved, only the known ones (eterna: this team has none, P1300)');
 select throws_ok($$ select public.team_tracker_rules('{"discord_daily":true}') $$, '42501', null, 'g4 a leader can''t turn Discord on');
 select throws_ok($$ select public.team_tracker_rules('{"exam_watch":20}') $$, 'P0001', null, 'g5 Off Track must be later than Watch');
 select throws_ok($$ select public.team_tracker_rules('{"deal_off":"soon"}') $$, 'P0001', null, 'g6 numbers only');

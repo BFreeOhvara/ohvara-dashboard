@@ -95,3 +95,23 @@ Deno.test('P1225: the bot check and the fields still count; over the limit they 
   assertEquals((await handle(full.deps, { ...good, link: 'nate' }, null)).status, 429)
   assertEquals([bot.got.length, full.got.length, full.added.length], [0, 0, 0])
 })
+
+// ── P1300: their page opens right there ──
+Deno.test('P1300: signed up on a leader\'s link: their page opens on the screen, and only when it was made just now', async () => {
+  const raw = 'a'.repeat(64), portal = 'https://portal.ohvara.com'
+  const say = async (r: Record<string, unknown>, over: Partial<Deps> = {}) => (await handle(linked({ portal, linkApply: async () => ({ ok: true, link: true, first: 'Nate', ...r }), ...over }).deps, { ...good, link: 'nate' }, '1.2.3.4')).body
+  assertEquals(await say({ page: 'screen', raw }), { ok: true, invited: 'Nate', go: `${portal}/path#${raw}` })
+  // it's in their inbox, they have a sign-in, or their leader looks first: the same words for all three, so the form never says whether we know an email
+  for (const page of ['mail', 'account', 'check']) assertEquals(await say({ page }), { ok: true, invited: 'Nate', mailed: true })
+  assertEquals(await say({ page: 'screen', raw: 'x' }), { ok: true, invited: 'Nate', mailed: true })
+  assertEquals(await say({ page: 'screen', raw }, { portal: undefined }), { ok: true, invited: 'Nate', mailed: true })
+  assertEquals(await say({}), { ok: true, invited: 'Nate' })   // a team without pages: like before
+})
+Deno.test('P1300: form after form from one place: signed up, and the page only comes by email', async () => {
+  const asked: unknown[] = []
+  const many = linked({ overLimit: async b => b === 'team-apply-page-ip', linkApply: async (_s, _a, _d, screen) => { asked.push(screen); return { ok: true, link: true, first: 'Nate', page: 'mail' } } })
+  assertEquals((await handle(many.deps, { ...good, link: 'nate' }, '1.2.3.4')).body, { ok: true, invited: 'Nate', mailed: true })
+  const one = linked({ linkApply: async (_s, _a, _d, screen) => { asked.push(screen); return { ok: true, link: true, first: 'Nate' } } })
+  await handle(one.deps, { ...good, link: 'nate' }, '1.2.3.4')
+  assertEquals(asked, [false, true])
+})

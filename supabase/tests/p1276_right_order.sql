@@ -19,6 +19,7 @@ select '00000000-0000-0000-0000-000000000000', pg_temp.u(k), 'authenticated', 'a
   from (values ('a', 'Casey Rivers'), ('b', 'Ben Agent')) x(k, nm);
 insert into public.agent_team_settings (id) values (true) on conflict do nothing;
 insert into public.agent_teams (id, name, leader_id, created_by, kind, status, active) values (pg_temp.t(1), 'Saint Test', pg_temp.u('a'), pg_temp.u('a'), 'house', 'active', true);
+insert into public.door_teams (team_id, is_on) values (pg_temp.t(1), true) on conflict (team_id) do update set is_on = true;      -- P1300: the Academy, orientation and VTR are only for a team that has Eterna
 select public.agent_team_put(pg_temp.u('a'), pg_temp.t(1), 'leader', pg_temp.u('a')); select public.agent_team_put(pg_temp.u('b'), pg_temp.t(1), 'admin', pg_temp.u('a'));
 insert into public.team_tracker_settings (team_id, paths_on) values (pg_temp.t(1), true) on conflict (team_id) do update set paths_on = true;
 insert into public.team_ai (team_id, is_on, cfg) values (pg_temp.t(1), true, '{"tracker_notes":true}') on conflict (team_id) do update set is_on = true, cfg = excluded.cfg;
@@ -140,7 +141,7 @@ update public.team_tracker_settings set rules = rules - '{states_later,states}':
 select is((public.recruit_view(pg_temp.p('2'), false) -> 'rules') - '{path,plan}'::text[], '{"states":2}'::jsonb, 'e2 nothing extra when the team changed nothing');
 select is(public.my_path_me(pg_temp.p('2')) ->> 'has_carriers', 'false', 'e3 no contracts yet');
 update public.team_people set carriers = '[{"name":"Americo","status":"Sent to Carrier"}]', dates = dates || '{"eterna_at":"2026-12-20","signoff_at":"2026-12-24"}' where id = pg_temp.p('2');
-select ok(public.my_path_me(pg_temp.p('2'))::text !~ 'Americo' and public.my_path_me(pg_temp.p('2')) ->> 'has_carriers' = 'true', 'e4 yes or no, never which');
+select ok(public.my_path_me(pg_temp.p('2')) #>> '{carriers,0,name}' = 'Americo' and not public.my_path_me(pg_temp.p('2')) #> '{carriers,0}' ?| '{src,by}' and public.my_path_me(pg_temp.p('2')) ->> 'has_carriers' = 'true', 'e4 their own page says which (P1300), never who typed it');
 select is(public.my_path_me(pg_temp.p('2')) -> 'dates', '{"eterna_at":"2026-12-20","signoff_at":"2026-12-24"}'::jsonb, 'e5 the dates the leader''s list goes by');
 insert into public.recruit_links (hash, person_id, how) values (public.recruit_hash(repeat('8', 64)), pg_temp.p('2'), 'mail');
 select is(public.recruit_link_look(repeat('8', 64)) ->> 'licensed', 'true', 'e6 the welcome knows they have a license');

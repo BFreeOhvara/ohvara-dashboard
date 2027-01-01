@@ -22,8 +22,8 @@ import { courseOf, dayOf } from './template/pathSample1234.js'
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/g, '')
 const name = st => US_STATES.find(s => s.code === st).name
 const SQL = read('../supabase/migrations/400_p1276_right_order.sql')
-// The database's list: [key, words, who, portal, tracker], in its order.
-const ROWS = [...SQL.matchAll(/^ {4}\(\d+, '(\w+)', '([^']+)', (null|'\w+'), (null|\d+), (null|\d+), /gm)].map(m => ({ key: m[1], words: m[2], who: m[3].replace(/'/g, ''), portal: m[4] === 'null' ? 0 : +m[4], tracker: m[5] === 'null' ? 0 : +m[5] }))
+// The database's list: [key, words, who, portal, tracker], in its order. P1300 wrote it out again, with whose step each one is.
+const ROWS = [...read('../supabase/migrations/419_p1300_start.sql').matchAll(/^ {4}\(\d+, '(\w+)', '([^']+)', (null|'\w+'), (null|\d+), (null|\d+), /gm)].map(m => ({ key: m[1], words: m[2], who: m[3].replace(/'/g, ''), portal: m[4] === 'null' ? 0 : +m[4], tracker: m[5] === 'null' ? 0 : +m[5] }))
 const all = v => v.stages.flatMap(s => s.items)
 const inOrder = (few, many) => { let at = -1; for (const k of few) { const n = many.indexOf(k); assert.ok(n > at, `${k} comes too early or too late: ${few.join(' ')}`); at = n } }
 const tkOf = i => i.tk || i.key
@@ -52,7 +52,7 @@ test('the leader’s list, the portal, the agents’ own steps, the bot and the 
   // the portal books fingerprints with the test ("the same day, if you can"); the leader's list asks once they passed
   const mine = PATH.filter(i => i.tk && i.key !== 'fingerprints_booked').map(i => i.tk); inOrder(mine, list)
   // everything a leader ticks is on the portal too, or it's something the portal leaves to other steps
-  const only = list.filter(k => !PATH.some(i => i.tk === k)); assert.deepEqual(only, ['npn_applied', 'program', 'tier1', 'tier2', 'third', 'prework', 'states', 'signoff'])
+  const only = list.filter(k => !PATH.some(i => i.tk === k)); assert.deepEqual(only, ['npn_applied', 'program', 'tier1', 'tier2', 'third', 'states', 'signoff'])
   inOrder(LICENSED.filter(i => i.key !== 'contracts').map(i => i.key), list); inOrder(LICENSED.map(i => i.key), PATH.map(tkOf))
   for (const i of LICENSED.slice(1)) assert.equal(i.from, CHECKLIST.find(c => c.key === i.key).step, `${i.key} is asked from another step than on the leader’s list`)
   assert.deepEqual(BOT, CHECKLIST)
@@ -82,7 +82,7 @@ test('walking it, all of them ask for the same next thing', () => {
       // the leader's list and Athena
       // (VTR's form is the leader's, beside the rest: it holds nobody up until the very end)
       const need = needsOf(p), mine = need.now.find(i => next.side || !PATH.find(x => tkOf(x) === i.key)?.side); assert.equal(mine?.key, tkOf(next), at)
-      if (p.npn && !p.done.vtr && next.stage !== 'license') assert.ok(need.now.some(i => i.key === 'vtr'), `${at}: VTR’s form is the leader’s to send`)
+      if (p.npn && p.done.info && !p.done.vtr && next.stage !== 'license') assert.ok(need.now.some(i => i.key === 'vtr'), `${at}: VTR’s form is the leader’s to send`) // P1300: it's filled in from their info
       const row = { ...p, leader: false }
       assert.ok(brief(row, null, new Date()).includes(mine.label.split(':')[0]), `${at}: Athena’s list`); assert.ok(JSON.stringify(detail(row, null, new Date())).includes(mine.label), `${at}: Athena’s look`)
       const holds = missingFor(p).filter(m => !['npn', next.key === 'vtr' ? '' : 'vtr'].includes(m.key)); assert.equal(holds[0]?.key, next.key, at)

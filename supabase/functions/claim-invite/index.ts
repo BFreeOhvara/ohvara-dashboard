@@ -489,11 +489,12 @@ Deno.serve(async (req) => {
     // unconfirmed: a confirm link goes out now, the portal shows a banner, and
     // Forgot password won't mail it until the link is clicked (account-email).
     // They're still signed straight in. Non-fatal: the banner can resend.
+    let confirm = false
     if (invite.channel === 'sms') {
       const { error: pendErr } = await adminClient.from('profiles')
         .update({ email_confirm_pending: true }).eq('id', data.user.id)
       if (pendErr) console.error('email_confirm_pending update failed:', pendErr.message)
-      else await sendConfirmEmail(adminClient, data.user.id, email.trim().toLowerCase())
+      else confirm = true
     }
 
     // Single-use: already taken above; record who used it.
@@ -503,6 +504,8 @@ Deno.serve(async (req) => {
       .eq('id', invite.id)
     if (usedError) console.error('rep_invites used_at update failed:', usedError.message)
     if (made.ask) await settle(licensedDeps(adminClient), data.user.id, said)
+    // P1300: last, when their page is there. So they get one email, and it says so too
+    if (confirm) await sendConfirmEmail(adminClient, data.user.id, email.trim().toLowerCase())
 
     return json({ success: true })
   }

@@ -34,8 +34,8 @@ test('P1254: the message for the group shows once only the leader’s part is le
   assert.match(groupMessage(forState({ ...R.ready, states: ['TX', 'FL'] })), /^Onboarding complete:\nFull Name: Marcus Dunn\nState\(s\): TX, FL\nNPN: 20010046\n/); assert.match(groupMessage(forState(R.ready)), /State\(s\): TX\n/)
 })
 test('P1254: every kind of file on the list is one the database takes', () => {
-  const sql = read('../supabase/migrations/384_p1254_recruit_rest.sql'), list = /check \(kind in \(([^)]+)\)\)/.exec(sql)[1].split(',').map(x => x.trim().slice(1, -1))
-  assert.deepEqual([...FILE_KINDS].sort(), [...list].sort())
+  const sql = read('../supabase/migrations/419_p1300_start.sql'), list = /check \(kind in \(([^)]+)\)\)/.exec(sql)[1].split(',').map(x => x.trim().slice(1, -1))
+  assert.deepEqual([...FILE_KINDS, 'Form confirmation'].sort(), [...list].sort()) // the last one is the forms robot's (P1239)
 })
 test('P1254: deleting needs the word, removes the files first, and stops if they can’t be removed', async () => {
   const run = async (body, x = {}) => { const did = []; const d = { over: async () => false, user: async () => ('user' in x ? x.user : { id: 'me' }), log: () => did.push('log'),

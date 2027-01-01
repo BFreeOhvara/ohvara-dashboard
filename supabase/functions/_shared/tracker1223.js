@@ -212,7 +212,7 @@ export const CHECKLIST = [
 // Is it done? One answer for the leader's list, the recruit's portal, Athena and the bot. 'yes' = ticked, dated or on file.
 // 'shown' = a later thing proves it: the Academy gives the exam only after the lessons and the carrier proof, and Eterna takes
 // nobody for orientation before the leader's form.
-const SHOWN_BY = { prework: ['academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'cleared'] }
+const SHOWN_BY = { prework: ['expectations', 'carrier_proof', 'academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'cleared'] }
 export function isItemDone(p, key) {
   const date = CHECKLIST.find(i => i.key === key)?.date
   if (p.done?.[key] || (date && p.dates?.[date]) || (key === 'npn_issued' && p.npn) || (['eterna', 'vtr'].includes(key) && (p.carriers?.length || p.has_carriers))) return 'yes'
@@ -222,7 +222,7 @@ export function isItemDone(p, key) {
 export function statesOf(p, rules) {
   const r = withRules(rules), lead = Array.isArray(r.states) ? r.states : r.lead_states || DEFAULT_RULES.states
   const now = typeof rules?.states === 'number' ? rules.states : r.states_now, have = (p.states || []).filter(s => lead.includes(s)).length
-  return { have, now, later: Math.max(now, r.states_later), done: have >= now || !!p.done?.states }
+  return { have, now, later: Math.max(now, r.states_later), done: have >= now || !!p.done?.states, from: lead }
 }
 const CONTRACT_LINK = { link: 'https://agent.goeterna.com/contracting', linkWord: 'Eterna' }
 const orList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`)

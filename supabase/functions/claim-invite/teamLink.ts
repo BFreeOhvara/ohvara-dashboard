@@ -155,11 +155,11 @@ export async function handleLink(deps: LinkDeps, action: string, code: string, b
       if (!put.ok) deps.log(`team_link_put: ${put.state ?? 'failed'}`)
     }
     try { await deps.savePhone(made.id, cell) } catch (err) { deps.log(`phone save failed: ${err instanceof Error ? err.message : 'error'}`) }
-    try {
-      await deps.markConfirmPending(made.id)
-      await deps.sendConfirm(made.id, email)
-    } catch (err) { deps.log(`confirm step failed: ${err instanceof Error ? err.message : 'error'}`) }
+    const failed = (err: unknown) => deps.log(`confirm step failed: ${err instanceof Error ? err.message : 'error'}`)
+    const pending = await deps.markConfirmPending(made.id).then(() => true, err => { failed(err); return false })
     if (made_.ask) await settle(deps.licensed, made.id, said)
+    // P1300: last, when their page is there. So they get one email, and it says so too
+    if (pending) await deps.sendConfirm(made.id, email).catch(failed)
     return await ok()
   }
 

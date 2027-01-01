@@ -24,8 +24,8 @@ test('looking never uses the link; one tap does, and makes the account only the 
   const l = deps({ answer: () => ({ state: 'good', first: 'Marcus' }) }); await handle(l, { action: 'look', t: T }, 'ip'); assert.deepEqual(names(l), ['recruit_link_look'])
   const use = user_id => fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id, email: 'm@example.com' } : null)
   const a = deps({ answer: use(null) }); assert.deepEqual((await handle(a, { action: 'enter', t: T }, 'ip')).body, { state: 'in', code: 'code for m@example.com' })
-  assert.deepEqual(names(a), ['recruit_link_use', 'recruit_unclaimed', 'create', 'licensed_account'])
-  const b = deps({ answer: use('u1') }); await handle(b, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(b), ['recruit_link_use', 'licensed_account'])
+  assert.deepEqual(names(a), ['recruit_link_use', 'recruit_unclaimed', 'create', 'licensed_account', 'link_opened'])
+  const b = deps({ answer: use('u1') }); await handle(b, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(b), ['recruit_link_use', 'licensed_account', 'link_opened'])
   const old = deps({ answer: () => null }); assert.deepEqual((await handle(old, { action: 'enter', t: T }, 'ip')).body, { state: 'old' })
   const c = deps({ answer: use('u1'), broken: true }); await assert.rejects(handle(c, { action: 'enter', t: T }, 'ip')); assert.equal(names(c).at(-1), 'recruit_link_back', 'our trouble gives the link back')
 })
@@ -158,7 +158,7 @@ test('a missing step stops it on the server, and the answer says which', async (
   const x = allDone(); delete x.done.cleared
   const d = switcher(ask({ me: x })), r = await handle(d, { action: 'agent', id: ID, on: true }, 'ip')
   assert.equal(r.status, 400); assert.equal(r.body.code, 'missing'); assert.match(r.body.error, /Clear them for calls/); assert.ok(!names(d).includes('recruit_to_agent')); assert.equal(d.mails.length, 0)
-  const n = switcher(ask({ npn: false, me: { ...allDone(), npn: null } })); assert.match((await handle(n, { action: 'agent', id: ID, on: true }, 'ip')).body.error, /NPN/); assert.ok(!names(n).includes('recruit_to_agent'))
+  const n = switcher(ask({ npn: false, me: { ...allDone(), npn: null } })); assert.match((await handle(n, { action: 'agent', id: ID, on: true }, 'ip')).body.error, /Your license number and states/); assert.ok(!names(n).includes('recruit_to_agent'))
 })
 test('ready: the exact price they said yes to goes to the database, and the new agent gets one email', async () => {
   const d = switcher(ask({ dialer: { cents: 10900, mine: true } }))

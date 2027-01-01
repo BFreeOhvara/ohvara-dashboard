@@ -11,8 +11,10 @@
 // P1278: an agent in their first week: not_licensed → "Not licensed yet?" in Settings: they're a recruit from now on. Becoming one ends every sign-in, so it
 // answers a one-time code, like enter. And agent { id, on: false } also works for someone who joined from an invite and never had a portal.
 // pg_cron only: sweep → the reminder emails that are due (which one, and when, is lib/pathMails1234.js).
+// P1300: pages → what goes out by itself right after somebody signed up: their page, and "Is this your insurance email?". The database asks for it in the same
+// moment (path_post), and sweep looks again every ten minutes. From that second email: mail_ok { t } → it's theirs. It never signs anybody in.
 // No texts. Nothing here removes anyone. Making someone an agent is $0, unless the leader pays for their team's Dialer and says yes to that price.
-import { LINK, MAILS, dueMail, mailFrom, mailKey } from '../_shared/pathMails1234.js'
+import { LINK, MAILS, dueMail, mailFrom, mailKey, signDue } from '../_shared/pathMails1234.js'
 import { firstName, forState, missingFor } from '../_shared/path1234.js'
 
 const ALLOWED = [
@@ -27,13 +29,15 @@ const TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png
 // The secret sits after the #: browsers never send that part to a server, so it isn't in anyone's logs.
 export const pageLink = (site, token) => `${site.replace(/\/+$/, '')}/path#${token}`
 export const stopLink = (site, code) => `${site.replace(/\/+$/, '')}/path#stop-${code}`
+export const mailLink = (site, token) => `${site.replace(/\/+$/, '')}/path#mail-${token}`
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
 // Reads like a person wrote it: no banner, no button, one plain link on its own line, signed by the leader.
 export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null }) {
   const [subject, words] = MAILS[kind](me, rules)
   const lines = words.includes(LINK) || words.some(l => l.id) ? words : [...words, LINK] // P1245: { id, label } = an answer, its own link
-  const mail = kind !== 'agent', link = pageLink(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
+  // P1300: somebody who came with a license gets the one about a contract too, so theirs can be stopped like a recruit's. "Is this your email?" may have gone to a stranger: no link to anybody's reminders.
+  const mail = kind !== 'confirm' && (kind !== 'agent' || !!me.auto), link = (kind === 'confirm' ? mailLink : pageLink)(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
   const to_ = l => `${link}.${l.id}`
   const p = l => `<p style="margin:0 0 14px">${l.id ? `<a href="${esc(to_(l))}">${esc(l.label)}</a>` : l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
   return {
@@ -41,7 +45,7 @@ export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = m
     text: [`Hi ${firstName(me.name)},`, ...lines.map(l => (l.id ? `${l.label}: ${to_(l)}` : l === LINK ? link : l)), by, ...(mail ? [`Stop reminders: ${off}`] : [])].join('\n\n'),
     html: `<!doctype html><html><body style="font:15px/1.5 Arial,Helvetica,sans-serif;color:#222222">${p(`Hi ${firstName(me.name)},`)}${lines.map(p).join('')}${p(by)}${mail ? `<p style="margin:24px 0 0;font-size:12px;color:#777777"><a href="${esc(off)}" style="color:#777777">Stop reminders</a></p>` : ''}</body></html>`,
     // not on the first one: that header is how mailing lists look, and it's from one person to one person
-    headers: kind === 'page' || !mail ? {} : { 'List-Unsubscribe': `<${fn}?stop=${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    headers: kind === 'page' || kind === 'agent' || !mail ? {} : { 'List-Unsubscribe': `<${fn}?stop=${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   }
 }
 
@@ -58,6 +62,7 @@ export function whichMail(row, now) {
   const me = forState({ ...row.me, ...(row.own?.ask ? { ask: row.own.ask, n: row.own.n } : null), opened_at: at(row.me.opened_at), course: row.me.course && { ...row.me.course, at: at(row.me.course.at) } })
   const sent = Object.fromEntries(Object.entries({ ...row.mails, last: row.mail_at }).filter(([, v]) => v).map(([k, v]) => [k, at(v)]))
   const wall = new Date(at(now)); me.now = wall
+  me.sign = me.flow ? signDue(me, sent, wall) : null // P1300: the contracts that wait for their signature
   const kind = dueMail(me, row.rules, { now: wall, hour: wall.getHours(), sent, own: row.own || null })
   return kind && { kind, key: mailKey(kind, me), me }
 }
@@ -74,6 +79,22 @@ export async function sweep(d, now = new Date()) {
       const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id) })).catch(() => false)
       if (ok) { n.sent++; if (m.kind === 'ask') await d.admin('team_own_told', { p_person: row.person_id, p_key: m.me.ask.key }) } else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })
     } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }   // one person's trouble never stops the rest
+  }
+  return n
+}
+
+// P1300: what goes out by itself, one at a time. A page that didn't go is tried again for a day (path_due_done).
+export async function pages(d) {
+  const n = { due: 0, sent: 0 }
+  if (!d.send) return n
+  for (const row of (await d.admin('path_due_list')) || []) {
+    try {
+      const m = await d.admin('path_due_take', { p_person: row.person_id, p_kind: row.kind }); if (!m) continue
+      n.due++
+      const ok = await d.send(mailFor(m.mail, m.me, {}, { to: m.email, token: m.link, stop: m.stop, site: d.site, fn: d.fn, reply: m.mail === 'confirm' ? null : await replyTo(d, row.person_id) })).catch(() => false)
+      await d.admin('path_due_done', { p_person: row.person_id, p_kind: row.kind, p_ok: !!ok })
+      if (ok) n.sent++
+    } catch (e) { d.log(`pages: ${e?.raw || e?.message}`) }   // one person's trouble never stops the rest
   }
   return n
 }
@@ -99,19 +120,20 @@ export async function ensureAccount(d, { person_id, user_id, email }, attach = i
   await attach(id)
   return id
 }
-async function enter(d, t) {
+async function enter(d, t, terms = null) {
   const x = await d.admin('recruit_link_use', { p_raw: t })
   if (!x) return { state: 'old' }
   try {
-    if (!x.agent) {   // an agent's account is theirs: its email is never moved from here
-      // P1278: somebody who made their account themselves may have typed an email that isn't theirs. Whoever opens this has the inbox, so it's theirs from
-      // here on: a new password, signed out everywhere else. Unless this browser is signed in to that account with its password already: then it's them.
-      const here = await d.user().catch(() => null)
-      const theirs = id => d.admin('licensed_account', { p_person: x.person_id, p_user: id, p_raw: t, p_session: here?.id === id ? here.session ?? null : null })
-      const id = await ensureAccount(d, x, theirs)
-      if (x.user_id) await theirs(id)
-    }
-    return { state: 'in', code: await d.account.code(x.email) }
+    // P1278: somebody who made their account themselves may have typed an email that isn't theirs. Whoever opens this has the inbox, so it's theirs from
+    // here on: a new password, signed out everywhere else. Unless this browser is signed in to that account with its password already: then it's them.
+    const here = await d.user().catch(() => null)
+    const theirs = id => d.admin('licensed_account', { p_person: x.person_id, p_user: id, p_raw: t, p_session: here?.id === id ? here.session ?? null : null })
+    // an agent's account is theirs: its email is never moved from here
+    const id = x.agent ? x.user_id : await ensureAccount(d, x, theirs)
+    if (x.user_id) await theirs(id)
+    // P1300: somebody licensed who signed up on a leader's link is an agent from here on, with their way to the first sale
+    const o = await d.admin('link_opened', { p_person: x.person_id, p_user: id, p_raw: t, p_terms: terms })
+    return { state: 'in', code: await d.account.code(x.email), ...(o?.agent ? { agent: true, ask: !!o.ask } : null) }
   } catch (e) { await d.admin('recruit_link_back', { p_raw: t }); throw e }   // our trouble, not theirs: the link still works
 }
 
@@ -138,7 +160,13 @@ async function makeAgent(d, leader, b) {
 
 export async function handle(d, b, ip) {
   const action = String(b?.action || '')
-  if (action === 'sweep') return await d.isCron() ? yes(await sweep(d)) : no('Not allowed', null, 401)
+  if (action === 'pages') return await d.isCron() ? yes(await pages(d)) : no('Not allowed', null, 401)
+  if (action === 'sweep') return await d.isCron() ? yes({ pages: await pages(d), ...(await sweep(d)) }) : no('Not allowed', null, 401)
+  if (action === 'mail_ok') {
+    if (await d.over('recruit-path-mail', ip, 30, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
+    const t = String(b.t || '').trim().toLowerCase()
+    return yes(TOKEN_RE.test(t) ? await d.admin('path_mail_ok', { p_raw: t }) : { ok: false })
+  }
   if (action === 'stop') {
     if (await d.over('recruit-path-stop', ip, 30, 3600)) return no('Too many tries. Wait a few minutes.', 'limit')
     if (UUID_RE.test(b.code || '')) await d.admin('my_path_stop', { p_code: b.code })
@@ -154,7 +182,11 @@ export async function handle(d, b, ip) {
       return yes({ ok: true })   // never says whether the link was anyone's
     }
     if (!TOKEN_RE.test(t)) return yes({ state: 'bad' })
-    return yes(action === 'look' ? await d.admin('recruit_link_look', { p_raw: t }) : await enter(d, t))
+    if (action === 'enter') return yes(await enter(d, t, typeof b.terms === 'string' ? b.terms.slice(0, 20) : null))
+    const r = await d.admin('recruit_link_look', { p_raw: t }), here = await d.user().catch(() => null)
+    // P1300: signed in already, and it's their own link. prove = opening it still does something: it shows the email is theirs
+    const own = here ? await d.admin('link_own', { p_raw: t, p_user: here.id }) : null
+    return yes(own ? { ...r, own } : r)
   }
   if (action === 'form_pic' || action === 'forms_wake') { // P1239
     const leader = await d.user()

@@ -58,6 +58,8 @@ export type Deps = {
   settleApplication?(id: string, inviteId: string | null): Promise<void>
   teamLeader?(teamId: string): Promise<{ id: string; full_name: string | null } | null>
   fetch: typeof fetch
+  // P1300: does this team take people who aren't licensed yet, with a page for both? Then the email doesn't say "as an agent" (team prices).
+  openTo?(teamId: string, by: string): Promise<boolean>
   randomBytes(n: number): Uint8Array
   now(): Date
   log(msg: string): void
@@ -131,10 +133,12 @@ export function smsBody(inviter: string, shortLink: string, role: InviteRole = '
   return `Ohvara: ${inviter} invited you to join Ohvara ${roleLine(role, team)}. Create your account: ${shortLink} (expires in 7 days). Reply STOP to opt out.`
 }
 
-export function emailContent(inviter: string, link: string, appUrl?: string, role: InviteRole = 'agent', team = false) {
+export const OPEN_LINE = 'Licensed or not yet, you get a page that shows what’s next, one step at a time.'
+export function emailContent(inviter: string, link: string, appUrl?: string, role: InviteRole = 'agent', team = false, open = false) {
   const who = escapeHtml(inviter)
   const href = escapeHtml(link)
-  const invitedLine = `${who} invited you to join Ohvara ${roleLine(role, team)}.`
+  const line = (name: string) => (open ? `${name} invited you to join their team on Ohvara. ${OPEN_LINE}` : `${name} invited you to join Ohvara ${roleLine(role, team)}.`)
+  const invitedLine = line(who)
   const logoUrl = `${(appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')}/email/ohvara-logo-email.png`
   const font = "font-family:'Segoe UI',Helvetica,Arial,sans-serif;"
   return {
@@ -168,7 +172,7 @@ export function emailContent(inviter: string, link: string, appUrl?: string, rol
       `</td></tr></table>` +
       `<div style="${font}font-size:12px;color:#8A94A6;text-align:center;margin-top:18px">Sent by Ohvara · Questions? <a href="mailto:support@ohvara.com" style="color:#8A94A6">support@ohvara.com</a></div>` +
       `</td></tr></table></body></html>`,
-    text: `${inviter} invited you to join Ohvara ${roleLine(role, team)}.
+    text: `${line(inviter)}
 
 Create your account: ${link}
 
@@ -180,11 +184,14 @@ Questions? support@ohvara.com`,
   }
 }
 
-async function deliver(deps: Deps, channel: Channel, to: string, inviter: string, link: string, appUrl: string, role: InviteRole, shortLink: string, team = false): Promise<boolean> {
+// Can't tell = the words it always had.
+const openTo = async (deps: Deps, teamId: string | null, by: string) => !!teamId && !!deps.openTo && await deps.openTo(teamId, by).catch(() => false)
+
+async function deliver(deps: Deps, channel: Channel, to: string, inviter: string, link: string, appUrl: string, role: InviteRole, shortLink: string, team = false, open = false): Promise<boolean> {
   const { env } = deps
   try {
     if (channel === 'email') {
-      const c = emailContent(inviter, link, appUrl, role, team)
+      const c = emailContent(inviter, link, appUrl, role, team, open)
       // No reply_to: the inviting agent's email is never exposed.
       const res = await deps.fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -297,7 +304,7 @@ export async function handle(deps: Deps, jwt: string, body: Record<string, unkno
   // Prompt 781 — /join?t=<token>; texts use the short /j/<token> (same page).
   const link = `${appUrl}/join?t=${token}`
   const shortLink = `${appUrl.replace(/^https?:\/\//, '')}/j/${token}`
-  const ok = await deliver(deps, channel, to, firstName(from.full_name), link, appUrl, role, shortLink, !!teamId)
+  const ok = await deliver(deps, channel, to, firstName(from.full_name), link, appUrl, role, shortLink, !!teamId, channel === 'email' && await openTo(deps, teamId, from.id))
   if (!ok) {
     // Never leave a live token that nobody received.
     await deps.deleteInvite(id)
@@ -347,7 +354,7 @@ export async function handleApplication(deps: Deps, caller: Caller, body: Record
     const appUrl = (deps.env.appUrl || 'https://portal.ohvara.com').replace(/\/$/, '')
     const link = `${appUrl}/join?t=${token}`
     const shortLink = `${appUrl.replace(/^https?:\/\//, '')}/j/${token}`
-    const ok = await deliver(deps, 'email', to, firstName(leader.full_name), link, appUrl, 'agent', shortLink, true)
+    const ok = await deliver(deps, 'email', to, firstName(leader.full_name), link, appUrl, 'agent', shortLink, true, await openTo(deps, app.team_id, leader.id))
     if (!ok) throw new Error('send failed')
   } catch (err) {
     if (inviteId) await deps.deleteInvite(inviteId)

@@ -3,7 +3,9 @@
 // Eterna, XCEL), then the person's own tap or file, then a leader, only by choice.
 // Pure: no React, no network, no AI. supabase/functions/_shared/own1245.js is a copy (npm run sync:athena; a test checks it).
 import { CHECKLIST, carrierNeeds, carriersMet, daysSince, dayDate, examDay, failedExam, isItemDone, shortDate, statesOf, stepIndex, withRules } from './tracker1223.js'
-import { withPaths } from './path1234.js'
+import { waitsOn, withPaths } from './path1234.js'
+import { contractState, contractsSigned } from './contracts1300.js'
+import { turnLines, waitingList, waitingWords } from './turns1300.js'
 import { addDays, clock, firstOf, inZone, localParts, quietNow, withCfg, withPrefs } from './athena1224.js'
 import { named } from './athenaWho1224.js'
 import { NOTE, BELL_LINK, countdowns, newsText } from './trackerNotes1233.js'
@@ -29,11 +31,11 @@ export const HOMES = {
   prints: ['tap', 'Did they get the fingerprints done?', 'They tap it the morning after.'],
   npn: ['auto', 'Is the NPN in?', 'Eterna fills it in. Until then they can type it.'],
   eterna: ['auto', 'Are they onboarded in Eterna?', 'Eterna says it. Sending the invite stays the leader’s own to-do on the person’s page.'],
-  carriers: ['auto', 'Any news on their carriers?', 'Eterna says it. A contract waiting for their signature is their tap.'],
+  carriers: ['auto', 'Any news on their carriers?', 'Eterna says it. A contract waiting for their signature is on top of their page, with “I signed it”.'],
   nocarriers: ['auto', 'Where are they with carriers?', 'Eterna says it. Until then they tap when they’ve signed.'],
   file: ['auto', 'Eterna and a leader disagree. Which is right?', 'Both show on the person’s page, with who said it and when. Nobody has to pick.'],
   orient: ['tap', 'Are they registered for orientation?', 'They pick the day.'],
-  mocks: ['tap', 'Did they pass all 8 mock calls?', 'They tap it.'],
+  mocks: ['drop', 'Did they pass all 8 mock calls?', 'The leader runs them, so it’s the leader’s turn then (lib/turns1300.js). The person isn’t asked (P1300).'],
   still: ['tap', 'Are they still in?', 'They’re asked about their next step instead. No answer = Gone quiet.'],
   training: ['drop', 'Who made it to training?', 'The leader runs it and can still tick names under Who came to training. Nobody is asked.'],
   luck: ['drop', 'Want a good-luck text to send?', 'Their own reminder goes out the day before.'],
@@ -61,17 +63,18 @@ const stuck = { id: 'stuck', label: 'Something’s in the way', words: 'What’s
 const isDone = (p, k) => !!p.done?.[k]
 // The steps a licensed person does themselves. The same order as the leader's list and the recruit's portal (CHECKLIST), and
 // each from the same step on: src/p1276.test.js fails when they disagree. key = what is saved as done. when = not before that.
+// P1300: eterna = only for a team that has Eterna. What waits for a carrier is passed over, like on the portal (waitsOn).
 const ACADEMY = { link: 'https://academy.eternaops.com', linkWord: 'the Academy' }
 export const LICENSED = [
-  { key: 'contracts', from: 'contracting', text: 'Sign your carrier contracts', ask: 'Did you sign your carrier contracts?', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Check your spam folder too.', yes: 'I signed them all', met: (p, r) => carriersMet(p, r) },
-  { key: 'expectations', from: 'academy', text: 'Sign the expectations', ask: 'Did you sign the expectations?', does: 'What we expect, and what you can expect from us. It’s in the Academy, after the lessons.', yes: 'I signed it', ...ACADEMY },
-  { key: 'carrier_proof', from: 'academy', text: 'Show proof of your carrier contracts', ask: 'Did you upload proof of your carrier contracts?', does: 'Upload it in the Academy. It asks for this before the exam.', yes: 'I sent it', ...ACADEMY },
-  { key: 'academy_exam', from: 'academy', text: 'Pass the Academy exam', ask: 'Did you pass the Academy exam?', does: 'It comes after every lesson. You need 80% or better.', yes: 'I passed', file: 'Academy certificate', ...ACADEMY },
-  { key: 'crm', from: 'signoff', text: 'Get Dialpad', ask: 'Do you have Dialpad?', does: 'Your phone line. Ask for it with your Eterna sign-in.', yes: 'I have it', link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
-  { key: 'orientation', from: 'signoff', when: p => !!isItemDone(p, 'upline'), text: 'Sign up for orientation', ask: 'Did you sign up for orientation?', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', date: 'orientation', link: 'https://signoff.eternaops.com/orientation', linkWord: 'the sign-up form' },
+  { key: 'contracts', from: 'contracting', text: 'Sign your carrier contracts', ask: 'Did you sign your carrier contracts?', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Check your spam folder too.', yes: 'I signed them all', met: (p, r) => contractsSigned(p, r), wait: (p, r) => contractState(p, r) === 'soon' },
+  { key: 'prework', from: 'academy', text: 'Do the Academy lessons', ask: 'Did you finish the Academy lessons?', does: 'Eterna’s online lessons. The expectations and the exam come right after them.', yes: 'I finished them', eterna: true, ...ACADEMY },
+  { key: 'expectations', from: 'academy', text: 'Sign the expectations', ask: 'Did you sign the expectations?', does: 'What we expect, and what you can expect from us. It’s in the Academy, after the lessons.', yes: 'I signed it', eterna: true, ...ACADEMY },
+  { key: 'carrier_proof', from: 'academy', text: 'Show proof of your carrier contracts', ask: 'Did you upload proof of your carrier contracts?', does: 'Upload it in the Academy. It asks for this before the exam.', yes: 'I sent it', eterna: true, wait: (p, r) => !!waitsOn(p, { key: 'carrier_proof' }, r), ...ACADEMY },
+  { key: 'academy_exam', from: 'academy', text: 'Pass the Academy exam', ask: 'Did you pass the Academy exam?', does: 'It comes after every lesson. You need 80% or better.', yes: 'I passed', file: 'Academy certificate', eterna: true, wait: (p, r) => !!waitsOn(p, { key: 'academy' }, r), ...ACADEMY },
+  { key: 'crm', from: 'signoff', text: 'Get Dialpad', ask: 'Do you have Dialpad?', does: 'Your phone line. Ask for it with your Eterna sign-in.', yes: 'I have it', eterna: true, link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
+  { key: 'orientation', from: 'signoff', when: p => !!isItemDone(p, 'upline'), text: 'Sign up for orientation', ask: 'Did you sign up for orientation?', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', date: 'orientation', eterna: true, link: 'https://signoff.eternaops.com/orientation', linkWord: 'the sign-up form' },
   { key: 'states', from: 'signoff', text: 'Get your states', ask: 'Did you buy your states?', does: r => `${r.states_now} to start, ${r.states_later} within 30 days. More states means more people you can help.`, yes: 'I bought them', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing', met: (p, r) => statesOf(p, r).done },
-  { key: 'state_proof', from: 'signoff', text: 'Send your state receipt', ask: 'Did you send your state receipt?', does: 'Add the NIPR receipt here, and send it on the form.', yes: 'I sent it', file: 'NIPR receipt', link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form' },
-  { key: 'mocks', from: 'signoff', text: 'Pass your 8 practice calls', ask: 'Did you pass all 8 practice calls?', does: 'Practice until it feels easy.', yes: 'All 8' },
+  { key: 'state_proof', from: 'signoff', text: 'Send your state receipt', ask: 'Did you send your state receipt?', does: 'Add the NIPR receipt here, and send it on the form.', yes: 'I sent it', file: 'NIPR receipt', eterna: true, link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form' },
 ]
 // The one thing next for somebody licensed, or null: done, or it's the leader's or Eterna's turn. What belongs to a step they
 // already left counts as done, like on the leader's list.
@@ -80,8 +83,9 @@ export function nextStepOf(p, rules) {
   const r = withRules(rules); const at = stepIndex(p.step)
   if (p.out || p.leader || p.step === 'selling' || at < stepIndex('contracting')) return null
   // Contracts signed: the Academy is next, also while no leader has tapped "Move to Academy" yet. Their states used to come here.
-  const upTo = p.step === 'contracting' && (isDone(p, 'contracts') || carriersMet(p, r)) ? stepIndex('academy') : at
-  const i = LICENSED.find(x => stepIndex(x.from) <= upTo && !left(p, x) && !isItemDone(p, x.key) && !x.met?.(p, r) && (!x.when || x.when(p)))
+  // P1300: also while a carrier takes its weeks: only what they have to sign keeps them here.
+  const upTo = p.step === 'contracting' && (contractsSigned(p, r) || contractState(p, r) === 'soon') ? stepIndex('academy') : at
+  const i = LICENSED.find(x => stepIndex(x.from) <= upTo && !left(p, x) && !(x.eterna && r.eterna === false) && !(x.key !== 'contracts' && isItemDone(p, x.key)) && !x.met?.(p, r) && !x.wait?.(p, r) && (!x.when || x.when(p)))
   return i ? { ...i, does: typeof i.does === 'function' ? i.does(r) : i.does } : null
 }
 // ── One reminder about states (P1276): 10 to start, 15 within 30 days ──
@@ -138,12 +142,12 @@ function asksIn(p, rules, cfg, now, tz) {
     }
   }
   if (p.step === 'signoff') {
-    const next = nextStepOf(p, r)?.key // orientation waits for the leader's form, and practice calls for what comes before them
-    if (!d.orientation_at && !isDone(p, 'orientation') && isItemDone(p, 'upline') && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'Did you sign up for orientation? It closes Monday at 9 AM ET.', 'orientation', { dates: { orientation_at: null } }, [pick('yes', 'Pick the day', 'orientation', { ahead: true }), later('Not yet', 1), stuck])
-    else if (d.orientation_at && since(d.orientation_at) > 0 && next === 'mocks') add(6, `mocks:${d.orientation_at}`, 'Did you pass all 8 practice calls?', 'the practice calls', { done: ['mocks'] }, [say('yes', 'All 8', [{ done: 'mocks' }]), later('Not yet', 2), stuck])
+    if (r.eterna !== false && !d.orientation_at && !isDone(p, 'orientation') && isItemDone(p, 'upline') // it waits for the leader's form
+      && (L.dow === 0 || L.dow >= c.orientation_from)) add(3, `orient:${addDays(L.day, L.dow === 0 ? 0 : 7 - L.dow)}`, 'Did you sign up for orientation? It closes Monday at 9 AM ET.', 'orientation', { dates: { orientation_at: null } }, [pick('yes', 'Pick the day', 'orientation', { ahead: true }), later('Not yet', 1), stuck])
   }
-  // Eterna says a contract waits for their own signature: the only carrier news that's theirs to give.
-  if (stepIndex(p.step) >= stepIndex('contracting')) for (const x of p.carriers || []) if (x.status === 'Sent to Producer' && since(x.at) >= 2) add(4, `carriers:${x.name}:${x.at}`, `Did you sign your ${x.name} contract?`, `the ${x.name} contract`, { carrier: { name: x.name, status: x.status } }, [say('yes', 'I signed it', [{ carrier: { name: x.name, status: 'Sent to Carrier' } }]), later('Not yet', 2), stuck])
+  // Eterna says a contract waits for their own signature: the only carrier news that's theirs to give. P1300: what they say is kept next
+  // to Eterna's word, never in its place. Somebody who signed up since then (p.flow) has it on top of their page and gets one email about all of them.
+  if (stepIndex(p.step) >= stepIndex('contracting') && !p.flow) for (const x of p.carriers || []) if (x.status === 'Sent to Producer' && since(x.at) >= 2 && !x.signed) add(4, `carriers:${x.name}:${x.at}`, `Did you sign your ${x.name} contract?`, `the ${x.name} contract`, { carrier: { name: x.name, status: x.status } }, [say('yes', 'I signed it', [{ carrier: { name: x.name, signed: true } }]), later('Not yet', 2), stuck])
   // Nothing else, and nobody has said a word in a week: their next step, once a week.
   if (!out.length) {
     const seen = since(on(p.confirmed_at || p.step_at)); const i = nextStepOf(p, r)
@@ -162,7 +166,7 @@ export function stillOwn(ask, p) {
   if (!p || p.out || (f.step && p.step !== f.step)) return false
   if (Object.entries(f.dates || {}).some(([k, v]) => (p.dates?.[k] ?? null) !== v)) return false
   if ((f.done || []).some(k => isDone(p, k)) || (f.npn && p.npn) || ('blocker' in f && p.blocker?.note !== f.blocker)) return false
-  return !f.carrier || (p.carriers || []).some(c => c.name === f.carrier.name && c.status === f.carrier.status)
+  return !f.carrier || (p.carriers || []).some(c => c.name === f.carrier.name && c.status === f.carrier.status && !c.signed)
 }
 
 // ── Gone quiet ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -217,6 +221,9 @@ export const tellWords = (ask, n) => ({ title: ask.text, detail: NUDGE[Math.min(
 
 // ── A Team Leader's one message a day ──────────────────────────────────────────────────────────────────────────────
 // News, never a question. Who has newly gone quiet first, then what changed since the last one. Nothing new = nothing sent.
+// P1300: it also says who still waits for them. The moment it became their turn rang once already, so here it's said the day after and
+// once more on day 3, and at the end of any other message. own.turns = [{ person_id, leader_id, name, turns: [...] }] (lib/turns1300.js).
+const STILL = [1, 3]
 // → posts for team_tracker_post(), at most one note each.
 export function leaderDay(t, own, now = new Date()) {
   const c = withCfg(t.cfg); const people = named(t.people, t.leaders, c).map(p => ({ ...p, done: { ...(own.done?.[p.id] || null), ...p.done } })); const byId = new Map(people.map(p => [p.id, p])); const posts = []
@@ -225,6 +232,9 @@ export function leaderDay(t, own, now = new Date()) {
     if (quietNow(prefs, now, l.tz) || !prefs.days.includes(L.dow) || L.hour < prefs.hour || l.checked_on === L.day) continue
     const post = { leader_id: l.id, checked: L.day, asks: [], notes: [] }; posts.push(post)
     const keys = []; const lines = []; const from = new Map()
+    const wait = turnLines((own.turns || []).filter(r => r.leader_id === l.id && !byId.get(r.person_id)?.out), t.rules)
+    const due = wait.filter(w => w.all.some(x => STILL.some(n => gap(localParts(new Date(x.since), l.tz).day, L.day) >= n && !told[`turn:${w.person_id}:${x.key}:${String(x.since).slice(0, 10)}:${n}`])))
+    for (const w of wait) for (const x of w.all) for (const n of STILL) { const key = `turn:${w.person_id}:${x.key}:${String(x.since).slice(0, 10)}:${n}`; if (gap(localParts(new Date(x.since), l.tz).day, L.day) >= n && !told[key]) keys.push(key) }
     const quiet = people.filter(p => !p.out && !p.leader).map(p => ({ p, q: quietOf(p, own.people?.[p.id], t.rules, now) })).filter(x => x.q)
     const fresh = quiet.filter(x => !told[`gone:${x.p.id}:${x.q.since}`])
     for (const x of fresh) keys.push(`gone:${x.p.id}:${x.q.since}`)
@@ -237,11 +247,14 @@ export function leaderDay(t, own, now = new Date()) {
       const x = newsText(n, byId.get(n.person_id)); if (x && !mute.has(x.type)) lines.push({ ...x, id: n.person_id, rank: x.type === NOTE.exam ? 0 : 1 })
     }
     for (const x of people.filter(x => !x.out).flatMap(x => countdowns(x, t.rules, now, l.tz))) if (!told[x.key]) { keys.push(x.key); if (!mute.has(x.type)) lines.push({ ...x, id: x.person_id, rank: x.today ? 0 : 2 }) }
-    if (!prefs.on || !keys.length || (!fresh.length && !lines.length)) continue
+    if (!prefs.on || !keys.length || (!fresh.length && !lines.length && !due.length)) continue
     const say = [...new Set(lines.sort((a, b) => a.rank - b.rank).map(x => x.text))]
     const who = fresh.map(x => x.p.call || firstOf(x.p.name))
-    const title = fresh.length ? `${fresh.length === 1 ? `${who[0]} has` : `${fresh.length} people have`} gone quiet` : say.length === 1 ? say[0] : `${say.length} updates on your team`
-    const detail = fresh.length ? [fresh.length > 1 ? `${some(who, 4)}.` : null, say.length ? `Also: ${some(say, 2)}.` : 'Nothing you have to do.'].filter(Boolean).join(' ') : say.length === 1 ? 'Nothing you have to do.' : `${some(say, 3)}.`
+    const gone = fresh.length ? `${fresh.length === 1 ? `${who[0]} has` : `${fresh.length} people have`} gone quiet` : null
+    const still = wait.length ? due.length ? null : `Still waiting for you: ${waitingList(wait)}.` : 'Nothing you have to do.'
+    const title = due.length ? waitingWords(wait) : gone || (say.length === 1 ? say[0] : `${say.length} updates on your team`)
+    const detail = due.length ? [`${some(wait.map(w => w.top.text), 2)}.`, gone && `${gone}.`, say.length ? `Also: ${some(say, 2)}.` : null].filter(Boolean).join(' ')
+      : fresh.length ? [fresh.length > 1 ? `${some(who, 4)}.` : null, say.length ? `Also: ${some(say, 2)}.` : still, say.length && wait.length ? still : null].filter(Boolean).join(' ') : say.length === 1 ? still : [`${some(say, 3)}.`, wait.length ? still : null].filter(Boolean).join(' ')
     post.notes.push({ type: NOTE.day, title, detail, link: BELL_LINK, key: `day:${L.day}`, keys: keys.slice(0, 200), push: true })
   }
   return posts

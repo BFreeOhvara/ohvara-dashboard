@@ -167,14 +167,17 @@ test('P1278 claim: a yes joins the team as before; "Not yet" is a recruit, never
   assert.deepEqual([y.s.created[0].role, y.s.put, y.s.rpc], [undefined, ['U1:saint-imperial'], ['licensed_joined:U1']])
   const order: string[] = []
   const n = fake(on)
-  const { savePhone, markConfirmPending } = n.d, rpc = n.d.licensed.rpc
+  const { savePhone, markConfirmPending, sendConfirm } = n.d, rpc = n.d.licensed.rpc
+  n.d.sendConfirm = async (i, e) => { order.push('email'); return await sendConfirm(i, e) }
   n.d.savePhone = async (i, p) => { order.push('phone'); await savePhone(i, p) }
   n.d.markConfirmPending = async i => { order.push('unconfirmed'); await markConfirmPending(i) }
   n.d.licensed.rpc = async (f, a) => { order.push(f); return await rpc(f, a) }
   const no = await handleLink(n.d, 'claim', 'saint-imperial', { ...good, licensed: false }, '1.2.3.4', '')
   assert.deepEqual(no, yes, 'the same answer either way')
   assert.deepEqual([n.s.pending[0].licensed, n.s.pending[0].role, n.s.created[0].role, n.s.created[0].app_metadata, n.s.put], [false, 'agent', 'recruit', { role: 'recruit' }, []])
-  assert.deepEqual(order, ['phone', 'unconfirmed', 'licensed_place'])
+  assert.deepEqual(order, ['phone', 'unconfirmed', 'licensed_place', 'email'], 'P1300: the email goes last, when their page is there, so it can say so')
+  const down = fake(on); down.d.markConfirmPending = async () => { throw new Error('down') }
+  await handleLink(down.d, 'claim', 'saint-imperial', { ...good, licensed: false }, '1.2.3.4', ''); assert.deepEqual([down.s.confirms, down.s.rpc], [[], ['licensed_place:U1']], 'trouble with the mark: no email, and they still get their page')
 })
 test('P1278 claim: an old page joins nobody until they answer; off is like before; a changed page is refused', async () => {
   const old = fake(on)

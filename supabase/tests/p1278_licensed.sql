@@ -151,7 +151,7 @@ select is((select p.step || ' ' || (p.handler = pg_temp.u('a2')) || ' ' || p.ema
           'studying true p1278_f1@example.com true Freda (their page) true true true', 'Studying, with the leader who invited them, on their own sign-in');
 select is(pg_temp.said((pg_temp.row_('f1')).id), 'Freda (their page): Joined from an invite. Not licensed yet.', 'the history says it once');
 select ok(not exists (select 1 from public.agent_team_members where agent_id = pg_temp.u('f1')) and not exists (select 1 from public.agency_sponsorships where agent_id = pg_temp.u('f1')) and not exists (select 1 from public.dialer_subscriptions where agent_id = pg_temp.u('f1')), 'not on the team yet, so nobody pays for them');
-select is(pg_temp.bells('a1', 'Freda'), 'team_new: Freda New joined your team | Not licensed yet. They have their recruit portal, at Studying.', 'one quiet line for the owner');
+select is(pg_temp.bells('a1', 'Freda'), 'team_new: Freda New joined your team | Not licensed yet. They have their page, at Studying. Nothing for you to do yet.', 'one quiet line for the owner');
 select is(pg_temp.bells('a2', 'Freda'), pg_temp.bells('a1', 'Freda'), 'and for the leader who invited them');
 select ok(not exists (select 1 from public.notification_pushes q join public.notifications n on n.id = q.notification_id where n.type = 'team_new'), 'no push');
 select is(pg_temp.home('f1') -> 'name', '"Freda New"'::jsonb, 'it opens, first try');
@@ -236,14 +236,14 @@ select pg_temp.join_('i1', 'Lia Licensed', true, '1', 'a2', '01', em => 'lia@exa
 select public.agent_team_put(pg_temp.u('i1'), pg_temp.t(), 'invite', pg_temp.u('a2')), public.agent_team_put(pg_temp.u('i2'), pg_temp.t(), 'invite', pg_temp.u('a2')), public.licensed_joined(pg_temp.u('i1')), public.licensed_joined(pg_temp.u('i2'));
 select is((select string_agg(p.name || ' ' || p.step || ' ' || (p.agent_id is not null), ', ' order by p.name) from public.team_people p where p.name in ('Lia Licensed', 'Nico New')), 'Lia Licensed contracting true, Nico New contracting true', 'they start at Contracting, on the row they had');
 select matches(pg_temp.said(pg_temp.p('08')), 'Lia \(their page\): Joined from an invite\. Said they’re licensed\.$', 'the history says who said it');
-select is(pg_temp.bells('a1', 'Nico'), 'team_new: Nico New joined your team | They said they’re licensed.', 'one quiet line');
+select is(pg_temp.bells('a1', 'Nico'), 'team_new: Nico New joined your team | They said they’re licensed. They have their page. Nothing for you to do yet.', 'one quiet line');
 select pg_temp.be('a1');
 select ok((select (x -> 'licensed' ->> 'said')::boolean from jsonb_array_elements(public.team_tracker() -> 'people') x where x ->> 'name' = 'Nico New'), 'the leader''s list carries it');
 select ok((select not (x -> 'licensed' ->> 'said')::boolean from jsonb_array_elements(public.team_tracker() -> 'people') x where x ->> 'name' = 'Mia Email'), 'and "not yet" too');
 select ok((select x -> 'licensed' = '{}'::jsonb from jsonb_array_elements(public.team_tracker() -> 'people') x where x ->> 'name' = 'Dora Daughter'), 'nothing for somebody who never answered');
 select pg_temp.owner();
 select pg_temp.join_('i3', 'Tim Teamlink', true, '1', 'a1', null, '11'); select public.team_link_joined(pg_temp.u('i3'), pg_temp.t()), public.licensed_joined(pg_temp.u('i3'));
-select is(pg_temp.bells('a1', 'Tim'), 'team_link_joined: New agent joined Crew: Tim Teamlink | Tim Teamlink made their account from your team sign-up link. They said they’re licensed.', 'a team link says it in the bell it always had, and not twice');
+select is(pg_temp.bells('a1', 'Tim'), 'team_link_joined: New agent joined Crew: Tim Teamlink | Tim Teamlink made their account from your team sign-up link. They said they’re licensed. They have their page. Nothing for you to do yet.', 'a team link says it in the bell it always had, and not twice');
 
 -- ── j. the call from the short page ──────────────────────────────────────────────────────────────
 create or replace function public.agent_team_ours() returns uuid language sql stable security definer set search_path = public as $$ select 'c1278000-0000-4000-8000-000000000001'::uuid $$;
@@ -309,7 +309,7 @@ create temp table l1 as select public.licensed_not_yet(pg_temp.u('i2')) r;
 select is((select r ->> 'at' from l1) || ' ' || pg_temp.role('i2') || ' ' || pg_temp.ans('i2') || ' ' || (pg_temp.row_('i2')).step || ' ' || pg_temp.rows('Nico New'), 'placed recruit/recruit false settings studying 1', 'the recruit portal, on the same row');
 select ok(not exists (select 1 from auth.sessions where user_id = pg_temp.u('i2')) and not exists (select 1 from public.agent_team_members where agent_id = pg_temp.u('i2')), 'signed out of the agent portal, and off the team');
 select is(pg_temp.bells('i2', 'off the team'), '', 'nobody took them off, so they don''t hear that');
-select is(pg_temp.bells('a2', 'Nico New isn'), 'team_new: Nico New isn’t licensed yet | Not licensed yet. They have their recruit portal, at Studying.', 'their leader knows');
+select is(pg_temp.bells('a2', 'Nico New isn'), 'team_new: Nico New isn’t licensed yet | Not licensed yet. They have their page, at Studying. Nothing for you to do yet.', 'their leader knows');
 select ok(pg_temp.said((pg_temp.row_('i2')).id) like '%Said they aren’t licensed yet, from their settings.', 'and it''s in the history');
 select is(pg_temp.home('i2') ->> 'name', 'Nico New', 'it opens');
 select pg_temp.agent('d1', 'Wes Worked', '1', 'a1'), pg_temp.agent('d2', 'Lena Late', '1', 'a1'), pg_temp.agent('d3', 'Bill Billed', '1', 'a1'), pg_temp.agent('d4', 'Ned Noteam'), pg_temp.agent('d5', 'Ada Asked', '1', 'a1'), pg_temp.agent('d6', 'Nel Never', '1', 'a1'), pg_temp.agent('d7', 'Sam Sale', '1', 'a1');

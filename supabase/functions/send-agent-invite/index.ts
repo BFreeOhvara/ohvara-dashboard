@@ -121,6 +121,12 @@ const deps: Deps = {
     const { error } = await db.from('team_applications').update(row).eq('id', id)
     if (error) console.error('[send-agent-invite] application update failed:', error.message)
   },
+  // P1300: a team that asks "Are you licensed?" takes both, and both get their page.
+  async openTo(teamId, by) {
+    const { data, error } = await db.rpc('licensed_ask_on', { p_team: teamId, p_by: by })
+    if (error) { console.error('licensed_ask_on failed:', error.code ?? error.message); return false }
+    return data === true
+  },
   async teamLeader(teamId) {
     const { data: t, error } = await db.from('agent_teams').select('leader_id').eq('id', teamId).eq('active', true).maybeSingle()
     if (error) throw error

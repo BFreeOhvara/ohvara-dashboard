@@ -15,7 +15,9 @@ export type Deps = {
   bookToken?: (email: string) => Promise<{ token?: string; booked?: boolean; at?: string } | null>
   // P1225: a Team Leader's own link (saintimperialgroup.com/join/nate, migration 357). null / link: false = not a live link.
   linkView?: (slug: string) => Promise<{ ok: boolean; name?: string; first?: string; team?: string }>
-  linkApply?: (slug: string, a: App, courseStart: string | null) => Promise<{ ok: boolean; link?: boolean; first?: string }>
+  // P1300: page = screen (raw opens it right here) · mail (it's on its way) · account (they have a sign-in) · check (their leader looks first) · none
+  linkApply?: (slug: string, a: App, courseStart: string | null, screen: boolean) => Promise<{ ok: boolean; link?: boolean; first?: string; page?: string; raw?: string }>
+  portal?: string
   log: (m: string) => void
 }
 export const STATES = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '))
@@ -90,8 +92,12 @@ export async function handle(deps: Deps, body: Record<string, unknown>, ip: stri
     if (await deps.overLimit('team-apply-link-ip', ip, 40, 3600) || await deps.overLimit('team-apply-link-slug', slug, 100, 86400)) {
       return { status: 429, body: { error: 'Too many sign-ups at once. Wait a few minutes and try again.' } }
     }
-    const r = await deps.linkApply(slug, app, app.licensed ? null : dayOf(body.course_start))
-    if (r.ok) return { status: 200, body: { ok: true, invited: r.first ?? true } }
+    // P1300: their page opens right here. Somebody filling in form after form doesn't get page after page on the screen: from the
+    // same place, ten an hour. After that (a room full of people signing up together) each one's page comes by email.
+    const screen = !(await deps.overLimit('team-apply-page-ip', ip, 10, 3600))
+    const r = await deps.linkApply(slug, app, app.licensed ? null : dayOf(body.course_start), screen)
+    // What's on the screen never says whether we knew that email: only a page that was made just now opens, and everybody else reads the same line.
+    if (r.ok) return { status: 200, body: { ok: true, invited: r.first ?? true, ...(r.page === 'screen' && /^[0-9a-f]{64}$/.test(r.raw ?? '') && deps.portal ? { go: `${deps.portal}/path#${r.raw}` } : r.page ? { mailed: true } : null) } }
   }
   if (await deps.overLimit('team-apply-ip', ip, 5, 3600)) return { status: 200, body: { ok: true } }
   if (await deps.overLimit('team-apply-email', app.email, 3, 86400)) return { status: 200, body: { ok: true } }

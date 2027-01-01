@@ -3,6 +3,8 @@
 // course chapters (XCEL, 12 + the course exam) and works out the one next step, the countdown and who is stuck.
 // Sources: Nate's rules (win), then Quincy's flow. Every limit is a setting (PATH_RULES).
 import { CHECKLIST, checklist, daysSince, dayDate, examDay, failedExam, isItemDone, statesOf, stepIndex, toDate } from './tracker1223.js'
+import { anyReady, contractState, contractsSigned, inEterna } from './contracts1300.js'
+import { needsFor } from './need1300.js'
 import { US_STATES } from './usStates.js'
 import { STATES } from './states1234.js'
 
@@ -141,6 +143,7 @@ export function dayTime(v) {
 // who: 'you' taps it done, 'leader' is the leader's part. up = they can add a file. tk = the Tracker's own checklist item it
 // settles, in the same order as there (CHECKLIST; src/p1276.test.js). daily, side and optional never hold up the step after them:
 // daily = goes on for weeks · side = a leader's form that has to be in before the end · optional = never asked for twice.
+// P1300: need = what the team fills in once (need1300.js) · eterna = only for a team that has Eterna (rules.eterna === false hides it).
 export const STAGES = [
   ['start', 'Get set'], ['course', 'The course'], ['test', 'The state test'], ['license', 'Your license'],
   ['join', 'Join the team'], ['train', 'Training'], ['calls', 'Taking calls'],
@@ -148,8 +151,8 @@ export const STAGES = [
 export const PATH = [
   { key: 'info', stage: 'start', label: 'Your info', does: 'Fill it in once. We use it for the rest.', button: 'Add my info' },
   { key: 'new_email', stage: 'start', label: 'A new email just for insurance', does: 'Something like your.name.vtr@gmail.com', button: 'Add my new email' },
-  { key: 'course_start', tk: 'course_start', stage: 'start', label: 'Start the course', does: 'We send you the link. It can take 15 minutes to show up.', button: 'I started the course' },
-  { key: 'chapters', stage: 'course', label: '12 chapters', does: 'One a day. Tap each one when you finish it.' },
+  { key: 'course_start', tk: 'course_start', stage: 'start', label: 'Start the course', does: 'It’s online, at XCEL.', button: 'I started the course', need: 'course_start' },
+  { key: 'chapters', stage: 'course', label: '12 chapters', does: 'One a day. Today asks how each one went.' },
   { key: 'course_exam', stage: 'course', label: 'Course exam and certificate', does: 'Save the certificate. You can add it here.', button: 'I passed the course exam', up: 'Certificate' },
   { key: 'exam_booked', tk: 'exam_booked', stage: 'test', label: 'Book your state test', does: 'Book it by the end of week 2. That’s the team rule.', button: 'I booked my test', date: true, up: 'Test confirmation' },
   { key: 'fingerprints_booked', tk: 'fingerprints_booked', stage: 'test', label: 'Book fingerprints', does: 'The same day as your test, if you can.', button: 'I booked them', date: true, when: 'fingerprints' },
@@ -161,24 +164,25 @@ export const PATH = [
   { key: 'aml', stage: 'license', label: 'AML training', does: 'A short online class every agent takes.', button: 'I finished it', up: 'AML certificate', link: 'https://aml.surancebay.com/', linkWord: 'SuranceBay' },
   { key: 'profile', stage: 'join', label: 'Finish your profile', does: 'Address, past carriers and when you can start.', button: 'Finish my profile' },
   { key: 'before', stage: 'join', label: 'Your last agency', does: 'So we know which carriers you already have.', button: 'Answer it', when: 'licensed' },
-  { key: 'groups', stage: 'join', label: 'Join Discord and WhatsApp', does: 'Where the team talks every day.', button: 'I joined both' },
+  { key: 'groups', stage: 'join', label: 'Join Discord and WhatsApp', does: 'Where the team talks every day.', button: 'I joined both', need: 'groups' },
   { key: 'eterna', tk: 'eterna', stage: 'join', label: 'We start your carrier contracts', does: 'Eterna is the company that holds them.', who: 'leader' },
-  { key: 'vtr', tk: 'vtr', stage: 'join', label: 'We register you with VTR', does: 'VTR is our bigger team.', who: 'leader', side: true },
+  { key: 'vtr', tk: 'vtr', stage: 'join', label: 'We register you with VTR', does: 'VTR is our bigger team.', who: 'leader', side: true, eterna: true },
   { key: 'contracts', stage: 'join', label: 'Sign your carrier contracts', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Your Social Security number and bank info go there, never here.', button: 'I signed them all' },
   { key: 'old_contracts', stage: 'join', label: 'End your old contracts', does: 'You have 30 days to end them and send the proof.', button: 'I ended them', when: 'past', link: 'https://signoff.eternaops.com/termination', linkWord: 'the form' },
-  { key: 'expectations', tk: 'expectations', stage: 'train', label: 'Sign the expectations', does: 'What we expect, and what you can expect from us. It’s in the Academy, after the lessons.', button: 'I signed it', link: 'https://academy.eternaops.com', linkWord: 'the Academy' },
-  { key: 'carrier_proof', tk: 'carrier_proof', stage: 'train', label: 'Show proof of your carrier contracts', does: 'Upload it in the Academy. It asks for this before the exam.', button: 'I sent it', link: 'https://academy.eternaops.com', linkWord: 'the Academy' },
-  { key: 'academy', tk: 'academy_exam', stage: 'train', label: 'Pass the Academy exam, 80% or better', does: 'It comes after every lesson. Save the certificate and add it here.', button: 'I passed', up: 'Academy certificate', link: 'https://academy.eternaops.com', linkWord: 'the Academy' },
-  { key: 'roleplay', tk: 'roleplay', stage: 'train', label: 'Daily live training and roleplay', does: 'Monday to Friday, with the agents taking calls now.', who: 'leader', daily: true },
-  { key: 'dialpad', tk: 'crm', stage: 'train', label: 'Get Dialpad', does: 'Your phone line. Ask for it with your Eterna sign-in.', button: 'I have it', book: { link: 'https://portal.goeterna.com/home', word: 'Ask for Dialpad' } },
-  { key: 'upline', tk: 'upline', stage: 'train', label: 'Your leader sends Eterna your form', does: 'It goes in the day you pass the Academy exam, and it opens orientation for you.', who: 'leader' },
-  { key: 'orientation', tk: 'orientation', stage: 'train', label: 'New agent orientation', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', button: 'I’m signed up', date: true, session: 'orientation', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' } },
-  { key: 'states', stage: 'train', label: 'Get your states', does: 'More states means more people you can help.', button: 'I bought my states', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing' },
-  { key: 'state_proof', tk: 'state_proof', stage: 'train', label: 'Send your state proof', does: 'Your NIPR receipt.', button: 'I sent it', up: 'NIPR receipt', link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form' },
-  { key: 'mocks', tk: 'mocks', stage: 'train', label: 'Pass 8 practice calls', does: 'Practice until it feels easy.', who: 'leader' },
-  { key: 'recordings', stage: 'train', label: '6 practice recordings', does: 'Record yourself doing each one. Audio is fine.', recs: true },
-  { key: 'sign_off', or: 'signoff', stage: 'train', label: 'New Agent Sign Off', does: 'Add your 6 recordings to the form and pick one live session: Monday 9:30 AM or Friday 12 PM ET.', button: 'I’m signed up', date: true, session: 'signoff', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' } },
-  { key: 'headshot', stage: 'train', label: 'Send a headshot', does: 'A clear photo of your face. It never holds you up.', button: 'I sent it', optional: true },
+  { key: 'lessons', tk: 'prework', stage: 'train', label: 'Do the Academy lessons', does: 'Online lessons. The expectations and the exam come right after them.', button: 'I finished them', link: 'https://academy.eternaops.com', linkWord: 'the Academy', eterna: true },
+  { key: 'expectations', tk: 'expectations', stage: 'train', label: 'Sign the expectations', does: 'What we expect, and what you can expect from us. It’s in the Academy, after the lessons.', button: 'I signed it', link: 'https://academy.eternaops.com', linkWord: 'the Academy', eterna: true },
+  { key: 'carrier_proof', tk: 'carrier_proof', stage: 'train', label: 'Show proof of your carrier contracts', does: 'Upload it in the Academy. It asks for this before the exam.', button: 'I sent it', link: 'https://academy.eternaops.com', linkWord: 'the Academy', eterna: true },
+  { key: 'academy', tk: 'academy_exam', stage: 'train', label: 'Pass the Academy exam, 80% or better', does: 'It comes after every lesson. Save the certificate and add it here.', button: 'I passed', up: 'Academy certificate', link: 'https://academy.eternaops.com', linkWord: 'the Academy', eterna: true },
+  { key: 'roleplay', tk: 'roleplay', stage: 'train', label: 'Daily live training and roleplay', does: 'With the agents taking calls now.', who: 'leader', daily: true, need: 'roleplay' },
+  { key: 'dialpad', tk: 'crm', stage: 'train', label: 'Get Dialpad', does: 'Your phone line. Ask for it with your Eterna sign-in.', button: 'I have it', book: { link: 'https://portal.goeterna.com/home', word: 'Ask for Dialpad' }, eterna: true },
+  { key: 'upline', tk: 'upline', stage: 'train', label: 'Your leader sends Eterna your form', does: 'It goes in the day you pass the Academy exam, and it opens orientation for you.', who: 'leader', eterna: true },
+  { key: 'orientation', tk: 'orientation', stage: 'train', label: 'New agent orientation', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', button: 'I’m signed up', date: true, session: 'orientation', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' }, eterna: true },
+  { key: 'states', stage: 'train', label: 'Get your states', does: 'More states means more people you can help.', button: 'I bought my states', picks: true, link: 'https://licensing.eternaops.com/', linkWord: 'Licensing' },
+  { key: 'state_proof', tk: 'state_proof', stage: 'train', label: 'Send your state proof', does: 'The receipt you got when you bought your states.', button: 'I sent it', up: 'NIPR receipt', picks: true, link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form', eterna: true },
+  { key: 'mocks', tk: 'mocks', stage: 'train', label: 'Pass 8 practice calls', does: 'Practice until it feels easy.', who: 'leader', need: 'mocks' },
+  { key: 'recordings', stage: 'train', label: '6 practice recordings', does: 'Record yourself doing each one. Audio is fine.', recs: true, eterna: true },
+  { key: 'sign_off', or: 'signoff', stage: 'train', label: 'New Agent Sign Off', does: 'Add your 6 recordings to the form and pick one live session: Monday 9:30 AM or Friday 12 PM ET.', button: 'I’m signed up', date: true, session: 'signoff', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' }, eterna: true, need: 'sign_off' },
+  { key: 'headshot', stage: 'train', label: 'Send a headshot', does: 'A clear photo of your face. Add it here, or tap I sent it. It never holds you up.', button: 'I sent it', optional: true, up: 'Headshot', need: 'headshot' },
   { key: 'cleared', tk: 'cleared', stage: 'calls', label: 'Your leader clears you for calls', does: 'It’s the last one. Your agent portal opens after it.', who: 'leader' },
 ]
 const free = i => i.daily || i.side || i.optional
@@ -251,22 +255,41 @@ function stateStep(p, i) {
   if (x.fp?.need == null) return { label: 'Fingerprints, if you need them', does: 'Some states ask for them.', ask: `Ask ${lead} if ${name} needs them.`, skip: true }
   return { does: [x.fp.who ? `${x.fp.who} takes them.` : '', x.fp.when || 'The same day as your test, if you can.'].filter(Boolean).join(' '), code: x.fp.code || null, codeNote: x.fp.codeNote || null, ...(x.fp.link ? { book: { link: x.fp.link, word: x.fp.how ? 'See how' : 'Book it' } } : { ask: `Ask ${lead} where to book them.` }) }
 }
+// P1300: a step that waits for somebody else right now, in the words their page says. It's skipped until then, so training goes on
+// while the carriers take their weeks. has = is that other step done?
+export function waitsOn(p, i, rules, has = k => !!isItemDone(p, PATH.find(x => x.key === k)?.tk || k)) {
+  if (i.key === 'contracts') return contractState(p, rules) === 'soon' ? 'Nothing to sign yet. Each carrier shows up here when it’s ready for you.' : ''
+  if (i.key === 'carrier_proof') return anyReady(p, rules) ? '' : 'It opens when your first carrier says yes.'
+  if (i.key === 'academy') return has('carrier_proof') || anyReady(p, rules) ? '' : 'The Academy asks for proof of a carrier contract first.'
+  if (i.key === 'upline') return has('academy') ? '' : i.does
+  return i.closed && i.key === 'orientation' ? i.does : ''
+}
+const NO_SSN = 'Your Social Security number and bank info go there, never here.'
 export function pathItems(p, rules) {
-  const licensed = p.path === 'licensed', lead = p.leader || 'your leader'
+  const licensed = p.path === 'licensed', lead = p.leader || 'your leader', eterna = rules?.eterna !== false
   const done = p.done || {}, st = statesOf(p, rules)
-  const own = i => (i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off || !!isItemDone(p, 'signoff') : i.key === 'states' ? st.done
+  const own = i => (i.key === 'contracts' ? contractsSigned(p, rules) : i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off || !!isItemDone(p, 'signoff') : i.key === 'states' ? st.done
     : i.key === 'course_start' ? !!done.course_start : i.key === 'npn_issued' ? hasNpn(p) : [i.key, i.tk, i.or].some(k => k && isItemDone(p, k)))
   // What only this person can say about a step.
-  const words = i => (i.key === 'states' ? { label: `Get your first ${st.now} states`, does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`, ask: `Ask ${lead} which ones to get.` }
+  const words = i => (i.key === 'states' ? { label: `Get your first ${st.now} states`, does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`, from: st.from, ...(eterna ? null : { link: 'https://nipr.com', linkWord: 'NIPR' }) }
     : i.key === 'orientation' && !isItemDone(p, 'upline') ? { does: `${LEADER_FORM} ${i.does.replace('Sign up', 'Then sign up')}`, closed: true }
-      : i.key === 'headshot' ? { ask: `Ask ${lead} where to send it.` }
-        : i.key === 'npn_issued' && (licensed || askNpn(p)) ? { label: 'Add your NPN', does: 'It’s your agent number, on your license. We need it to start your contracts.' } : null)
-  const list = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['npn_issued', 'eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
-    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true))
+      : i.key === 'npn_issued' && licensed ? { label: 'Your license number and states', does: 'Your license number is called an NPN, and it’s on your license. We need it to start your contracts.', button: 'Add them', pair: true }
+        : i.key === 'npn_issued' && askNpn(p) ? { label: 'Add your NPN', does: 'It’s your agent number, on your license. We need it to start your contracts.' }
+          : i.key === 'contracts' ? inEterna(p) ? { list: true, button: null, does: `Each one comes by email, from Eterna or SureLC. Only you can sign it. ${NO_SSN}` } : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` }
+            : i.key === 'eterna' && !eterna ? { does: `${lead} sets them up. Then they come to you by email.` }
+              : i.key === 'old_contracts' && !eterna ? { link: null, linkWord: null }
+                : i.key === 'lessons' ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null)
+  const mine = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['npn_issued', 'eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
+    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true) && (eterna || !i.eterna))
     .map(i => {
-      const mail = i.key === 'new_email' && String(p.name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.')
-      return { ...i, ...(mail ? { does: `Something like ${mail}.vtr@gmail.com` } : null), ...words(i), ...stateStep(p, i), done: own(i) || settled(p, i) }
+      const mail = i.key === 'new_email' && insuranceMail(p.name), need = i.need ? needsFor(i.need, rules) : null
+      const x = { ...i, ...(mail ? { does: `Something like ${mail}` } : null), ...words(i), ...stateStep(p, i), done: own(i) || settled(p, i) }
+      return need ? { ...x, does: [x.does, need.say].filter(Boolean).join(' '), links: need.links, asks: need.asks } : x
     })
+  const has = k => { const i = mine.find(x => x.key === k); return !i || i.done }
+  const held = mine.map(i => { const w = i.done ? '' : waitsOn(p, i, rules, has); return w ? { ...i, waits: w, does: w, closed: true } : i })
+  // P1300: somebody who came with a license starts with its number and states, then where they were before. The rest is the same list.
+  const list = !licensed ? held : [...FIRST.map(k => held.find(i => i.key === k)).filter(Boolean).map(i => ({ ...i, stage: 'start' })), ...held.filter(i => !FIRST.includes(i.key)).map(i => (i.stage === 'license' ? { ...i, stage: 'join' } : i))]
   // The state's own order. first = apply for the license before the test. after = fingerprints wait for the test, or for the application.
   const move = (key, after, before = false) => { const i = list.findIndex(x => x.key === key), t = list.find(x => x.key === after); if (i < 0 || !t) return; const [x] = list.splice(i, 1); list.splice(list.indexOf(t) + (before ? 0 : 1), 0, { ...x, stage: before || after === 'license' ? t.stage : 'license' }) }
   const x = STATES[p.st]
@@ -274,12 +297,17 @@ export function pathItems(p, rules) {
   if (x?.fp?.after) move(PRINTS[0], x.fp.after === 'test' ? 'exam_passed' : 'license')
   return list
 }
+const FIRST = ['npn_issued', 'before', 'info', 'new_email']
+// "nora.walker.vtr@gmail.com": what the new insurance email could look like
+export const insuranceMail = name => { const n = String(name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.'); return n ? `${n}.vtr@gmail.com` : '' }
 export function pathView(p, rules) {
   const items = pathItems(p, rules)
   // A failed test: the retake is the next step, whatever else is open.
   const retake = failedExam(p)
   // The first open step that holds things up. A leader's side form comes up only when it's all that's left before they're cleared.
-  const must = items.findIndex(i => !i.done && !free(i)), side = items.findIndex(i => !i.done && i.side)
+  // What waits for a carrier is passed over, and comes up when there's nothing else to do (P1300).
+  const go = items.findIndex(i => !i.done && !free(i) && !i.waits), any = items.findIndex(i => !i.done && !free(i))
+  const must = go >= 0 && items[go].key !== 'cleared' ? go : any, side = items.findIndex(i => !i.done && i.side)
   const open = side >= 0 && (must < 0 || items[must].key === 'cleared') ? side : must
   const at = retake ? items.findIndex(i => i.key === 'exam_booked') : open // nothing left that counts = every step done, whatever goes on for weeks
   const name = stateName(p.st), wait = STATES[p.st]?.retake?.wait
@@ -287,7 +315,8 @@ export function pathView(p, rules) {
   const list = items.map((i, n) => ({ ...i, ...(retake && n === at ? next : null), state: i.done && !(retake && n === at) ? 'done' : n === at ? 'now' : 'later' }))
   const stages = STAGES.map(([key, label]) => {
     const own = list.filter(i => i.stage === key), count = own.filter(i => !free(i))
-    return { key, label, items: own, done: count.filter(i => i.state === 'done').length, of: count.length, state: own.some(i => i.state === 'now') ? 'now' : count.every(i => i.state === 'done') ? 'done' : 'later' }
+    const isNow = own.some(i => i.state === 'now'), going = !isNow && count.some(i => i.waits) && count.every(i => i.state === 'done' || i.waits) // going = only a carrier can finish it
+    return { key, label, items: own, done: count.filter(i => i.state === 'done').length, of: count.length, state: isNow ? 'now' : count.every(i => i.state === 'done') ? 'done' : going ? 'going' : 'later' }
   }).filter(s => s.items.length)
   // "Step 2 of 7": the stage they're in, never a count of every small thing.
   const n = stages.findIndex(s => s.state === 'now')
@@ -335,7 +364,7 @@ export const vtrRows = p => {
 }
 
 // ── Their last agency, for someone who already has a license ──
-export const FILE_KINDS = ['Certificate', 'Test confirmation', 'License receipt', 'NIPR receipt', 'E&O certificate', 'AML certificate', 'Academy certificate', 'Other']
+export const FILE_KINDS = ['Certificate', 'Test confirmation', 'License receipt', 'NIPR receipt', 'E&O certificate', 'AML certificate', 'Academy certificate', 'Headshot', 'Other']
 export const TERMINATION = 'https://signoff.eternaops.com/termination'
 export const RELEASE = [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Not sure']]
 export const releaseWord = b => ({ yes: 'Can get a release', no: 'Can’t get a release', unsure: 'Not sure about a release' }[b?.release] || '')
@@ -380,7 +409,7 @@ export function foldPath(p, d) {
   if (!d?.paths) return p
   const { own_done = null, ...x } = d.paths[p.id] || {}
   const all = { ...p, ...x, ...(own_done ? { done: { ...own_done, ...p.done } } : null), portal: !p.agent_id, ...(d.forms?.people?.[p.id] ? { forms: d.forms.people[p.id] } : null) } // P1239
-  return all.portal ? forState(all) : all
+  return all.portal || all.way ? forState(all) : all
 }
 export const withPaths = d => (d?.paths ? { ...d, people: (d.people || []).map(p => foldPath(p, d)) } : d)
 export const testCompany = st => STATES[st]?.test?.who || null
@@ -409,17 +438,19 @@ export const chapterRows = (course, now = new Date()) => chapterBlocks(course).m
 export const listItem = i => (i.tk ? CHECKLIST.find(x => x.key === i.tk) : null)
 // What's the leader's own to do on somebody's steps right now, in the leader's words, each with its form.
 export function forLeader(p, rules) {
-  const all = pathView(p, rules).stages.flatMap(s => s.items), npn = hasNpn(p)
-  return all.filter(i => i.who === 'leader' && !i.daily && !i.closed && (i.state === 'now' || (i.side && i.state !== 'done' && npn)))
+  // P1300: VTR's form is filled in from what they shared, so it waits for that and the license number.
+  const all = pathView(p, rules).stages.flatMap(s => s.items), ready = hasNpn(p) && all.some(i => i.key === 'info' && i.state === 'done')
+  return all.filter(i => i.who === 'leader' && !i.daily && !i.closed && !i.waits && (i.state === 'now' || (i.side && i.state !== 'done' && ready)))
     .map(i => { const t = listItem(i) || i; return { key: i.key, tk: i.tk || i.key, label: t.label, hint: t.hint || null, link: t.link || null, linkWord: t.linkWord || null } })
 }
 // What somebody still needs. One answer for the page and for Athena: with a portal of their own it's the portal's steps, in the
 // order they see them; without one it's the Tracker's list.
+// P1300: also for an agent who's on the way to the first sale: the same steps, on their Overview.
 export function needsOf(p, rules, now = new Date()) {
-  if (!p.portal || !p.path_link) return checklist(p, rules, now)
+  if (!(p.portal || (p.way && p.step !== 'selling')) || !p.path_link) return checklist(p, rules, now)
   const say = i => ({ key: i.tk || i.key, label: i.key === 'npn_issued' && i.state !== 'done' && askNpn(p) ? 'NPN on file' : i.key === 'chapters' ? `12 chapters (${chaptersDone(p.course)} done)` : i.recs ? `6 practice recordings (${recsDone(p)} done)` : listItem(i)?.label || i.label, hint: listItem(i)?.hint || null, by: p.done?.[i.tk || i.key]?.by, at: p.done?.[i.tk || i.key]?.at })
   const { stages, next } = pathView(p, rules), all = stages.flatMap(s => s.items), mine = new Set(forLeader(p, rules).map(i => i.key))
-  const open = all.filter(i => i.state !== 'done' && !i.daily && !i.optional), here = i => i.key === next?.key || mine.has(i.key) || (i.stage === next?.stage && !i.closed && i.key !== 'exam_passed')
+  const open = all.filter(i => i.state !== 'done' && !i.daily && !i.optional), here = i => i.key === next?.key || mine.has(i.key) || (i.stage === next?.stage && !i.closed && !i.waits && i.key !== 'exam_passed')
   return { now: open.filter(here).map(say), later: open.filter(i => !here(i)).map(say), done: all.filter(i => i.state === 'done').map(i => ({ ...say(i), assumed: !p.done?.[i.tk || i.key] })) }
 }
 

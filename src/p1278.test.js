@@ -23,14 +23,14 @@ test('P1278: a leader\u2019s link on an account they made themselves: whoever op
   for (const [user, session] of [[null, null], [{ id: 'mine', session: 'S1' }, 'S1'], [{ id: 'mine', session: null }, null], [{ id: 'someone else', session: 'S2' }, null]]) {
     const d = world({ user, answer: link(null) })
     assert.deepEqual((await handle(d, { action: 'enter', t: T }, 'ip')).body, { state: 'in', code: 'code for pat@example.com' })
-    assert.deepEqual(d.did.at(-1), ['licensed_account', { p_person: ID, p_user: 'mine', p_raw: T, p_session: session }]); assert.ok(!names(d).includes('create'))
+    assert.deepEqual(d.did.at(-2), ['licensed_account', { p_person: ID, p_user: 'mine', p_raw: T, p_session: session }]); assert.equal(d.did.at(-1)[0], 'link_opened'); assert.ok(!names(d).includes('create'))
   }
   // the portal was tied to it before they opened this (their leader moved the email to theirs)
-  const tied = world({ answer: link('mine') }); await handle(tied, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(tied), ['recruit_link_use', 'licensed_account'])
-  // an agent's link stays as it was: their own account, nothing about it changes
-  const agent = world({ answer: fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id: 'mine', agent: true, email: 'pat@example.com' } : null) }); await handle(agent, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(agent), ['recruit_link_use'])
+  const tied = world({ answer: link('mine') }); await handle(tied, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(tied), ['recruit_link_use', 'licensed_account', 'link_opened'])
+  // an agent's link stays as it was: their own account, its email is never moved. P1300: the database hears about it too, for somebody licensed whose email nobody had shown to be theirs
+  const agent = world({ answer: fn => (fn === 'recruit_link_use' ? { person_id: ID, user_id: 'mine', agent: true, email: 'pat@example.com' } : null) }); await handle(agent, { action: 'enter', t: T }, 'ip'); assert.deepEqual(names(agent), ['recruit_link_use', 'licensed_account', 'link_opened'])
   // a sign-in we can't read is nobody's
-  const odd = world({ answer: link(null) }); odd.user = async () => { throw new Error('expired') }; assert.equal((await handle(odd, { action: 'enter', t: T }, 'ip')).body.state, 'in'); assert.equal(odd.did.at(-1)[1].p_session, null)
+  const odd = world({ answer: link(null) }); odd.user = async () => { throw new Error('expired') }; assert.equal((await handle(odd, { action: 'enter', t: T }, 'ip')).body.state, 'in'); assert.equal(odd.did.at(-2)[1].p_session, null)
 })
 test('P1278: "Not licensed yet?" in an agent\u2019s Settings needs the confirm and answers a sign-in code, because becoming a recruit ends every sign-in', async () => {
   const d = world({ user: { id: 'me' }, answer: () => ({ at: 'placed' }) })

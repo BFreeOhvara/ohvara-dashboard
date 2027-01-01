@@ -2,7 +2,9 @@
 // file only spreads the course over the days, says what today is, and which later steps can start early.
 // XCEL: 20 to 40 hours; 30 days of course access, then 30 days of review; "85% or better" on its practice exams
 // (xcelsolutions.com, read Dec 23, 2026). Every number below is a setting.
-import { daysSince, dayDate, examDay, toDate } from './tracker1223.js'
+import { daysSince, dayDate, examDay, isItemDone, toDate } from './tracker1223.js'
+import { contractsOf, toSign } from './contracts1300.js'
+import { hasIt } from './turns1300.js'
 import { CHAPTERS, askNpn, bookEarly, chaptersDone, currentChapter, dayTime, pathView, testQuestion } from './path1234.js'
 import { STATES } from './states1234.js'
 import { HOURS } from './hours1246.js'
@@ -110,8 +112,9 @@ export function accessOf(p, rules, now = new Date()) {
 // p.checkins = [{ on: 'YYYY-MM-DD', said: 'finished' | 'still' | 'stuck', by? }]. A day counts once one tap is in.
 export const SAID = [['finished', 'Finished it'], ['still', 'Still on it'], ['stuck', 'I’m stuck']]
 export const checkedToday = (p, now = new Date()) => (p.checkins || []).find(c => daysSince(c.on, now) === 0) || null
-export function streakOf(p, now = new Date()) {
-  const on = new Set((p.checkins || []).map(c => daysSince(c.on, now)))
+// practice (P1300): on a practice exam day "Not today" isn't a day done
+export function streakOf(p, now = new Date(), practice = false) {
+  const on = new Set((p.checkins || []).filter(c => !(practice && c.said !== 'finished' && daysSince(c.on, now) === 0)).map(c => daysSince(c.on, now)))
   let n = 0
   for (let i = on.has(0) ? 0 : 1; on.has(i); i++) n++
   return n
@@ -119,7 +122,8 @@ export function streakOf(p, now = new Date()) {
 // Days with no check-in, today not counted until it's over.
 // Today counts once the evening email is due (7 PM), so the second quiet evening already says 2 days.
 // Counted from the day they first got into their portal, never before: until then they "haven't opened it yet".
-export const notInYet = p => !!p.path_link && !p.path_link.opened_at && p.step === 'studying' && !p.out
+// P1300: on any step. It counts from the day it was sent.
+export const notInYet = p => !!p.path_link && !p.path_link.opened_at && !p.out && !p.agent_now && !['applied', 'call', 'selling'].includes(p.step)
 export function quietDays(p, now = new Date()) {
   if (p.out || !p.dates?.course_start || !p.path_link?.opened_at) return 0
   const seen = (p.checkins || []).map(c => daysSince(c.on, now)).filter(n => n != null && n >= 0)
@@ -150,6 +154,7 @@ export function twoWeeks(p, rules, now = new Date()) {
 
 // ── What can start early ───────────────────────────────────────────────────────────────────────────────────────────
 // Later steps can be read. These can really be done while something else is on its way. A leader's own step is for the leader.
+const BESIDE = { lessons: [], expectations: ['prework'], dialpad: [], states: [], state_proof: ['states'], recordings: [] } // each with what has to be done before it
 export function canStart(p, i, next, leader = false) {
   if (!next || i.state !== 'later' || i.closed) return false
   if (i.who === 'leader') return leader && !!i.side && !!(p.npn || p.info?.npn)
@@ -157,6 +162,7 @@ export function canStart(p, i, next, leader = false) {
   if (i.key === 'exam_booked') return bookEarly(p) && next.stage === 'course'
   if (i.key === 'states' || (i.key === 'state_proof' && p.done?.states)) return next.key === 'upline'
   if (i.key === 'recordings') return next.key === 'mocks'
+  if (next.key === 'contracts' && i.key in BESIDE) return BESIDE[i.key].every(k => isItemDone(p, k)) // P1300: contracts and training go side by side
   if (['eo', 'aml'].includes(i.key)) return next.key === 'npn_issued' || !!(p.done?.license && !p.done?.npn_issued)
   if (i.key === 'fingerprints_booked') { const fp = STATES[p.st]?.fp; return !!fp?.need && !fp.after && next.stage === 'test' }
   return false
@@ -164,23 +170,27 @@ export function canStart(p, i, next, leader = false) {
 
 // ── Today: the one thing ───────────────────────────────────────────────────────────────────────────────────────────
 // kind: out · result (how did the test go) · course · practice · testday · wait (the state has their application) ·
-//       leader (it's theirs to do) · done (everything) · step (any other step)
+//       leader (it's theirs to do) · done (everything) · step (any other step) · sign (a contract waits for their signature) ·
+//       held (only a carrier can move it now)
 export function todayOf(p, rules, now = new Date()) {
   if (p.out) return { kind: 'out' }
   const view = pathView(p, rules), next = view.next
   const ask = testQuestion(p, now)
   if (ask) return { kind: 'result', view, next, at: ask.at }
+  const all = view.stages.flatMap(s => s.items), meanwhile = () => all.filter(i => canStart(p, i, next) && !i.optional).slice(0, 2)
+  // P1300: a contract that waits for their signature is the most important thing on their page, whatever step they're on.
+  if (toSign(p, now).length) return { kind: 'sign', view, next, list: contractsOf(p, { rules, leader: p.leader, now }).filter(c => c.tone === 'sign'), meanwhile: !next || next.key === 'contracts' ? meanwhile() : next.who === 'leader' || next.waits ? [] : [next] }
   if (!next) return { kind: 'done', view, next }
-  const at = examDay(p), left = at ? -daysSince(at, now) : null, all = view.stages.flatMap(s => s.items)
+  const at = examDay(p), left = at ? -daysSince(at, now) : null
   if (at && left <= 0) return { kind: 'testday', view, next, at, left: 0 }
   if (next.key === 'chapters') {
     const plan = coursePlan(p, rules, now), early = !plan || plan.day === 1 || plan.day >= plan.r.dates_by ? all.find(i => i.key === 'exam_booked' && canStart(p, i, next)) : null
     return { kind: 'course', view, next, plan, chapter: currentChapter(p.course), early: early ? { ...early, does: 'You can book it now, for right after week 2.' } : null }
   }
   if (at && (next.key === 'exam_passed' || p.dates?.retake_at)) return { kind: 'practice', view, next, at, left }
-  const meanwhile = () => all.filter(i => canStart(p, i, next) && !i.optional)
   if (next.key === 'npn_issued' && !askNpn(p)) return { kind: 'wait', view, next, meanwhile: meanwhile() }
-  return next.who === 'leader' ? { kind: 'leader', view, next, meanwhile: meanwhile() } : { kind: 'step', view, next }
+  if (next.waits) return { kind: 'held', view, next, meanwhile: meanwhile() }
+  return next.who === 'leader' ? { kind: 'leader', view, next, meanwhile: meanwhile() } : { kind: 'step', view, next, meanwhile: next.key === 'contracts' ? meanwhile() : [] }
 }
 // The words on the big card.
 export function todayWords(p, t, rules) {
@@ -194,7 +204,9 @@ export function todayWords(p, t, rules) {
   if (t.kind === 'testday') return { title: 'Your test is today', line: dayTime(t.at) }
   if (t.kind === 'result') return { title: 'How did the test go?', line: `Tap one and ${lead} knows.` }
   if (t.kind === 'wait') return { title: 'Your license is on its way', line: 'It usually takes up to 3 business days. Your NPN comes with it.' }
-  if (t.kind === 'leader') return { title: n.label, line: `${lead} does this one.` }
+  if (t.kind === 'leader') return { title: n.label, line: hasIt(p, n.tk || n.key) }
+  if (t.kind === 'sign') return { title: t.list.length === 1 ? `Sign your ${t.list[0].name} contract` : `Sign ${t.list.length} carrier contracts`, line: `${t.list.length === 1 ? t.list[0].line : 'They emailed you about each one.'} Sign it there, then tap “I signed it”. Check your spam folder too.` }
+  if (t.kind === 'held') return { title: n.key === 'contracts' ? 'Your contracts are on their way' : 'Your carriers are looking at it', line: n.waits }
   if (t.kind === 'done') return { title: 'You did all of it', line: `${lead} opens your agent portal next.` }
   const of = planRules(rules, p).days, past = ['course_exam', 'exam_booked'].includes(n?.key) && !p.dates?.exam_result && planDay(p) > of
   return { title: n?.label, line: n?.does, late: past ? pastIt(of, lead) : null }

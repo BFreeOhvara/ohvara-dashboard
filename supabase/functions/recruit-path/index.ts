@@ -4,7 +4,7 @@
 //   supabase functions deploy recruit-path --no-verify-jwt --project-ref jjextitmbptoaolacocs
 //
 // What each action does: core.js. Email: Resend (RESEND_API_KEY, INVITE_FROM_EMAIL's address, sent as "Saint Imperial Group").
-// SITE_URL (optional): the site the link points at (default https://saintimperialgroup.com, which hands /path to the portal).
+// PUBLIC_APP_URL (optional): where the links point (default https://portal.ohvara.com). P1300: one address in every email. saintimperialgroup.com/path still hands old links over.
 import { createClient } from 'npm:@supabase/supabase-js'
 import { handle, makeAccount, originOk } from './core.js'
 import { overLimit } from '../_shared/rateHit.ts'
@@ -71,7 +71,7 @@ Deno.serve(lookOnly(async req => {
       sign: async (path: string) => { const { data, error } = await FILES.createSignedUrl(path, 120, { download: true }); if (error) throw error; return data.signedUrl },
       over: (bucket: string, key: string | null, max: number, seconds: number) => overLimit(service, bucket, key, max, seconds),
       isCron: () => isCron(req, service),
-      site: Deno.env.get('SITE_URL') || 'https://saintimperialgroup.com', fn: `${URL_}/functions/v1/recruit-path`,
+      site: (Deno.env.get('PUBLIC_APP_URL') || 'https://portal.ohvara.com').replace(/\/$/, ''), fn: `${URL_}/functions/v1/recruit-path`,
       log: (m: string) => console.error('[recruit-path]', m),
     }, body, ip)
     return json(r.body, r.status)

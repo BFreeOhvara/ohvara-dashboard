@@ -37,9 +37,9 @@ test('goes silent: a nudge after 24 hours, leaders after 48, never removed by th
   const late = { ...RECRUITS.marcus, dates: { course_start: dayOf(-20) } }
   assert.equal(countdown(late).text, 'Book your test today'); assert.ok(pathView(late).next)
 })
-test('already licensed: starts at joining the team, never sees the course or the test', () => {
+test('already licensed: starts with the license number, never sees the course or the test', () => {
   const v = pathView(RECRUITS.licensed), keys = v.stages.flatMap(s => s.items.map(i => i.key))
-  assert.equal(v.next.stage, 'join'); assert.ok(keys.includes('old_contracts'))
+  assert.deepEqual(keys.slice(0, 4), ['npn_issued', 'before', 'info', 'new_email']); assert.ok(keys.includes('old_contracts')) // P1300
   for (const k of ['chapters', 'course_start', 'exam_booked', 'exam_passed', 'license']) assert.ok(!keys.includes(k), k)
 })
 test('chapters: 12 blocks, one is now, times and scores stay blank unless XCEL gave them', () => {
@@ -96,7 +96,7 @@ test('reminders: one a day, never at night, none after Stop, and the right one',
   assert.equal(dueMail(RECRUITS.failed, R, { now: noon }), 'retake'); assert.equal(dueMail(RECRUITS.passed, R, { now: noon }), 'passed')
 })
 test('every email writes a subject and words, with nothing missing', () => {
-  const p = { ...RECRUITS.booked, dates: { ...RECRUITS.booked.dates, fingerprints_at: dayOf(1, '09:00'), orientation_at: dayOf(1, '14:00'), signoff_session_at: dayOf(1, '09:30') }, ask: { key: 'result:x', text: 'How did your test go?', answers: [{ id: 'passed', label: 'Passed' }] }, n: 1 }
+  const p = { ...RECRUITS.booked, dates: { ...RECRUITS.booked.dates, fingerprints_at: dayOf(1, '09:00'), orientation_at: dayOf(1, '14:00'), signoff_session_at: dayOf(1, '09:30') }, ask: { key: 'result:x', text: 'How did your test go?', answers: [{ id: 'passed', label: 'Passed' }] }, n: 1, sign: { list: [{ name: 'Americo', at: dayOf(-3).slice(0, 10) }], n: 0 } }
   for (const [k, f] of Object.entries(MAILS)) { const [s, l] = f(p, R); assert.ok(s && l.length, k); assert.doesNotMatch([s, ...l.map(x => x.label || x)].join(' '), /undefined|null|NaN|—/, k) }
 })
 test('what to bring comes from the state, or sends them to their own confirmation', () => {
@@ -143,7 +143,8 @@ test('the state’s own order: Michigan applies first, Pennsylvania takes finger
 })
 test('Step 2 of 7, and never a count of every small thing', () => {
   assert.deepEqual(pathView(RECRUITS.marcus).step, { n: 2, of: 7, label: 'The course' }); assert.equal(pathView(RECRUITS.new).step.n, 1)
-  assert.equal(pathView(RECRUITS.licensed).step.of, 5); assert.equal(pathView(RECRUITS.marcus).total, undefined)
+  assert.equal(pathView(RECRUITS.licensed).step.of, 4); // P1300: get set, join, training, calls
+  assert.equal(pathView(RECRUITS.marcus).total, undefined)
 })
 test('how many states is the team’s setting', () => {
   const l = r => pathView(RECRUITS.marcus, r).stages.flatMap(s => s.items).find(i => i.key === 'states').label

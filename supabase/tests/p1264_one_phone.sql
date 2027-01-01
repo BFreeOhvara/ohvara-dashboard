@@ -63,6 +63,7 @@ insert into public.team_ai_todos (team_id, who, person_id, text) values (pg_temp
 insert into public.team_own_asks (person_id, ask_key, team_id, ask) values (pg_temp.p('02'), 'exam:1', pg_temp.t(), jsonb_build_object('person_id', pg_temp.p('02'), 'text', 'Did you pass?'));
 insert into public.team_path (person_id, team_id, token, email) values (pg_temp.p('02'), pg_temp.t(), repeat('1', 64), 'chris@example.com');
 insert into public.team_path_files (person_id, kind, name, path, ready) values (pg_temp.p('02'), 'Certificate', 'cert.pdf', 'p1264/a/cert.pdf', true);
+insert into public.path_turns (person_id, key, team_id, told_at) values (pg_temp.p('02'), 'need:discord', pg_temp.t(), now());
 insert into public.recruit_checkins (person_id, on_day, said) values (pg_temp.p('02'), current_date, 'finished');
 insert into public.recruit_links (hash, person_id, how) values (repeat('a', 64), pg_temp.p('02'), 'mail');
 insert into public.team_call_days (person_id, day, mtd_calls) values (pg_temp.p('02'), current_date, 10);

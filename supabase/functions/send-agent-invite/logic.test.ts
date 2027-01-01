@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handle, type Caller, type Deps } from './logic.ts'
+import { handle, smsBody, type Caller, type Deps } from './logic.ts'
 import { LOCKED_MESSAGE, isLockedSelfSignup } from '../_shared/portalAccess.ts'
 
 function fake(caller: Caller, locked: boolean) {
@@ -163,6 +163,20 @@ test('a Team Leader invite carries the team and says team prices', async () => {
   assert.equal(row.team_id, 'team-1')
   assert.equal(row.invited_email, 'friend@example.com')
   assert.ok(mail.includes('on their team (team prices)'))
+})
+
+// P1300: a team that takes people who aren't licensed yet. The email fits both, and a text keeps the words it's registered with.
+test('P1300: a team that takes people getting licensed: the email never says "as an agent"', async () => {
+  const mailOf = async (openTo?: () => Promise<boolean>) => {
+    const { d } = fake(agent, false); let mail = ''
+    d.teamLedBy = async () => 'team-1'; d.insertInvite = async () => 'inv'; d.openTo = openTo
+    d.fetch = (async (_u: string, init: RequestInit) => { mail = String(init.body); return new Response('{}') }) as typeof fetch
+    assert.equal((await handle(d, 'jwt', { ...send, team: true })).status, 200); return mail
+  }
+  const both = await mailOf(async () => true)
+  assert.ok(both.includes('invited you to join their team on Ohvara. Licensed or not yet, you get a page that shows what’s next, one step at a time.')); assert.ok(!both.includes('as an agent') && !both.includes('team prices'))
+  for (const no of [undefined, async () => false, async () => { throw new Error('down') }]) assert.ok((await mailOf(no)).includes('as an agent on their team (team prices)'))
+  assert.match(smsBody('Nora', 'x/j/1', 'agent', true), /as an agent on their team \(team prices\)/)
 })
 
 test('a team invite from someone who leads no team is refused before anything is made', async () => {
