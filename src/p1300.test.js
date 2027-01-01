@@ -4,13 +4,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { CARRIER_WORDS } from './lib/door1237.js'
+import { freshOf, whoIs } from './lib/doorPeople1289.js'
 import { CONTRACT_WORDS, anyReady, contractOf, contractState, contractsOf, signWords, toSign } from './lib/contracts1300.js'
 import { NEEDS, emptyNeeds, emptyWord, needBad, needsFor } from './lib/need1300.js'
 import { canRemind, hasIt, sinceWord, turnDetail, turnLine, turnLines, waitingList, waitingWords } from './lib/turns1300.js'
 import { MAILS, PORTAL, dueMail, mailKey, signDue } from './lib/pathMails1234.js'
 import { openScreens, screenWords, wayOf, wayText } from './lib/way1300.js'
-import { PATH, messageReady, pathItems } from './lib/path1234.js'
-import { leaderDay, quietOf, quietText, trackerOwn, waitWord, withTurns } from './lib/own1245.js'
+import { PATH, forLeader, messageReady, missingFor, pathItems } from './lib/path1234.js'
+import { checklist, statusOf } from './lib/tracker1223.js'
+import { todayOf } from './lib/plan1246.js'
+import { leaderDay, ownAsks, ownPlan, quietOf, quietText, trackerOwn, waitWord, withTurns } from './lib/own1245.js'
 import { pagesToSend } from './lib/team1244.js'
 import { WAY46 } from './template/recruitSample1246.js'
 
@@ -60,7 +63,7 @@ test('whose turn it is: one line for each person, stuck first, and the words say
   assert.deepEqual(lines.map(l => `${l.top.text} +${l.more}`), ['Ray is stuck: Can’t get into the course +0', 'Ivy asks for the Discord link +1', 'Americo said no to Lena: Needs a release +1'])
   assert.equal(turnDetail(lines[0]), 'They’re waiting on your answer.'); assert.equal(turnDetail(lines[1]), 'And one more thing for Ivy.')
   assert.equal(waitingWords(lines), '3 people are waiting for you'); assert.equal(waitingWords(lines.slice(0, 1)), 'Ray is waiting for you'); assert.equal(waitingList(lines), 'Ray, Ivy and Lena')
-  for (const k of ['eterna', 'vtr', 'upline', 'mocks', 'cleared', 'agent', 'stuck', 'who', 'sign', 'no:Americo', ...NEEDS.filter(n => !n.extra).map(n => `need:${n.key}`)]) assert.ok(turnLine(row('x', 'Ivy Vale', [[k, 1]]), {})?.top.text.includes('Ivy'), k)
+  for (const k of ['eterna', 'vtr', 'upline', 'mocks', 'cleared', 'agent', 'stuck', 'who', 'sign', 'no:Americo', ...NEEDS.filter(n => !n.extra).map(n => `need:${n.key}`)]) { const a = turnLine(row('x', 'Ivy Vale', [[k, 1]]), {})?.top; assert.ok(a?.text.includes('Ivy') && (!a.done || a.was.includes('Ivy')), k) }
   assert.equal(turnLine(row('x', 'Ivy Vale', [['eterna', 1]]), { eterna: false }).top.link, null, 'no Eterna: no form to open')
   const p = { leader: 'Marcus Second', turn_who: 'Marcus', turns: { vtr: { since: ago(3) }, mocks: { since: ago(1) }, upline: { since: ago(6), asked_at: ago(1) } } }
   assert.equal(hasIt(p, 'vtr', NOW), 'Marcus has this one, since Monday.'); assert.equal(hasIt(p, 'cleared', NOW), 'Marcus does this one.'); assert.equal(sinceWord(ago(12), NOW), 'Dec 19')
@@ -98,10 +101,13 @@ test('every email: one address, who it’s from, and somebody licensed never rea
 test('a team without Eterna reads nothing about it: not on a step, not in an email, not in what they’re asked', () => {
   const r = { eterna: false }, me = { ...WAY46.sign, path: 'licensed', carriers: [], done: {}, turns: {} }, typed = [c('Americo', 'Sent to Producer', 5, { src: 'leader' }), c('Ethos', 'Sent to Producer', 5, { src: 'leader', signed: day(1) }), c('Aetna', 'Sent to Producer', 20, { src: 'leader', signed: day(9) })]
   assert.deepEqual(contractsOf({ carriers: typed }, { rules: r, leader: 'Marcus', now: NOW }).map(x => x.line), ['You said you signed it on Dec 22. It still shows as waiting, so ask Marcus.', 'They emailed you on Dec 26.', 'It changes here once Marcus updates it.'])
-  for (const way of [me, { ...me, carriers: typed }, { ...me, way: null, path: 'course' }]) for (const i of pathItems(way, r)) assert.doesNotMatch(JSON.stringify([i.label, i.does, i.button, i.waits, i.why, i.tip]), /Eterna|VTR|SureLC/, i.key)
+  for (const way of [me, { ...me, carriers: typed }, { ...me, way: null, path: 'course' }]) for (const i of pathItems(way, r)) assert.doesNotMatch(JSON.stringify([i.label, i.does, i.button, i.waits, i.why, i.tip]), /Eterna|VTR|SureLC/i, i.key)
   for (const k of ['contracts', 'confirm', 'page', 'agent']) assert.doesNotMatch(JSON.stringify(MAILS[k]({ first: 'Ivy', team: 'Plain', path: 'licensed', eterna: false }, r)), /Eterna|VTR|SureLC/, k)
   const all = { ...me, done: Object.fromEntries(PATH.map(i => [i.key, { at: day(1) }])) }; assert.ok(!messageReady(all, r), 'no message for the VTR group')
   for (const s of ['groups', 'message', 'sign_off', 'mocks', 'roleplay', 'course_start']) assert.doesNotMatch(JSON.stringify(needsFor(s, r)), /Eterna|VTR|sign off/, s)
+  // their leader: the steps of somebody with a page, the Tracker's own list for somebody without one, and the row on Agents
+  const leaders = x => JSON.stringify([forLeader(me, x), missingFor(me, x).map(m => m.label), checklist({ step: 'contracting', done: {}, dates: {}, carriers: [] }, x), statusOf({ step: 'contracting', done: {}, dates: {}, carriers: [] }, x, NOW).reason])
+  assert.doesNotMatch(leaders(r), /Eterna|eternaops|VTR|Academy/); assert.match(leaders(r), /Start their carrier contracts.*No carriers yet/); assert.match(leaders({}), /Onboard in Eterna.*No Eterna data yet/)
 })
 
 test('the way to the first sale: five steps, one of them is next, and it’s done with the first sale', () => {
@@ -147,7 +153,44 @@ test('Athena knows whose turn it is, and where somebody stands on the way', () =
 
 test('Send everybody their page: only people without one, and only a leader’s own tap sends it', () => {
   const p = (id, o = {}) => ({ id, name: `P ${id}`, step: 'studying', email: `${id}@example.com`, ...o })
-  const l = [p('1'), p('2', { step: 'applied' }), p('3', { path_link: { sent_at: ago(1), opened_at: null } }), p('4', { agent_id: 'x' }), p('5', { out: 'left' }), p('6', { leader: true }), p('7', { path_link: { mailed: false, copied: false, opened_at: null } }), p('8', { step: 'selling' })]
-  assert.deepEqual(pagesToSend(l).map(x => `${x.id}${x.early ? ' early' : ''}`), ['1', '7', '2 early'], 'who only applied starts without a tick')
+  const l = [p('1'), p('2', { step: 'applied' }), p('3', { path_link: { sent_at: ago(1), opened_at: null } }), p('4', { agent_id: 'x' }), p('5', { out: 'left' }), p('6', { leader: true }), p('7', { path_link: { mailed: false, copied: false, opened_at: null } }), p('8', { step: 'selling' }), p('9', { step: 'contracting', path: 'team' })]
+  assert.deepEqual(pagesToSend(l).map(x => `${x.id}${x.early ? ' early' : ''}`), ['1', '7', '2 early', '9 early'], 'who only applied, or leads a team and talks first, starts without a tick')
   const all = ['./template/SendPages1300.jsx', './template/Agents1244.jsx'].map(read).join('\n'); assert.match(all, /data-pages-open/); assert.doesNotMatch(read('./template/SendPages1300.jsx'), /useEffect\([^)]*send\(/, 'nothing sends by opening the page')
+})
+
+test('while their leader has a step there’s something to do, and practice calls stay with the leader', () => {
+  const marks = l => Object.fromEntries(l.split(' ').map(k => [k, { at: ago(1) }]))
+  const at = (more, o = {}) => ({ name: 'Nora Walker', leader: 'Marcus Second', path: 'licensed', way: 'new', step: 'academy', npn: '5550077', dates: {}, files: [], info: { npn: '5550077' }, carriers: [c('Americo', 'Completed')], done: marks(`info new_email npn_issued eo aml profile groups before eterna vtr prework expectations carrier_proof ${more}`), ...o })
+  const now = p => { const t = todayOf(p, {}, NOW); return [t.next?.key, ...(t.meanwhile || []).map(i => i.key)] }
+  assert.deepEqual(now(at('academy_exam crm')), ['upline', 'states']); assert.deepEqual(now(at('academy_exam crm states state_proof')), ['upline', 'recordings'], 'their states are done already: the recordings')
+  const early = 'crm states state_proof', waiting = at(early, { carriers: [c('Americo', 'Sent to Carrier')] }); delete waiting.done.carrier_proof
+  assert.deepEqual(forLeader(waiting, {}).map(i => i.key), ['mocks'], 'the carrier still looks at it, so the practice calls come now')
+  const yes = { ...waiting, carriers: [c('Americo', 'Completed')] }
+  assert.deepEqual(forLeader(yes, {}), [], 'somebody new at that point does the Academy exam first'); assert.deepEqual(forLeader({ ...yes, turns: { mocks: { since: ago(1) } } }, {}).map(i => i.key), ['mocks'], 'what their leader has already doesn’t vanish')
+})
+test('Eterna finds somebody by the insurance email they confirmed, and only then', () => {
+  const nora = { id: 'n', name: 'Nora Walker', email: 'nora@example.com', mails: ['nora.vtr@example.com'] }, row = { name: 'Nora W Walker', email: 'nora.vtr@example.com' }
+  assert.deepEqual(whoIs(row, [nora]), { id: 'n', by: 'email' }); assert.deepEqual(whoIs({ ...row, email: 'nora@example.com' }, [nora]), { id: 'n', by: 'email' }, 'and still by the one they sign in with')
+  assert.equal(whoIs(row, [{ ...nora, mails: undefined }])?.by === 'email', false, 'typed and never confirmed says nothing')
+  // licensed people type their number first thing. With the email they confirmed that's sure; a number alone anybody can look up
+  const num = { ...row, npn: '21113002' }, lee = { ...nora, npn: '21113002', typed: true }
+  assert.deepEqual(whoIs(num, [lee]), { id: 'n', by: 'email' }, 'typed, and Eterna has it with their email: nobody is asked')
+  assert.deepEqual(whoIs(num, [{ ...lee, mails: undefined }]), { ask: ['n'] }, 'the same number with another email: their leader is asked')
+  assert.deepEqual(whoIs(num, [{ ...lee, name: 'Paul Otherman' }]), { ask: ['n'] }, 'a couple can share an email: another first name is asked')
+  assert.deepEqual(whoIs(num, [lee, { id: 'o', name: 'Nora Walker', email: 'o@example.com', npn: '21113002', seen: { npn: 'x' } }]), { id: 'o', by: 'npn' }, 'somebody Eterna itself gave that number stays first')
+  assert.ok(whoIs({ name: 'Paul Otherman', email: 'nora.vtr@example.com' }, [nora]).ask, 'another first name on it: their leader is asked')
+  assert.equal(freshOf({ name: 'Paul Otherman', email: 'nora.vtr@example.com' }, { people: [nora] }).email, null, 'somebody new never gets an email that’s hers')
+})
+
+test('a question on their phone is about the same step as their page, and never a contract a third time', () => {
+  const at = ago(8), d = (...k) => Object.fromEntries(k.map(x => [x, { at }]))
+  const q = x => ownAsks({ id: 'p', name: 'Ivy Vale', step: 'contracting', step_at: at, flow: true, way: 'new', path: 'licensed', past_carriers: false, npn: '1', dates: {}, done: {}, carriers: [], ...x }, {}, {}, NOW, 'America/Chicago').map(a => a.key.split(':').slice(0, 2).join(':'))
+  const start = ['npn_issued', 'before', 'info', 'new_email', 'profile', 'eo', 'aml', 'groups'], sent = { carriers: [c('Americo', 'Sent to Producer', 5)] }
+  assert.deepEqual(q({ npn: null }), ['still:npn_issued']); assert.deepEqual(q({ done: d(...start.slice(0, 5)) }), ['still:eo'])
+  assert.deepEqual(q({ done: d(...start) }), [], 'their leader has to start the contracts: nobody asks them about it')
+  assert.deepEqual(q({ done: d(...start, 'eterna', 'vtr'), ...sent }), [], 'it’s on top of their page, and it has an email')
+  assert.deepEqual(q({ done: d(...start, 'eterna', 'vtr'), ...sent, flow: undefined }), ['carriers:Americo'], 'for everybody from before it stays like it was')
+  assert.deepEqual(q({ done: d(...start, 'eterna', 'vtr'), carriers: [c('Americo', 'Sent to Carrier', 5)] }), ['still:prework'], 'while the carrier takes its time they’re asked about the training')
+  const own = { people: { p: { how: 'bell', tz: 'America/Chicago' } }, asks: [], done: { p: d(...start, 'eterna', 'vtr') } }, t = { people: [{ id: 'p', name: 'Ivy Vale', step: 'contracting', step_at: at, npn: '1', dates: {}, done: {}, ...sent }], rules: {}, cfg: {}, asks: [] }
+  assert.equal(ownPlan(t, own, NOW).send.length, 1); assert.equal(ownPlan(t, { ...own, extra: { p: { flow: true, way: 'new', path: 'licensed' } } }, NOW).send.length, 0, 'the server says who came in since then')
 })

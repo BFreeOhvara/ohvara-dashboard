@@ -3,8 +3,8 @@
 // Eterna, XCEL), then the person's own tap or file, then a leader, only by choice.
 // Pure: no React, no network, no AI. supabase/functions/_shared/own1245.js is a copy (npm run sync:athena; a test checks it).
 import { CHECKLIST, carrierNeeds, carriersMet, daysSince, dayDate, examDay, failedExam, isItemDone, shortDate, statesOf, stepIndex, withRules } from './tracker1223.js'
-import { waitsOn, withPaths } from './path1234.js'
-import { contractState, contractsSigned } from './contracts1300.js'
+import { pathView, waitsOn, withPaths } from './path1234.js'
+import { contractState, contractsSigned, toSign } from './contracts1300.js'
 import { turnLines, waitingList, waitingWords } from './turns1300.js'
 import { addDays, clock, firstOf, inZone, localParts, quietNow, withCfg, withPrefs } from './athena1224.js'
 import { named } from './athenaWho1224.js'
@@ -88,6 +88,12 @@ export function nextStepOf(p, rules) {
   const i = LICENSED.find(x => stepIndex(x.from) <= upTo && !left(p, x) && !(x.eterna && r.eterna === false) && !(x.key !== 'contracts' && isItemDone(p, x.key)) && !x.met?.(p, r) && !x.wait?.(p, r) && (!x.when || x.when(p)))
   return i ? { ...i, does: typeof i.does === 'function' ? i.does(r) : i.does } : null
 }
+// P1300: somebody who came in through a link since then. Their page says what’s next, so a question is about that same step. null = nothing to
+// ask: it’s their leader’s or a carrier’s turn, or a contract waits for their signature (that’s on top of their page, with an email of its own).
+function flowStep(p, r, now) {
+  const next = toSign(p, now).length ? null : pathView({ ...p, leader: null }, r).next; if (!next || next.waits || next.who === 'leader') return null
+  const k = next.tk || next.key; return LICENSED.find(x => x.key === k) || { key: k, label: next.label }
+}
 // ── One reminder about states (P1276): 10 to start, 15 within 30 days ──
 // Two weeks after they said they have the first ten. Asked once, never nudged, and no answer never counts as gone quiet.
 export const REMIND = 'more_states'
@@ -150,10 +156,12 @@ function asksIn(p, rules, cfg, now, tz) {
   if (stepIndex(p.step) >= stepIndex('contracting') && !p.flow) for (const x of p.carriers || []) if (x.status === 'Sent to Producer' && since(x.at) >= 2 && !x.signed) add(4, `carriers:${x.name}:${x.at}`, `Did you sign your ${x.name} contract?`, `the ${x.name} contract`, { carrier: { name: x.name, status: x.status } }, [say('yes', 'I signed it', [{ carrier: { name: x.name, signed: true } }]), later('Not yet', 2), stuck])
   // Nothing else, and nobody has said a word in a week: their next step, once a week.
   if (!out.length) {
-    const seen = since(on(p.confirmed_at || p.step_at)); const i = nextStepOf(p, r)
-    if (seen != null && seen >= Math.min(c.stale, i ? 3 : c.stale) && !p.checkins?.length) {
+    const flow = p.flow && stepIndex(p.step) >= stepIndex('contracting')
+    const seen = since(on(p.confirmed_at || p.step_at)); const i = flow ? flowStep(p, r, now) : nextStepOf(p, r)
+    if ((i || !flow) && seen != null && seen >= Math.min(c.stale, i ? 3 : c.stale) && !p.checkins?.length) {
       const wk = Math.floor(seen / c.stale)
-      if (i) add(8, `still:${i.key}:${on(p.confirmed_at || p.step_at)}:${wk}`, i.ask, i.text.toLowerCase(), i.date ? { dates: { [CHECKLIST.find(x => x.key === i.key).date]: null } } : { done: [i.key] }, stepAsk(i))
+      if (i?.label) add(8, `still:${i.key}:${on(p.confirmed_at || p.step_at)}:${wk}`, `Next for you: ${i.label}. Anything in the way?`, 'their next step', {}, [say('yes', 'I’m on it', [{ confirm: true }]), stuck])
+      else if (i) add(8, `still:${i.key}:${on(p.confirmed_at || p.step_at)}:${wk}`, i.ask, i.text.toLowerCase(), i.date ? { dates: { [CHECKLIST.find(x => x.key === i.key).date]: null } } : { done: [i.key] }, stepAsk(i))
       else add(9, `still:${on(p.confirmed_at || p.step_at)}:${wk}`, 'Are you still in?', 'if they’re still in', {}, [say('yes', 'I’m still in', [{ confirm: true }]), stuck])
     }
   }

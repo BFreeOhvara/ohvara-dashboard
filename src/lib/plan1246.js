@@ -161,7 +161,7 @@ export function canStart(p, i, next, leader = false) {
   if (i.optional) return [i.stage, 'calls'].includes(next.stage)
   if (i.key === 'exam_booked') return bookEarly(p) && next.stage === 'course'
   if (i.key === 'states' || (i.key === 'state_proof' && p.done?.states)) return next.key === 'upline'
-  if (i.key === 'recordings') return next.key === 'mocks'
+  if (i.key === 'recordings') return next.key === 'mocks' || (next.key === 'upline' && ['states', 'state_proof'].every(k => isItemDone(p, k))) // P1300: what comes before them was done while a carrier took its time
   if (next.key === 'contracts' && i.key in BESIDE) return BESIDE[i.key].every(k => isItemDone(p, k)) // P1300: contracts and training go side by side
   if (['eo', 'aml'].includes(i.key)) return next.key === 'npn_issued' || !!(p.done?.license && !p.done?.npn_issued)
   if (i.key === 'fingerprints_booked') { const fp = STATES[p.st]?.fp; return !!fp?.need && !fp.after && next.stage === 'test' }

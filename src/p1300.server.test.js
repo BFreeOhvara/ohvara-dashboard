@@ -2,7 +2,7 @@
 // a link that's your own, and the one email somebody gets who just joined.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { handle, mailFor, mailLink, pageLink, pages } from '../supabase/functions/recruit-path/core.js'
+import { handle, mailFor, mailLink, pageLink, pages, sweep } from '../supabase/functions/recruit-path/core.js'
 import { confirmEmailContent, confirmWords } from '../supabase/functions/_shared/confirmEmail.ts'
 
 const T = 'a'.repeat(64), ID = '00000000-0000-4000-8000-000000000001', SITE = 'https://portal.ohvara.com'
@@ -56,7 +56,9 @@ test('P1300: somebody licensed opens their page: an agent from there on, and the
   for (const terms of [undefined, 7, {}]) { const x = deps({ answer: d.answer, user: null }); x.admin = async (fn, a) => { x.calls.push([fn, a]); return fn === 'recruit_link_use' ? { person_id: ID, user_id: 'u', email: 'e' } : null }; await handle(x, { action: 'enter', t: T, terms }, 'ip'); assert.equal(x.calls.at(-1)[1].p_terms, null) }
 })
 test('P1300: every email says who it\u2019s from, and from the second one on how to stop them', () => {
-  for (const kind of ['page', 'again', 'sign']) { const m = mailFor(kind, { ...me, flow: true, sign: SIGN }, {}, { to: 'a', token: T, stop: ID, site: SITE, fn: 'https://fn' }); assert.equal(m.from, 'Marcus at Saint Imperial'); assert.match(m.text, /Stop reminders: /); assert.match(m.html, /Stop reminders/) }
+  for (const kind of ['page', 'again', 'sign']) { const m = mailFor(kind, { ...me, flow: true, sign: SIGN }, {}, { to: 'a', token: T, stop: ID, site: SITE, fn: 'https://fn' }); assert.equal(m.from, 'Marcus at Saint Imperial Group'); assert.match(m.text, /Stop reminders: /); assert.match(m.html, /Stop reminders/) }
+  const from = (leader, team) => mailFor('page', { ...me, leader, team }, {}, { to: 'a', token: T, stop: ID, site: SITE, fn: 'f' }).from
+  assert.deepEqual([from('Ann Lee', 'Smith, <Jones> & Co: "A"'), from('Ann Lee', ''), from('', 'Maple Street'), from('Your leader', 'Maple Street')], ['Ann at Smith Jones & Co A', 'Ann', 'Your team at Maple Street', 'Your team at Maple Street'], 'each team’s own name, and nothing that breaks an address')
   assert.deepEqual(mailFor('page', me, {}, { to: 'a', token: T, stop: ID, site: SITE, fn: 'f' }).headers, {}); assert.ok(mailFor('sign', { ...me, sign: SIGN }, {}, { to: 'a', token: T, stop: ID, site: SITE, fn: 'f' }).headers['List-Unsubscribe'])
 })
 test('P1300: somebody who just joined gets one email: confirm it, and where their page is', () => {
@@ -66,4 +68,13 @@ test('P1300: somebody who just joined gets one email: confirm it, and where thei
   const not = confirmWords({ page: true, team: 'Saint Imperial Group', licensed: false }), yes = confirmWords({ page: true, team: 'Saint Imperial Group', licensed: true }), wait = confirmWords({ wait: true, team: 'Saint Imperial Group' })
   assert.match(not.say, /what to do each day until you\u2019re licensed/); assert.match(yes.say, /your contracts, your training and what\u2019s next, up to your first sale/); assert.doesNotMatch(yes.say, /until|course|get(ting)? licensed/); assert.equal(wait.say, 'Tap the button and your page at Saint Imperial Group opens.')
   const m = confirmEmailContent('l', 'b', { page: true, team, licensed: true }); assert.ok(!m.html.includes('<b>Imperial')); assert.match(m.html, /sign in at portal\.ohvara\.com with this email/); assert.match(m.text, /sign in at portal\.ohvara\.com with this email/)
+})
+
+test('P1300: an agent gets the email about a contract too, with a plain link to their own page', async () => {
+  const now = new Date('2026-12-31T17:00:00Z'), row = { person_id: 'p1', email: 'ivy@example.com', tz: 'America/Chicago', stop: 'code', rules: {}, mails: {}, mail_at: null, me: { name: 'Ivy Vale', leader: 'Marcus Second', agent: true, flow: true, way: 'new', step: 'contracting', dates: {}, done: {}, carriers: [{ name: 'Americo', status: 'Sent to Producer', at: '2026-12-26', src: 'eterna' }] } }
+  const d = deps({ answer: n => (n === 'my_path_mail_list' ? [row] : true) })
+  assert.deepEqual(await sweep(d, now), { due: 1, sent: 1 }); assert.ok(!names(d).includes('recruit_link_new'), 'nobody gets into an agent’s portal with a link from an email')
+  const m = d.mails[0]; assert.equal(m.subject, 'Americo is waiting for you to sign'); assert.match(m.text, /your page:\n\nhttps:\/\/[^/]+\/agent\/overview\n/); assert.match(m.text, /Stop reminders: https:\/\/[^/]+\/path#stop-code/)
+  const e = deps({ answer: n => { if (n === 'my_path_mail_list') return [{ ...row, me: { ...row.me, agent: false } }]; if (n === 'recruit_link_new') throw new Error('no link'); return true } })
+  assert.deepEqual(await sweep(e, now), { due: 1, sent: 0 }); assert.equal(names(e).at(-1), 'my_path_mail_back', 'one that couldn’t go isn’t counted as sent')
 })

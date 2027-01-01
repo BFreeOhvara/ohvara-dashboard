@@ -44,8 +44,9 @@ export function useWay() {
 }
 // The sample pages: ?way=start, sign, leader, train, call or sale. A tap changes it in this window only.
 function useMadeUp(on) {
-  const [key] = useState(() => on && new URLSearchParams(globalThis.location?.search || '').get('way')), [me, setMe] = useState(null), [sample, setSample] = useState(null)
+  const [key] = useState(() => on && new URLSearchParams(globalThis.location?.search || '').get('way')), [me, setMe] = useState(null), [sample, setSample] = useState(null), [sold, setSold] = useState(false)
   useEffect(() => { if (key) import('./recruitSample1246.js').then(m => { setSample(() => m.sampleChange); setMe(m.WAY46[key] || m.WAY46.sign) }) }, [key])
+  useEffect(() => { const f = e => { if (e.detail === 'deal') setSold(true) }; window.addEventListener(STEP_MOVED, f); return () => window.removeEventListener(STEP_MOVED, f) }, [])
   const run = useCallback(async fn => { await fn({ save: async x => { setMe(p => sample(p, x)); return null }, addFile: async (kind, f) => setMe(p => ({ ...p, files: [{ id: `${kind}${p.files.length}`, kind, name: f.name, at: new Date().toISOString() }, ...p.files] })), home: async () => null, openFile: async () => '#', resend: async () => {} }) }, [sample])
-  return { ready: !key || !!me, on: !!me, data: me && { on: true, me, rules: {} }, busy: false, run }
+  return { ready: !key || !!me, on: !!me && !sold, data: me && { on: true, me, rules: {} }, busy: false, run }
 }

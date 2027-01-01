@@ -1,9 +1,11 @@
 // P1278: "Are you licensed?" on Create account and on an agent invite, the right portal behind each answer, and putting a wrong pick right.
+// P1300: what a licensed person finds there, the way to the first sale, and that their leader hears it when they're stuck.
 import { randomBytes } from 'node:crypto'
 import { emailFor } from '../lib.mjs'
-import { Size, boss, go, inDays, kept, must, phone, read, shows, sleep, step, text, until, use, words } from './kit.mjs'
+import { Size, boss, go, gone, inDays, kept, must, phone, read, shows, sleep, step, text, until, use, words } from './kit.mjs'
 
 const JOIN = { fn: ['claim-invite:check', 'claim-invite:claim'], auth: ['signin'] }, FIX = { rpc: ['recruit_fill'] }, NOT_YET = { fn: ['recruit-path:not_licensed'], auth: ['verify', 'logout'] }   // that closes every sign-in, and a new one opens the recruit portal
+const WAY = { rpc: ['my_way_save'] }, ANSWER = { rpc: ['turn_answer'] }, FIRST = { rpc: ['save_my_agent_settings'], table: ['PATCH profiles'] }   // FIRST: a phone saves its time zone the first time it's opened
 const PORTAL = /set this up for you|is your leader/   // their first look at it, or the page after
 const cap = s => s[0].toUpperCase() + s.slice(1)
 // Its own word every time: these people make their account on the page, so a second go can't use the first one's email.
@@ -43,7 +45,7 @@ const signup = { area: 'recruits', does: 'opens Create account: it asks if they\
 
 const joinyes = { area: 'recruits', does: 'joins a team from an invite, licensed: the agent portal, on that team', async run(ctx, wide) {
   const inv = await invite(ctx, await boss(ctx), word('yes', wide))
-  await use(ctx, 'joinyes', null, { wide, allow: [JOIN], path: inv.path, who: 'someone invited' }, async page => {
+  await use(ctx, 'joinyes', null, { wide, allow: [JOIN, WAY], path: inv.path, who: 'someone invited' }, async page => {
     await step(page, 'opened an invite', () => asked(page))
     await step(page, 'joined as licensed', async () => {
       await join(page, inv, true); await until(page, 'the agent portal never opened', async () => /\/agent/.test(page.url()), 40e3)
@@ -80,4 +82,46 @@ const wrongpick = { area: 'recruits', does: 'as a new agent, says in Settings th
   }))
 } }
 
-export const jobs = { signup, joinyes, joinno, wrongpick }
+// P1300: the first step on their Overview, then "I'm stuck". It's with their leader at once, and the answer is on their page.
+const way = { area: 'recruits', does: 'joins licensed, types their license number on Overview, then says they\'re stuck. Their leader answers, and they see it', async run(ctx, wide) {
+  const lead = await boss(ctx), as = word('way', wide), inv = await invite(ctx, lead, as), npn = String(90000000 + Math.floor(Math.random() * 9e6)), stuck = `The robot can't open ${ctx.run.id}`, says = `Try it again, ${ctx.run.id}`; let who
+  const card = '[data-way]', mine = () => read(ctx.db.from('team_people').select('id, npn, step, agent_id').eq('email', inv.email).maybeSingle(), 'their row')
+  const turn = key => read(ctx.db.from('path_turns').select('key, note').eq('person_id', who.id).eq('key', key).maybeSingle(), 'what waits for their leader')
+  const asked1 = await use(ctx, 'way', null, { wide, allow: [JOIN, WAY, FIRST], path: inv.path, who: 'someone invited' }, async page => {
+    await step(page, 'joined as licensed', async () => {
+      await shows(page, '[data-licensed-ask]', 'it never asked if they\'re licensed'); await join(page, inv, true)
+      await until(page, 'the agent portal never opened', async () => /\/agent/.test(page.url()), 40e3)
+      await shows(page, `${card}, .ai-intro-x`, 'Overview never opened', 40e3)
+      // what every new person gets on top: the welcome video on a computer, "Get the Ohvara app" on a phone
+      const top = page.locator('.ai-intro-x, [role="dialog"]:has-text("Get the Ohvara app") button[aria-label="Close"]')
+      for (let n = 0; n < 8; n++) { await sleep(700); if (await top.count()) await top.first().click().catch(() => {}) }
+      await shows(page, card, 'the way to the first sale isn\'t on their Overview', 40e3)
+      must(!/course|get(ting)? licensed|state exam/i.test(await page.locator(card).innerText()), 'it talks about getting licensed to somebody who is')
+    })
+    await step(page, 'typed their license number on Overview', async () => {
+      await page.locator(`${card} [data-step-done]`).first().click(); await page.locator('[role="dialog"] [data-npn]').fill(npn)
+      must(await page.locator('[role="dialog"] [data-ask-save]').isDisabled() === !await page.locator('[role="dialog"] [data-pick-states] button[aria-pressed="true"]').count(), 'it lets them go on without a state')
+      if (!await page.locator('[role="dialog"] [data-pick-states] button[aria-pressed="true"]').count()) await page.locator('[role="dialog"] [data-pick-states] button[aria-label="Texas"]').click()
+      await page.locator('[role="dialog"] [data-ask-save]').click()
+      who = await kept('their license number', mine, r => r.npn === npn)
+    })
+    await step(page, 'said they\'re stuck', async () => {
+      await page.keyboard.press('Escape'); await page.locator('[data-way-stuck]').click(); await page.locator('[role="dialog"] [role="radiogroup"] button').last().click(); await page.locator('[role="dialog"] textarea').fill(stuck)
+      await page.locator('[role="dialog"] [data-help-send]').click(); await shows(page, '[data-stuck]', 'their page never said that their leader knows')
+      await kept('that they\'re stuck', () => turn('stuck'), t => t.note?.includes(stuck))
+    })
+  })
+  const answered = asked1 && await use(ctx, 'way', lead, { wide, allow: [ANSWER], path: '/agent/team?tab=agents' }, page => step(page, 'as their leader, answered somebody who\'s stuck', async () => {
+    const line = `[data-turn-line="${who.id}"]`, open = `[data-turn="stuck"][data-turn-person="${who.id}"]`
+    await until(page, 'it isn\'t under "Needs you"', async () => await page.locator(line).first().isVisible() || page.locator(open).first().isVisible())
+    if (!await page.locator(open).first().isVisible()) await page.locator(line).first().click()
+    await page.locator(`${open} [data-turn-answer]`).click(); await page.locator(`${open} [data-turn-words]`).fill(says); await page.locator(`${open} [data-turn-send]`).click()
+    await gone(page, open, 'it stayed under "Needs you" after the answer')
+  }))
+  if (answered) await use(ctx, 'way', { id: who.agent_id, email: inv.email }, { wide, allow: [WAY, FIRST], path: '/agent' }, page => step(page, 'saw their leader\'s answer on Overview', async () => {
+    await shows(page, '[data-answer]', 'the answer isn\'t on their page'); must((await page.locator('[data-answer]').innerText()).includes(says), 'it isn\'t what their leader wrote')
+    must(!await page.locator('[data-stuck]').count(), 'it still says they\'re stuck')
+  }))
+} }
+
+export const jobs = { signup, joinyes, joinno, wrongpick, way }

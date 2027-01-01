@@ -14,7 +14,7 @@
 // P1300: pages → what goes out by itself right after somebody signed up: their page, and "Is this your insurance email?". The database asks for it in the same
 // moment (path_post), and sweep looks again every ten minutes. From that second email: mail_ok { t } → it's theirs. It never signs anybody in.
 // No texts. Nothing here removes anyone. Making someone an agent is $0, unless the leader pays for their team's Dialer and says yes to that price.
-import { LINK, MAILS, dueMail, mailFrom, mailKey, signDue } from '../_shared/pathMails1234.js'
+import { LINK, MAILS, dueMail, mailFrom, mailKey, signDue, writer } from '../_shared/pathMails1234.js'
 import { firstName, forState, missingFor } from '../_shared/path1234.js'
 
 const ALLOWED = [
@@ -30,18 +30,19 @@ const TYPES = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png
 export const pageLink = (site, token) => `${site.replace(/\/+$/, '')}/path#${token}`
 export const stopLink = (site, code) => `${site.replace(/\/+$/, '')}/path#stop-${code}`
 export const mailLink = (site, token) => `${site.replace(/\/+$/, '')}/path#mail-${token}`
+export const homeLink = site => `${site.replace(/\/+$/, '')}/agent/overview` // an agent has a password of their own: a plain link, nobody gets in with it
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
 // Reads like a person wrote it: no banner, no button, one plain link on its own line, signed by the leader.
-export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null }) {
+export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null, page = null }) {
   const [subject, words] = MAILS[kind](me, rules)
   const lines = words.includes(LINK) || words.some(l => l.id) ? words : [...words, LINK] // P1245: { id, label } = an answer, its own link
   // P1300: somebody who came with a license gets the one about a contract too, so theirs can be stopped like a recruit's. "Is this your email?" may have gone to a stranger: no link to anybody's reminders.
-  const mail = kind !== 'confirm' && (kind !== 'agent' || !!me.auto), link = (kind === 'confirm' ? mailLink : pageLink)(site, token), off = stopLink(site, stop), by = firstName(leader) || 'Your team'
+  const mail = kind !== 'confirm' && (kind !== 'agent' || !!me.auto), link = page || (kind === 'confirm' ? mailLink : pageLink)(site, token), off = stopLink(site, stop), by = writer(leader)
   const to_ = l => `${link}.${l.id}`
   const p = l => `<p style="margin:0 0 14px">${l.id ? `<a href="${esc(to_(l))}">${esc(l.label)}</a>` : l === LINK ? `<a href="${esc(link)}">${esc(link)}</a>` : esc(l)}</p>`
   return {
-    to, subject, from: mailFrom(by), reply, // a reply goes to that leader's own email
+    to, subject, from: mailFrom(leader, me.team), reply, // a reply goes to that leader's own email
     text: [`Hi ${firstName(me.name)},`, ...lines.map(l => (l.id ? `${l.label}: ${to_(l)}` : l === LINK ? link : l)), by, ...(mail ? [`Stop reminders: ${off}`] : [])].join('\n\n'),
     html: `<!doctype html><html><body style="font:15px/1.5 Arial,Helvetica,sans-serif;color:#222222">${p(`Hi ${firstName(me.name)},`)}${lines.map(p).join('')}${p(by)}${mail ? `<p style="margin:24px 0 0;font-size:12px;color:#777777"><a href="${esc(off)}" style="color:#777777">Stop reminders</a></p>` : ''}</body></html>`,
     // not on the first one: that header is how mailing lists look, and it's from one person to one person
@@ -75,8 +76,12 @@ export async function sweep(d, now = new Date()) {
       const m = whichMail(row, now); if (!m) continue
       if (!await d.admin('my_path_mail_take', { p_person: row.person_id, p_mail: m.key })) continue
       n.due++
-      const token = await d.admin('recruit_link_new', { p_person: row.person_id, p_how: 'mail', p_by: null })
-      const ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id) })).catch(() => false)
+      const page = m.me.agent ? homeLink(d.site) : null; let ok = false
+      try {
+        const token = page ? null : await d.admin('recruit_link_new', { p_person: row.person_id, p_how: 'mail', p_by: null })
+        ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, page, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id) }))
+      } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }
+      // one that didn't go, for whatever reason, doesn't count as sent: it's tried again
       if (ok) { n.sent++; if (m.kind === 'ask') await d.admin('team_own_told', { p_person: row.person_id, p_key: m.me.ask.key }) } else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })
     } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }   // one person's trouble never stops the rest
   }

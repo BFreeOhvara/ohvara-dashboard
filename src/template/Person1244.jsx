@@ -120,7 +120,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
         {!portal && a && (!p?.agent_now || p.way === 'new') && saidWord(p) && told}
         {who.needsName && <WaName r={numbers[0]} act={act} busy={busy} need />}
         {p && !who.guess && <div className={`t23-now is-${p.status}`}><Chip tone={STATUS[p.status].tone}>{STATUS[p.status].word}</Chip><b>{p.reason}</b></div>}
-        {part('how we know', () => p && p.own && !who.guess && api?.own && <PersonOwn key={`o${p.id}`} p={p} api={api} busy={busy} run={run} />)}
+        {part('how we know', () => p && p.own && !who.guess && api?.own && <PersonOwn key={`o${p.id}`} p={p} api={api} busy={busy} run={run} eterna={rules.eterna !== false} />)}
         {leader && <p className="t87-role" data-role={isOwnerRow(a) ? 'owner' : 'leader'}><Chip tone="blue">{leaderWord(a || { leader: true }, house)}</Chip> {isOwnerRow(a) ? (house ? 'Runs the team.' : 'Owns the agency.') : 'Can invite, see stats, remove people and make Team Leaders.'}</p>}
         {part('right now', () => a && <Live a={a} listen={listen} real={real} />)}
         {tel && <div className="t23-reach">

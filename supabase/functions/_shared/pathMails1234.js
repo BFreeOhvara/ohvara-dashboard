@@ -7,8 +7,10 @@ import { bookEarly, bringList, chaptersDone, courseDay, currentChapter, dayTime,
 import { US_STATES } from './usStates.js'
 import { STATES } from './states1234.js'
 
-// P1246: from the leader, plain, like a person wrote it. "Casey at Saint Imperial".
-export const mailFrom = leader => `${firstName(leader) || 'Your team'} at Saint Imperial`
+// P1246: from the leader, plain, like a person wrote it. "Casey at Saint Imperial". P1300: with the name of their own team, whichever it is, and
+// without the letters that mean something else in an address. Nobody leads them right now = it's from the team.
+export const writer = leader => (/^your leader$/i.test(String(leader || '').trim()) ? '' : firstName(leader)) || 'Your team'
+export const mailFrom = (leader, team) => [writer(leader), String(team || '').replace(/[<>"\\,;:@()[\]\s]+/g, ' ').trim()].filter(Boolean).join(' at ')
 const time = v => toDate(v).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 const testAt = p => examDay(p) || p.dates?.exam_at

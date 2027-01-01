@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronRight, MailCheck, UserCheck } from 'lucide-react'
 import { useNote } from './kit'
 import { paths } from './paths'
 import { useNavKeys } from './useProducts'
 import { useDeals } from './useDeals1282'
+import { STEP_MOVED } from '../lib/team1120.js'
 import { useWayPage } from './useWayPage1300.js'
 import { Ctx, groupDone, groupWord, groupsOf, nextGroup, showCarriers, useRecruit } from './recruitCtx1246.js'
 import { CarriersBox, Group, HelpSheet, Now, One, Sheet, Step } from './RecruitParts1246'
@@ -18,6 +19,8 @@ export default function WayCard({ w, phone }) {
 const box = phone => (phone ? 'ma-glass ma-rise is-phone' : 'fx-tile')
 
 function Way({ w, phone }) {
+  const deals = useDeals().deals?.length || 0, before = useRef(deals) // their first sale: the card says goodbye right then, not at the next visit. (.deals = the server has it; .all counts one that's still on its way)
+  useEffect(() => { if (deals > before.current) window.dispatchEvent(new CustomEvent(STEP_MOVED, { detail: 'deal' })); before.current = deals }, [deals])
   const x = useWayPage(w), { c, setOpen, setHelping } = x, { me, way } = c, cars = showCarriers(c)
   return <Ctx.Provider value={c}>
     <div className={`w13${phone ? ' is-phone' : ''}${cars ? ' has-cars' : ''}`} data-way={way.t.kind}>

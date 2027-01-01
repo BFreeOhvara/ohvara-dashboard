@@ -2,7 +2,7 @@
 // Same person, same steps as the Tracker (lib/tracker1223.js): this file only says them in the recruit's words, adds the
 // course chapters (XCEL, 12 + the course exam) and works out the one next step, the countdown and who is stuck.
 // Sources: Nate's rules (win), then Quincy's flow. Every limit is a setting (PATH_RULES).
-import { CHECKLIST, checklist, daysSince, dayDate, examDay, failedExam, isItemDone, statesOf, stepIndex, toDate } from './tracker1223.js'
+import { CHECKLIST, OWN_CONTRACTS, checklist, daysSince, dayDate, examDay, failedExam, isItemDone, statesOf, stepIndex, toDate } from './tracker1223.js'
 import { anyReady, contractState, contractsSigned, inEterna } from './contracts1300.js'
 import { needsFor } from './need1300.js'
 import { US_STATES } from './usStates.js'
@@ -276,14 +276,14 @@ export function pathItems(p, rules) {
       : i.key === 'npn_issued' && licensed ? { label: 'Your license number and states', does: 'Your license number is called an NPN, and it’s on your license. We need it to start your contracts.', button: 'Add them', pair: true }
         : i.key === 'npn_issued' && askNpn(p) ? { label: 'Add your NPN', does: 'It’s your agent number, on your license. We need it to start your contracts.' }
           : i.key === 'contracts' ? inEterna(p) ? { list: true, button: null, does: `Each one comes by email${eterna ? ', from Eterna or SureLC' : ''}. Only you can sign it. ${NO_SSN}` } : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` }
-            : i.key === 'eterna' && !eterna ? { does: `${lead} sets them up. Then they come to you by email.` }
+            : i.key === 'eterna' && !eterna ? { own: true, does: `${lead} sets them up. Then they come to you by email.` }
               : i.key === 'old_contracts' && !eterna ? { link: null, linkWord: null }
                 : i.key === 'cleared' && p.way ? { does: 'It’s the last one before your first call.' }
                 : i.key === 'lessons' ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null)
   const mine = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['npn_issued', 'eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
     .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true) && (eterna || !i.eterna))
     .map(i => {
-      const mail = i.key === 'new_email' && insuranceMail(p.name), need = i.need ? needsFor(i.need, rules) : null
+      const mail = i.key === 'new_email' && insuranceMail(p.name || 'your name', eterna), need = i.need ? needsFor(i.need, rules) : null
       const x = { ...i, ...(mail ? { does: `Something like ${mail}` } : null), ...words(i), ...stateStep(p, i), done: own(i) || settled(p, i) }
       return need ? { ...x, does: [x.does, need.say].filter(Boolean).join(' '), links: need.links, asks: need.asks, later: need.later } : x
     })
@@ -299,12 +299,12 @@ export function pathItems(p, rules) {
   return list
 }
 const FIRST = ['npn_issued', 'before', 'info', 'new_email']
-// "nora.walker.vtr@gmail.com": what the new insurance email could look like
-export const insuranceMail = name => { const n = String(name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.'); return n ? `${n}.vtr@gmail.com` : '' }
+// "nora.walker.vtr@gmail.com": what the new insurance email could look like. VTR goes with Eterna.
+export const insuranceMail = (name, vtr = true) => { const n = String(name || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/ +/).filter(Boolean).join('.'); return n ? `${n}.${vtr ? 'vtr' : 'insurance'}@gmail.com` : '' }
 export function pathView(p, rules) {
   const items = pathItems(p, rules)
   // A failed test: the retake is the next step, whatever else is open.
-  const retake = failedExam(p)
+  const retake = failedExam(p) && items.some(i => i.key === 'exam_booked') // (somebody licensed has no test to take again)
   // The first open step that holds things up. A leader's side form comes up only when it's all that's left before they're cleared.
   // What waits for a carrier is passed over, and comes up when there's nothing else to do (P1300).
   const go = items.findIndex(i => !i.done && !free(i) && !i.waits), any = items.findIndex(i => !i.done && !free(i))
@@ -439,12 +439,16 @@ export const minutesWord = m => (m == null ? '' : m < 60 ? `${m} min` : `${Math.
 export const chapterRows = (course, now = new Date()) => chapterBlocks(course).map(c => ({ ...c, days: daysOn(c, now) }))
 
 // ── The same steps, for the people who lead (P1276) ────────────────────────────────────────────────────────────────
-export const listItem = i => (i.tk ? CHECKLIST.find(x => x.key === i.tk) : null)
+export const listItem = i => (i.own ? OWN_CONTRACTS : i.tk ? CHECKLIST.find(x => x.key === i.tk) : null) // own: a team without Eterna
 // What's the leader's own to do on somebody's steps right now, in the leader's words, each with its form.
 export function forLeader(p, rules) {
   // P1300: VTR's form is filled in from what they shared, so it waits for that and the license number.
   const all = pathView(p, rules).stages.flatMap(s => s.items), ready = hasNpn(p) && all.some(i => i.key === 'info' && i.state === 'done')
-  return all.filter(i => i.who === 'leader' && !i.daily && !i.closed && !i.waits && (i.state === 'now' || (i.side && i.state !== 'done' && ready)))
+  // Somebody who hasn't joined Discord yet doesn't hold up their own contracts: carriers take weeks. It does before they're cleared.
+  const open = all.filter(i => i.state !== 'done' && !free(i) && !i.waits), soon = open.some(i => i.key === 'groups' && i.state === 'now') ? open.find(i => i.key !== 'groups' && i.key !== 'cleared')?.key : null
+  // Practice calls their leader has already stay theirs when a carrier's first yes opens the Academy exam in front of them.
+  const kept = p.turns?.mocks && open.slice(0, open.findIndex(i => i.key === 'mocks') + 1).every(i => ['groups', 'mocks', 'carrier_proof', 'academy_exam', 'upline', 'orientation'].includes(i.tk || i.key)) ? 'mocks' : null
+  return all.filter(i => i.who === 'leader' && !i.daily && !i.closed && !i.waits && (i.state === 'now' || i.key === soon || (i.key === kept && i.state !== 'done') || (i.side && i.state !== 'done' && ready)))
     .map(i => { const t = listItem(i) || i; return { key: i.key, tk: i.tk || i.key, label: t.label, hint: t.hint || null, link: t.link || null, linkWord: t.linkWord || null } })
 }
 // What somebody still needs. One answer for the page and for Athena: with a portal of their own it's the portal's steps, in the

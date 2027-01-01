@@ -44,7 +44,7 @@ const leader = { id: 'l', rpc: async () => link }
 test('send: from the leader, plain, one link; marked sent only when it went', async () => {
   const d = deps({ user: leader }), r = await handle(d, { action: 'send', id: ID }, 'ip'), m = d.mails[0]
   assert.deepEqual(r.body, { ok: true, sent: true, email: 'm@example.com' }); assert.equal(names(d).at(-1), 'team_path_sent')
-  assert.equal(m.from, 'Nate at Saint Imperial'); assert.match(m.text, /^Hi Marcus,/); assert.ok(m.text.split('\n\n').includes(`https://saintimperialgroup.com/path#${T}`), 'alone on its line')
+  assert.equal(m.from, 'Nate at Saint Imperial Group'); assert.match(m.text, /^Hi Marcus,/); assert.ok(m.text.split('\n\n').includes(`https://saintimperialgroup.com/path#${T}`), 'alone on its line')
   assert.deepEqual(m.headers, {}, 'no list header on the first one'); assert.ok(m.text.includes(`#stop-${ID}`)); assert.doesNotMatch(m.html, /<img|<table|<button|background/)
   assert.ok(!JSON.stringify(r.body).includes(T), 'the answer never carries the link')
   const f = deps({ user: leader, send: async () => false }); assert.equal((await handle(f, { action: 'send', id: ID }, 'ip')).body.sent, false); assert.equal(names(f).at(-1), 'recruit_mail_failed')

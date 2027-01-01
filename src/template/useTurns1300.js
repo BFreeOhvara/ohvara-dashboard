@@ -26,7 +26,7 @@ async function run(fn, note, done) {
   put({ busy: true })
   try { const home = await fn(api); if (home?.rows) keep(home); else await load(); if (done) note?.(done); return true } catch (e) { await load(); note?.bad(e.message); return false } finally { put({ busy: false }) }
 }
-// → { on, lines (everyone who waits), mine (the ones who wait for this leader: the bell), busy, of(person), run(fn, note, done), api }
+// → { on, lines (everyone who waits), mine (the ones who wait for this leader: the bell), busy, of(person), run(fn, note, done), reload() }
 export function useTurns() {
   const real = useDataSource() === 'real', tab = useTeamTab(), key = tab.show && tab.kind === 'house' ? (real ? 'real' : 'sample') : null
   const s = useSyncExternalStore(sub, () => store, () => store)
@@ -38,7 +38,7 @@ export function useTurns() {
     return () => { if (--users === 0) { stop?.(); stop = null } }
   }, [key])
   const home = key && s.key === key ? s.home : NONE
-  return { ...home, real, busy: s.busy, of: id => home.lines.find(l => l.person_id === id) || null, run }
+  return { ...home, real, busy: s.busy, of: id => home.lines.find(l => l.person_id === id) || null, run, reload: load }
 }
 // Where one leads: the person's page, or the box in "What new people need".
 export function useTurnPlaces(close) {

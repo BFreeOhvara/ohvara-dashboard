@@ -62,6 +62,9 @@ async function world(w) {
   }
   // somebody with the sign-up link, who types an agent's name with that agent's number, or with their email
   const fake = async () => { const p = pick(P.filter(x => !x.acc && !['row', 'left'].includes(x.how))); if (!p || fakes.size > 2) return;   // (somebody a leader wrote down themselves before Eterna: older rules)
+    // P1300: on a leader's link on the website, as somebody who isn't licensed yet. Their page opens right there, and they type the number on it. No account, and nobody opened a link we sent
+    if (chance(0.4)) { const nm = pick([p.nm, p.en, 'Zed Stranger']), num = chance(0.8) ? p.npn : null, mail = !num || chance(0.4) ? p.mail : `fake${tag}.r${fakes.size}@x.example`, id = (await sql(`insert into team_people (team_id, name, step, npn, email) values ($1, $2, 'studying', $3, $4) returning id`, [T, nm, num, mail]))[0].id
+      await sql(`insert into team_path (person_id, team_id, token, email, unproven, auto_at, opened_at, info) values ($1, $2, encode(extensions.gen_random_bytes(32), 'hex'), $3, true, now(), now(), jsonb_strip_nulls(jsonb_build_object('npn', $4::text, 'email', $3::text)))`, [id, T, mail, num]); fakes.set(id, p); say(`  somebody who isn't ${p.en} fills in the website form as ${nm}${num ? ', and types that number' : ''}${mail === p.mail ? ', with their email' : ''}`); return }
     const id = `f1289${hex(SEED % 4096, 3)}-${hex(w % 65536, 4)}-4000-8000-0000000002${hex(fakes.size, 2)}`, mail = chance(0.5) && !P.some(x => x.acc && x.mail === p.mail) && ![...fakes.values()].includes(p); fakes.set(id, p); await user(id, mail ? p.mail : `fake${tag}.${fakes.size}@x.example`, pick([p.nm, p.en, 'Zed Stranger']), mail && chance(0.5) ? null : p.npn, { sure: !mail }); await joins(id); say(`  somebody who isn't ${p.en} signs up as them${mail ? ' with their email, not confirmed' : ''}`) }
   if (chance(0.3)) await fake()
   for (const p of P) say(`  ${sayP(p)}${p.how ? ` [${p.how}${p.acc ? `, account` : ''}]` : ''}`)
@@ -75,8 +78,8 @@ async function world(w) {
   for (const p of P) if (p.pol) for (let k = 1 + Math.floor(rnd() * 3); k--;) sells(p)
 
   const people = () => sql('select * from team_people where team_id = $1 order by created_at, id', [T]), pols = () => sql('select id, person_id, num, ap::int ap, gone_on from save_policies where team_id = $1', [T])
-  const sure = r => !r.agent_id || r.eterna_seen?.npn || P.some(p => p.acc === r.agent_id && p.checked)   // a number somebody with an account only typed proves nothing
-  const evidence = (r, pl) => new Set([...(truth.has(r.id) ? [truth.get(r.id)] : []), ...(fakes.has(r.agent_id) ? [`somebody else (as ${fakes.get(r.agent_id).i})`] : []), ...(r.npn && sure(r) ? P.filter(p => p.npn === r.npn).map(p => p.i) : []), ...(r.agent_id ? P.filter(p => p.acc === r.agent_id).map(p => p.i) : []), ...pl.filter(x => x.person_id === r.id).map(x => AP.get(x.ap))])
+  const sure = r => (!r.agent_id && !fakes.has(r.id)) || r.eterna_seen?.npn || P.some(p => p.acc === r.agent_id && p.checked)   // a number somebody with an account only typed proves nothing
+  const evidence = (r, pl) => new Set([...(truth.has(r.id) ? [truth.get(r.id)] : []), ...(fakes.has(r.agent_id || r.id) ? [`somebody else (as ${fakes.get(r.agent_id || r.id).i})`] : []), ...(r.npn && sure(r) ? P.filter(p => p.npn === r.npn).map(p => p.i) : []), ...(r.agent_id ? P.filter(p => p.acc === r.agent_id).map(p => p.i) : []), ...pl.filter(x => x.person_id === r.id).map(x => AP.get(x.ap))])
   const bells = async () => (await sql(`select concat_ws(' ', title, detail, message) t from notifications where profile_id in (select agent_id from agent_team_members where team_id = $1) or profile_id = any ($2)`, [T, [U.hal, L]])).map(x => x.t)
   const core = async () => JSON.stringify([(await sql(`select to_jsonb(p) - 'eterna_seen' - 'updated_at' - 'imported_at' - 'eterna_as' - 'followed_at' x from team_people p where team_id = $1 order by id`, [T])).map(r => r.x), (await sql(`select to_jsonb(s) - 'updated_at' - 'moved_at' - 'told_at' - 'decide_at' x from save_policies s where team_id = $1 order by id`, [T])).map(r => r.x)])
 
@@ -102,7 +105,7 @@ async function world(w) {
     for (const [id, p] of fakes) { const m = [(await call(id, 'save_mine'))?.items?.length || 0, (await call(id, 'my_eterna'))?.contracting?.carriers?.length || 0, rows.filter(r => r.agent_id === id && pl.some(x => x.person_id === r.id)).length]; if (m.some(Boolean)) { note('somebody else sees what Eterna has for an agent', `${tag} ${at}: ${p.en} ${m}`); say('   !! fake', p.en, m) } }
     const seen = new Set(); for (const x of pl) { if (seen.has(x.ap)) note('a policy twice', `${tag} ${at}: ${x.num}`); seen.add(x.ap) }
     const quiet = rows.filter(r => r.out === 'eterna'); if (quiet.length) {
-      const ids = quiet.map(r => r.id); for (const t of cols) if (!MAY.includes(t) && (await sql(`select 1 from public."${t}" where person_id = any ($1) limit 1`, [ids])).length) note(`something about somebody quiet in ${t}`, `${tag} ${at}`)
+      const ids = quiet.map(r => r.id); for (const t of cols) if (!MAY.includes(t) && (await sql(`select 1 from public."${t}" where person_id = any ($1)${t === 'activity_log' ? " and what not like '%Moved by itself%'" : ''} limit 1`, [ids])).length) note(`something about somebody quiet in ${t}`, `${tag} ${at}`)
       const b = await bells(); for (const r of quiet) if (b.some(x => x.includes(r.name)) && !P.some(p => p.acc && p.nm === r.name) && rows.filter(z => z.name === r.name).length === 1) { note('a message about somebody quiet', `${tag} ${at}: ${b.find(x => x.includes(r.name))}`) }
     }
     if (!e) { note('no Eterna on the page', `${tag} ${at}`); return }

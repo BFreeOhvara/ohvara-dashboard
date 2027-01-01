@@ -12,7 +12,9 @@ export function useWayPage({ data, run }, small = true) {
   const c = useMemo(() => {
     const p = portalOf(data), way = wayOf(p.me, p.rules)
     const todo = async (fn, said) => { try { await run(fn); if (said) note(said); return true } catch (e) { note.bad(e.message); return false } }
-    return { ...p, t: way.t, way, small, agent: true, note, mail: null, pick: null, save: (x, said) => todo(api => api.save(x), said),
+    return { ...p, t: way.t, way, small, agent: true, note, pick: null,
+      mail: p.me.held ? { to: p.me.sign_in, send: () => run(async api => { await api.resend(); return null }) } : null, // the group links, their leader's phone and Eterna wait for it
+      save: (x, said) => todo(api => api.save(x), said),
       addFile: (kind, f) => todo(async api => { await api.addFile(kind, f); return api.home() }, 'File added'),
       openFile: f => todo(async api => { window.location.assign(await api.openFile(f.id)); return null }),
       go: (tab, at) => setOpen(tab === 'info' ? { info: at } : tab === 'steps' ? { step: STAGE[at] || at } : null), look: i => setOpen({ step: STAGE[i.stage] || 'train' }), help: () => setHelping(true) }

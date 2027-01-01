@@ -44,6 +44,7 @@
 .r46-terms .pa-texts { margin: 6px 0 0 32px; font-size: 13px; line-height: 1.45; color: var(--ov-mid); }
 
 /* ── The way to the first sale, on top of Overview (WayCard1300.jsx). The recruit portal's pieces are white on blue there; here they're on a plain card. ── */
+.w13-box { display: flow-root; }
 .w13 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .w13.is-phone { --ov-hi: var(--ma-ink); --ov-mid: var(--ma-ink2); --ov-line: var(--ma-line); gap: 12px; }
 .w13 > .fx-tile { gap: 20px; padding: 22px 24px; } .w13.is-phone > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; padding: 16px; }

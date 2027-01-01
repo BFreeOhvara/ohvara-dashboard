@@ -629,6 +629,7 @@ const wordsIn = (n) => parts(n).w.length;
 //#endregion
 //#region src/lib/doorPeople1289.js
 const digits$1 = (v) => String(v ?? "").replace(/\D/g, ""), mail = (v) => String(v || "").trim().toLowerCase();
+const mailsOf = (p) => [p.email, ...p.mails || []].map(mail).filter(Boolean);
 const namesOf = (row) => [...new Set([row.name, ...row.also || []])];
 const keysOf = (row) => [...new Set(namesOf(row).map(keyOf).filter(Boolean))];
 const apart = (p, row) => !!(p.npn && row.npn && p.npn !== row.npn);
@@ -656,11 +657,16 @@ function proven(row, ctx) {
 			id: fit[0].id,
 			by: "npn"
 		};
+		const mailed = eterna.length || !row.email ? [] : l.filter((p) => mailsOf(p).includes(row.email) && sameHand(p, row));
+		if (mailed.length === 1) return {
+			id: mailed[0].id,
+			by: "email"
+		};
 		if (l.length && said) return said;
 		if (l.length && told && (told.unsure || fit.length)) return { no: true };
 		if (l.length && !told) return { ask: once(ids([...l, ...other])) };
 	}
-	for (const [k, is] of [["phone", (p) => digits$1(p.phone).slice(-10) === row.phone], ["email", (p) => mail(p.email) === row.email]]) {
+	for (const [k, is] of [["phone", (p) => digits$1(p.phone).slice(-10) === row.phone], ["email", (p) => mailsOf(p).includes(row.email)]]) {
 		const l = row[k] ? here(people.filter(is)) : [], fit = l.filter((p) => !apart(p, row) && sameHand(p, row)), has = fit.filter((p) => knows(p, row));
 		if (!l.length) continue;
 		const hit = has.length === 1 ? has : fit;
@@ -753,7 +759,7 @@ const freshOf = (row, ctx, m = {}) => ({
 	id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(),
 	name: row.name,
 	npn: row.npn || null,
-	email: row.email && !(ctx.people || []).some((p) => mail(p.email) === row.email) ? row.email : null,
+	email: row.email && !(ctx.people || []).some((p) => mailsOf(p).includes(row.email)) ? row.email : null,
 	as: keysOf(row),
 	...m.acc ? { acc: m.acc } : {},
 	...m.not?.length ? { not: m.not } : {}

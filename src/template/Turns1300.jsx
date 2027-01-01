@@ -19,7 +19,7 @@ export function Turn({ l, a = l.top, t, to, page = false, onDone }) {
   const note = useNote(), [say, setSay] = useState(false), [words, setWords] = useState(''), n = firstOf(l.name), id = l.person_id, tel = telOf(l.phone), busy = t.busy
   const go = (fn, done) => t.run(fn, note, done), at = a.text.indexOf(n)
   const answer = text => go(api => api.answer(id, a.key, text), text ? `Sent. ${n} sees it on their page` : `Done. ${n}’s page moves on`)
-  const done = async () => { if (await go(api => api.done(id, a.done), 'Saved')) onDone?.({ id, key: a.done, text: a.text }) }
+  const done = async () => { if (await go(api => api.done(id, a.done), 'Saved')) onDone?.({ id, key: a.done, text: a.was }) }
   const reach = tel && !page && <a className="tn-btn is-none" data-tone="none" href={`tel:${tel}`} data-turn-call><Phone size={15} aria-hidden="true" />Call</a>
   return <div className="tn-ask tu-one" data-turn={a.key} data-turn-person={id}>
     <div><p className="at-q">{page || at < 0 ? a.text : <>{a.text.slice(0, at)}<button type="button" className="at-name" onClick={() => to.person(id)}>{n}</button>{a.text.slice(at + n.length)}</>}</p>
@@ -48,7 +48,7 @@ export function TurnsNeed({ t, lines = t.mine, close, card = false }) {
     <h3 className="nb-h">{title}{lines.length > 0 && <span className="tm-mono">{lines.length}</span>}</h3>
     <ul className="tn-stack">{list.map(l => <li key={l.person_id}>{l.person_id === now ? <Turn key={l.top.key} l={l} t={t} to={to} onDone={setLast} />
       : <button type="button" className="tn-one" aria-expanded="false" onClick={() => setPick(l.person_id)} data-turn-line={l.person_id}><i className={`tu-dot${l.top.kind === 'stuck' || l.top.kind === 'no' ? ' is-hot' : ''}`} aria-hidden="true" /><span>{l.top.text}<small>{l.mine ? '' : `${firstOf(l.who)} has it · `}since {sinceWord(l.top.since)}{l.more > 0 && ` · and ${l.more} more`}</small></span><ChevronDown size={16} aria-hidden="true" /></button>}</li>)}</ul>
-    {last && <p className="tu-last" role="status"><span>Done: {last.text}</span><button type="button" className="at-name" disabled={t.busy} onClick={async () => { if (await t.run(api => api.undo(last.id, last.key), note, 'Put back on the list')) setLast(null) }} data-turn-undo><RotateCcw size={14} aria-hidden="true" />Undo</button></p>}
+    {last && <p className="tu-last" role="status"><span>{last.text}.</span><button type="button" className="at-name" disabled={t.busy} onClick={async () => { if (await t.run(api => api.undo(last.id, last.key), note, 'Put back on the list')) setLast(null) }} data-turn-undo><RotateCcw size={14} aria-hidden="true" />Undo</button></p>}
     {lines.length > list.length && <button type="button" className="tn-else" onClick={() => setAll(true)}>Show {lines.length - list.length} more</button>}
   </section>
 }

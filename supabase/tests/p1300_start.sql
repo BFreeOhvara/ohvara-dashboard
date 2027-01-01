@@ -121,6 +121,12 @@ select is((select v ->> 'page' from got where k = 'c2') || ' ' || (select (w.way
 select is((select step from pg_temp.row_(pg_temp.who('lena@example.com'))) || '/' || (select step from pg_temp.row_(pg_temp.who('nora.n@example.com'))), 'contracting/studying', 'each starts where they stand');
 insert into got select 'c3', pg_temp.site('marcus', 'Tim', 'Talker', 'tim@example.com', '2145550103', false, true, 'team');
 select is((select v -> 'page' from got where k = 'c3'), null, 'somebody who leads a team talks first: no page by itself');
+-- "Want to talk first?" on a leader's link: an application and a call, like today, and still that leader's
+update public.agent_teams set name = 'Saint Imperial' where id = pg_temp.t('1');
+select public.team_application_add('Tia', 'Talks', 'tia@example.com', '+12145550193', 'TX', false, 'new', null, '/join/marcus?utm=x', 'getting_licensed', '{"source":"facebook"}'), public.team_application_add('Tod', 'Talks', 'tod@example.com', '+12145550194', 'TX', false, 'new', null, '/join/nobody-here', 'getting_licensed', '{"source":"facebook"}');
+select is((select string_agg(a.first_name || ' ' || (a.assigned_to is not distinct from pg_temp.u('m1')) || ' ' || (a.utm ->> 'source'), ', ' order by a.first_name) from public.team_applications a where a.last_name = 'Talks'), 'Tia true Marcus''s link, Tod false facebook', 'from Marcus''s link she''s his, from a link that isn''t one nobody''s');
+select is((select distinct n.detail from public.notifications n where n.title = 'New applicant: Tia Talks' and n.profile_id = pg_temp.u('m1')), 'Tia Talks (TX, getting licensed) applied to join Saint Imperial with Marcus''s link. They want to talk first.', 'and it says so');
+update public.agent_teams set name = 'Crew' where id = pg_temp.t('1'); delete from public.team_applications where last_name = 'Talks';
 insert into got select 'c4', pg_temp.site('marcus', 'Mia', 'Many', 'mia@example.com', '2145550104', false, false);
 select is((select v - 'ok' - 'link' - 'first' from got where k = 'c4'), '{"page":"mail"}'::jsonb, 'too many from one place: only by email');
 -- somebody Marcus has on his list already, whom he knows more about than the form says
@@ -152,6 +158,10 @@ select is(pg_temp.home('n1') -> 'rules' -> 'held', '["discord","whatsapp"]'::jso
 select is((select string_agg(k || '=' || left(v::text, 60), ' ') from jsonb_each(pg_temp.home('n1') -> 'me') e(k, v) where k like 'leader%'), 'leader="Marcus Second" leader_phone=null', 'nor their leader''s number, only the name');
 select is(pg_temp.try($$select pg_temp.rec('n1', '{"ask":"discord"}')$$), 'It''s here already. Confirm your email and it shows.', 'asking for one of them says so, and nobody rings');
 select pg_temp.owner();
+-- what Eterna's readings may use to know somebody: a number, an email or a phone typed on a public page isn't proof
+create function pg_temp.known(k uuid) returns text language sql security definer as $$ select concat_ws(' ', z ->> 'npn', case when (z ->> 'typed')::boolean then 'typed' else 'sure' end, coalesce(z ->> 'email', 'no email'), coalesce(z ->> 'phone', 'no phone')) from jsonb_array_elements(public.door_ctx(pg_temp.t(), 'contracting', '2026-12-31') -> 'people') z where z ->> 'id' = k::text $$;
+update public.team_people set npn = '21119999' where id = pg_temp.who('nora.n@example.com');
+select is(pg_temp.known(pg_temp.who('nora.n@example.com')), '21119999 typed no email no phone', 'she typed another agent''s number: nothing of theirs can land on her page');
 -- the mail with their page: tapping it shows the address is theirs
 select is(pg_temp.due() ~ 'Nora Newcomer page', true, 'the page is still due by email');
 create temp table mail (k text primary key, v jsonb); grant all on mail to authenticated, recruit, service_role;
@@ -166,6 +176,13 @@ select is(pg_temp.open_((select v ->> 'link' from mail where k = 'nora'), 'n1'),
 select is((select email_confirm_pending::text from public.profiles where id = pg_temp.u('n1')) || ' ' || (select unproven::text from pg_temp.path_(pg_temp.who('nora.n@example.com'))) || ' ' || (select proven::text from public.licensed_answers where user_id = pg_temp.u('n1')), 'false false true', 'the address is hers');
 select is(pg_temp.home('n1') -> 'rules' -> 'need', '{"course_login":"Marcus texts it to you","discord":"https://discord.gg/abc123","whatsapp":"https://chat.whatsapp.com/abc"}'::jsonb, 'and everything shows');
 select is(pg_temp.home('n1') -> 'me' ->> 'leader_phone', '+12145559001', 'the leader''s number too');
+select is(pg_temp.known(pg_temp.who('nora.n@example.com')), '21119999 sure nora.n@example.com +12145550101', 'and Eterna''s readings know her by it');
+update public.team_people set done = done || '{"npn_issued":{"at":"2026-12-31T10:00:00Z","by":"Nora (their page)"}}' where id = pg_temp.who('nora.n@example.com');
+select is(pg_temp.known(pg_temp.who('nora.n@example.com')), '21119999 typed nora.n@example.com +12145550101', 'a number she typed herself stays only typed, with an email she did confirm');
+select is((select string_agg(x ->> 'typed', ' ') from public.team_people p, lateral (select jsonb_build_object('typed', public.path_typed(p)) x) z where p.id = pg_temp.who('nora.n@example.com')), 'npn', 'and nothing else about her is in doubt');
+update public.team_people set done = jsonb_set(done, '{npn_issued,by}', '"Marcus Second"') where id = pg_temp.who('nora.n@example.com');
+select is(pg_temp.known(pg_temp.who('nora.n@example.com')), '21119999 sure nora.n@example.com +12145550101', 'her leader says it''s true: then it is hers');
+update public.team_people set npn = null, done = done - 'npn_issued' where id = pg_temp.who('nora.n@example.com');
 select is(public.link_own((select v ->> 'link' from mail where k = 'nora'), pg_temp.u('n1')), 'in', 'the used link just goes to her page');
 -- licensed, from the screen
 select is(pg_temp.open_((select v ->> 'raw' from got where k = 'c2'), 'n2', '2026-10-30'), '{"agent":true,"ask":true}'::jsonb, 'Lena opens hers, and still picks a password');
@@ -191,6 +208,9 @@ select ok((select w.way is null and w.page_due is not null and w.auto_at is not 
 select ok(pg_temp.bells('m1', 'Noah') like '%Not licensed yet. They have their page, at Studying. Nothing for you to do yet.', 'the same one line: ' || pg_temp.bells('m1', 'Noah'));
 select pg_temp.join_('e3', 'Tia Teamlink', true, '1', 'o1', '11', pending => true);
 select ok((select w.way = 'new' and w.page_due is null and w.auto_at is not null from public.team_path w where w.user_id = pg_temp.u('e3')), 'the team''s own link: nobody has shown the email is theirs, so only Confirm your email goes out');
+-- her page asks her to, with a button that sends it again
+select is((select concat_ws(' ', v -> 'me' ->> 'held', v -> 'me' ->> 'sign_in') from (select pg_temp.way('e3') v) x), 'true p1300_e3@example.com', 'it says so, and where the link went');
+select is((select v -> 'me' ->> 'held' from (select pg_temp.way('e1') v) x), 'false', 'not to somebody who confirmed it');
 select is(public.path_confirm_words(pg_temp.u('e3')), '{"page":true,"team":"Crew","licensed":true}'::jsonb, 'and that one says where the page is');
 select pg_temp.join_('e4', 'Nia Notproven', false, '1', 'o1', '11', pending => true);
 select is(public.path_confirm_words(pg_temp.u('e4')), '{"page":true,"team":"Crew","licensed":false}'::jsonb);
@@ -225,10 +245,12 @@ select is(pg_temp.bells('m1', 'Ivy', 'leader_turn'), 'leader_turn: Fill out VTR�
 select is(pg_temp.bells('o1', 'Ivy', 'leader_turn'), '', 'only the leader who invited her');
 select pg_temp.way('e1', '{"info":{"street":"1 Main St","city":"Dallas","zip":"75201"}}');
 select is((select count(*) from public.notifications where profile_id = pg_temp.u('m1') and type = 'leader_turn' and title like '%Ivy%'), 1::bigint, 'saving something else doesn''t ring again');
-select pg_temp.way('e1', '{"done":"eo"}'); select pg_temp.way('e1', '{"done":"aml"}');
+select pg_temp.way('e1', '{"done":"eo"}');
 select is(pg_temp.turns(pg_temp.pid('e1')), 'vtr', 'her contracts wait until what comes first is done');
+select pg_temp.way('e1', '{"done":"aml"}');
+select is(pg_temp.turns(pg_temp.pid('e1')), 'eterna, vtr', 'then they''re his too, whether she joined Discord yet or not: carriers take weeks');
 select pg_temp.way('e1', '{"done":"groups"}');
-select is(pg_temp.turns(pg_temp.pid('e1')), 'eterna, vtr', 'then they''re his too');
+select is(pg_temp.turns(pg_temp.pid('e1')), 'eterna, vtr', 'joining changes nothing for him');
 select is((select string_agg(title || ' | ' || coalesce(detail, ''), ' // ' order by title) from public.notifications where profile_id = pg_temp.u('m1') and type = 'leader_turn' and title like '%Ivy%'), 'Fill out VTR’s form for Ivy | It’s your turn. VTR needs it 7 days before training. // Start Ivy’s carrier contracts | It’s your turn. They can’t go on without it.', 'one alert for each, each once');
 select ok(pg_temp.way('e1') -> 'me' -> 'turns' ?& array['eterna', 'vtr'] and pg_temp.way('e1') -> 'me' ->> 'turn_who' = 'Marcus' and (pg_temp.way('e1') -> 'me' -> 'turns' -> 'eterna' ->> 'since') is not null, 'she sees who has it, and since when');
 select is(pg_temp.try($$select pg_temp.way('e1', '{"remind":"eterna"}')$$), 'Give them two days first', 'no reminder on the first day'); select pg_temp.owner();
@@ -255,6 +277,16 @@ select pg_temp.way('e1', '{"stuck":"I can''t find the email from Eterna"}');
 select is(pg_temp.bells('m1', 'is stuck', 'leader_turn'), 'leader_turn: Ivy is stuck: I can''t find the email from Eterna | They’re waiting on your answer.', 'right away, with what it''s about');
 select is((select count(*) from public.notifications where profile_id in (pg_temp.u('m1'), pg_temp.u('o1')) and type = 'tracker_stuck'), 0::bigint, 'and not a second time as something else');
 select is(pg_temp.way('e1') -> 'me' -> 'turns' -> 'stuck' ->> 'note', 'I can''t find the email from Eterna', 'her own page still shows what she asked');
+-- she taps "I'm stuck" and says why a minute later: the same thing, with more words
+create function pg_temp.back(pid uuid, i interval) returns void language sql security definer as $$ update public.team_people set blocker = blocker || jsonb_build_object('at', (blocker ->> 'at')::timestamptz - i) where id = pid; $$;
+select pg_temp.back(pg_temp.pid('e1'), '10 minutes');
+create temp table rung as select count(*) n from public.notifications where profile_id = pg_temp.u('m1') and title like 'Ivy is stuck%';
+select pg_temp.way('e1', '{"stuck":"I can''t find the email from Eterna. I looked in spam"}');
+select is((select count(*) from public.notifications where profile_id = pg_temp.u('m1') and title like 'Ivy is stuck%') - (select n from rung), 0::bigint, 'more words a few minutes later don''t ring again');
+select is(pg_temp.way('e1') -> 'me' -> 'turns' -> 'stuck' ->> 'note', 'I can''t find the email from Eterna. I looked in spam', 'but he reads the newest');
+select pg_temp.back(pg_temp.pid('e1'), '2 hours'); update public.notifications set dedupe_key = null where title like 'Ivy is stuck%'; update rung set n = (select count(*) from public.notifications where profile_id = pg_temp.u('m1') and title like 'Ivy is stuck%');
+select pg_temp.way('e1', '{"stuck":"I can''t find the email from Eterna"}');
+select is((select count(*) from public.notifications where profile_id = pg_temp.u('m1') and title like 'Ivy is stuck%') - (select n from rung), 1::bigint, 'hours later it does');
 select pg_temp.be('m1');
 select is(pg_temp.try($$select public.turn_answer(pg_temp.pid('e1'), 'stuck', 'The password is hunter2')$$), 'Don’t put a password here. Call or text it to them.');
 select ok((select r -> 'turns' -> 0 from jsonb_array_elements(public.my_turns() -> 'rows') r where r ->> 'name' = 'Ivy Invited') @> '{"key":"stuck","note":"I can''t find the email from Eterna"}', 'it''s on top of Marcus''s list');
@@ -269,6 +301,7 @@ insert into mail select 'ivy', public.path_due_take(pg_temp.pid('e1'), 'mail');
 select ok((select v @> '{"mail":"confirm","email":"ivy.insurance@example.com"}' and v -> 'me' @> '{"sign_in":"p1300_e1@example.com","eterna":true}' from mail where k = 'ivy'), 'the link goes to the address she typed');
 select is(public.path_mail_ok('nonsense'), '{"ok":false}'::jsonb); select is(public.path_mail_ok((select v ->> 'link' from mail where k = 'ivy')), '{"ok":true,"email":"ivy.insurance@example.com"}'::jsonb, 'tapped: it''s hers');
 select is(public.path_mail_ok((select v ->> 'link' from mail where k = 'ivy')), '{"ok":true,"email":"ivy.insurance@example.com"}'::jsonb, 'twice is fine');
+select is((select x -> 'mails' from jsonb_array_elements(public.door_ctx(pg_temp.t(), 'contracting', 'run-1') -> 'people') x where x ->> 'id' = pg_temp.pid('e1')::text), '["ivy.insurance@example.com"]'::jsonb, 'and a row from Eterna with that email finds her');
 select ok('ivy.insurance@example.com' = any (public.team_people_emails(pg_temp.row_(pg_temp.pid('e1')))), 'Eterna''s list finds her by it now');
 select ok(pg_temp.way('e1') -> 'me' @> '{"mail_ok":"ivy.insurance@example.com","mail_wait":null,"sign_in":"p1300_e1@example.com"}', 'she signs in the way she did');
 select is(pg_temp.try($$select pg_temp.way('e1', '{"mail_again":true}')$$), 'That email is confirmed already'); select pg_temp.owner();
@@ -300,6 +333,14 @@ select is((select step from pg_temp.row_(pg_temp.pid('e1'))), 'academy', 'nothin
 select ok(pg_temp.said(pg_temp.pid('e1')) like '%Ohvara: %Contracting → Academy%Moved by itself: nothing is left for them to sign%', 'and the history says why: ' || right(pg_temp.said(pg_temp.pid('e1')), 220));
 select pg_temp.way('e1', '{"signed":{"name":"Americo","on":false}}');
 select ok((select p.step = 'academy' and not p.carriers @> '[{"name":"Americo","status":"Sent to Producer"}]' or exists (select 1 from jsonb_array_elements(p.carriers) x where x ->> 'name' = 'Americo' and not x ? 'signed') from pg_temp.row_(pg_temp.pid('e1')) p), 'taken back: it waits for her again. The list only goes forward by itself');
+-- an admin takes back what Eterna sent: so does the step up it brought
+select public.path_unmove(pg_temp.pid('e1'), now() + interval '1 minute');
+select is((select step from pg_temp.row_(pg_temp.pid('e1'))), 'academy', 'what moved before that update stays');
+select public.path_unmove(pg_temp.pid('e1'), now() - interval '1 minute');
+select is((select step || ' ' || (step_dates ? 'academy')::text from pg_temp.row_(pg_temp.pid('e1'))), 'contracting false', 'back at Contracting, as if it never happened');
+select pg_temp.way('e1', '{"signed":{"name":"Americo","on":true}}'); select public.path_unmove(pg_temp.pid('e1'), now() - interval '1 minute');
+select is((select step from pg_temp.row_(pg_temp.pid('e1'))), 'academy', 'the next time it''s true she moves again, and while it''s true she stays');
+select pg_temp.way('e1', '{"signed":{"name":"Americo","on":false}}');
 select pg_temp.carriers(pg_temp.pid('e1'), '{"Americo":"Rejected @2026-12-31","Mutual of Omaha":"Completed @2026-12-31","Ethos":"Sent to Carrier @2026-12-30"}');
 select is(pg_temp.turns(pg_temp.pid('e1')), 'no:Americo', 'a carrier''s no is the leader''s');
 select is(pg_temp.bells('m1', 'Americo said no'), 'leader_turn: Americo said no to Ivy | Decide what’s next for them.', 'who hears it at once');
@@ -343,6 +384,7 @@ select ok((select not unproven from public.team_path where user_id = pg_temp.u('
 select pg_temp.carriers(pg_temp.pid('n2'), '{"Americo":"Sent to Producer @2026-12-20","TransAmerica":"Sent to Producer @2026-12-22","Ethos":"Not Started"}');
 update public.team_path set auto_at = now() - interval '1 day' where user_id = pg_temp.u('n2');
 select is(pg_temp.turns(pg_temp.pid('n2')), '', 'she hears it first, by email: her leader not yet');
+select is((select (x -> pg_temp.pid('n2')::text) - 'past_carriers' from (select public.team_own_data(w.team_id) -> 'extra' x from public.team_path w where w.user_id = pg_temp.u('n2')) z), '{"flow":true,"way":"new","path":"licensed"}'::jsonb, 'the questions know she''s new here: no third word about a contract');
 create function pg_temp.mailme(k text, at_ timestamptz default now()) returns jsonb language sql security definer as $$ select x from jsonb_array_elements(public.my_path_mail_list(at_)) x where x ->> 'person_id' = pg_temp.pid(k)::text $$;
 -- 10 AM her time, whatever time this test runs
 create function pg_temp.ten() returns timestamptz language sql as $$ select ((now() at time zone 'America/Chicago')::date + time '10:00') at time zone 'America/Chicago' $$;
@@ -390,6 +432,12 @@ select is(pg_temp.mailme('n2', pg_temp.ten()) is not null, true); select is((sel
 -- their leader sends the page: from then on they're in
 select pg_temp.be('m1'); select public.team_path_make(pg_temp.p('j2'), 'hal@example.com', false); select pg_temp.owner();
 select ok((select auto_at is not null from pg_temp.path_(pg_temp.p('j2'))), 'a page their leader makes now is a new one');
+-- put at Contracting by hand, no number yet: they came with a license, so nobody tells them about the course
+select pg_temp.add('j3', 'Ida Byhand', '+12145550203', 'ida@example.com', 'contracting');
+select pg_temp.be('m1'); select public.team_path_make(pg_temp.p('j3'), 'ida@example.com', false); select pg_temp.owner();
+select is(public.my_path_me(pg_temp.p('j3')) ->> 'path' || coalesce(public.my_path_me(pg_temp.p('j2')) ->> 'path', ', none'), 'licensed, none', 'at Contracting = licensed, on their page and in the email');
+select is((select string_agg(coalesce(public.team_paths_json(pg_temp.t('1')) -> pg_temp.p(k)::text ->> 'path', 'none'), ', ' order by k) from unnest(array['j2', 'j3']) k), 'none, licensed', 'and on the leader''s');
+update public.team_people set dates = '{"course_start":"2026-11-01"}' where id = pg_temp.p('j3'); select is(public.my_path_me(pg_temp.p('j3')) ->> 'path', null, 'somebody who took the course here keeps that page');
 
 -- ── l. a team without Eterna ─────────────────────────────────────────────────────────────────────
 select pg_temp.way('e5', '{"start":true}');
@@ -407,6 +455,11 @@ select pg_temp.way('e5', '{"signed":{"name":"Americo","on":true}}');
 select ok((select p.carriers @> '[{"name":"Americo","status":"Sent to Carrier","src":"self"}]' and p.carriers -> 0 ? 'was' from pg_temp.row_(pg_temp.pid('e5')) p), 'nobody else would ever say it: what she taps is the word');
 select pg_temp.way('e5', '{"signed":{"name":"Americo","on":false}}');
 select ok((select p.carriers @> '[{"name":"Americo","status":"Sent to Producer","src":"leader"}]' and not p.carriers -> 0 ? 'was' from pg_temp.row_(pg_temp.pid('e5')) p), 'and back');
+-- somebody on that team without a page: the leader's own list, without them too. Pausing the bot takes nobody's steps away.
+select pg_temp.add('l2', 'Una Plain', null, null, 'contracting', '2');
+select is((select string_agg(r.words, ' | ' order by r.i) from public.team_steps_rows(pg_temp.row_(pg_temp.p('l2'))) r), 'Start their carrier contracts | Roleplay: 3 to 5 short a day, 2 recordings reviewed | Get your states | Pass 8 mock calls (80+ on 1 to 7, 70+ on 8) | Final sign-off', 'nothing they''d need Eterna for');
+update public.door_teams set is_on = false, last = '{"contracting":"2026-12-30T12:00:00Z"}' where team_id = pg_temp.t('1'); select ok(public.path_eterna(pg_temp.t('1')) and not public.path_eterna(pg_temp.t('2')), 'the bot is paused: the team still has Eterna');
+update public.door_teams set is_on = true, last = '{}' where team_id = pg_temp.t('1');
 
 -- ── m. somebody who only looks ───────────────────────────────────────────────────────────────────
 select is((select string_agg(x, ' | ') from (values (pg_temp.try($$select public.ghost_guard()$$))) v(x)), 'ok', 'a normal account saves');
@@ -537,5 +590,24 @@ select public.forms_done('f1300000-0000-4000-8000-000000000001', 'bot', '2027-01
 select ok(pg_temp.way('u7') -> 'me' -> 'answer' ->> 'text' like 'It starts Monday, Jan 18 at 2:00 PM%' and (select dates ->> 'orientation_at' = '2027-01-18T14:00' from pg_temp.row_(pg_temp.pid('u7'))), 'signed up, and told when');
 -- the leader's page reads the same five steps: it needs to know about the first call
 select ok((public.team_paths_json(pg_temp.t()) -> pg_temp.pid('u7')::text) ?& array['way', 'first_call'], 'the first call, for somebody on the way');
+insert into public.team_call_days (person_id, day, mtd_calls) select p.id, current_date, 7 from pg_temp.row_(pg_temp.pid('u7')) p where public.path_first_call(p.id) is null;
+select ok(public.path_first_call(pg_temp.pid('u7')) is not null, 'Eterna''s very first reading only has the month so far: 7 calls is a first call');
+-- an ask ends by itself once they're past the step it was for
+insert into public.path_turns (person_id, key, team_id) values (pg_temp.pid('u7'), 'need:discord', pg_temp.t()), (pg_temp.pid('u7'), 'need:practice', pg_temp.t());
+update public.team_path set done = done || '{"groups":{"at":"2026-12-31T12:00:00Z"}}' where person_id = pg_temp.pid('u7');
+select is((select string_agg(key, ' ' order by key) from public.path_turns where person_id = pg_temp.pid('u7') and key like 'need:%'), 'need:practice', 'she joined the groups, so nobody has to send her the link anymore');
+select ok(public.path_need_over(pg_temp.row_(pg_temp.pid('u7')), '{"course_start":{}}', 'course_login') and not public.path_need_over(pg_temp.row_(pg_temp.pid('u7')), '{}', 'training_time') and public.path_need_over(pg_temp.row_(pg_temp.pid('u7')), '{"cleared":{}}', 'training_time'));
+-- practice calls her leader has stay theirs when a carrier's first yes opens the Academy exam in front of them
+update public.team_people set step = 'academy', npn = '5550077', states = '{AL,AZ,CO,FL,GA,MD,MI,MS,NV,NM}', carriers = '[{"name":"Americo","status":"Sent to Carrier","at":"2026-12-30","src":"eterna"}]',
+  done = (select jsonb_object_agg(k, '{"at":"2026-12-31T10:00:00Z"}'::jsonb) from unnest('{npn_issued,eterna,vtr,prework,expectations,crm,state_proof}'::text[]) k) where id = pg_temp.pid('u7');
+update public.team_path set done = (select jsonb_object_agg(k, '{"at":"2026-12-31T10:00:00Z"}'::jsonb) from unnest('{info,new_email,eo,aml,profile,groups,before,states}'::text[]) k) where person_id = pg_temp.pid('u7');
+select is((select string_agg(key, ' ' order by key) from public.path_turns where person_id = pg_temp.pid('u7') and key not like 'need:%'), 'mocks', 'every carrier still looks at it: she goes on to her practice calls');
+update public.team_people set carriers = '[{"name":"Americo","status":"Completed","at":"2026-12-31","src":"eterna"}]' where id = pg_temp.pid('u7');
+select is((select r.k from public.team_steps_rows(pg_temp.row_(pg_temp.pid('u7'))) r where not r.waits order by r.i limit 1), 'carrier_proof', 'Americo says yes, so the Academy comes first again');
+select is((select string_agg(key, ' ' order by key) from public.path_turns where person_id = pg_temp.pid('u7') and key not like 'need:%'), 'mocks', 'and her practice calls don''t vanish from her leader''s list');
+update public.team_people set done = done - 'crm' where id = pg_temp.pid('u7');
+select is((select count(*) from public.path_turns where person_id = pg_temp.pid('u7') and key = 'mocks'), 0::bigint, 'they do when something she needs for them isn''t done after all');
+update public.team_people set done = done || '{"crm":{"at":"2026-12-31T10:00:00Z"}}' where id = pg_temp.pid('u7');
+select is((select count(*) from public.path_turns where person_id = pg_temp.pid('u7') and key = 'mocks'), 0::bigint, 'and with a yes from a carrier the exam comes first');
 select * from finish();
 rollback;

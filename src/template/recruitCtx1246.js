@@ -53,7 +53,7 @@ export const GROUPS = [
   { key: 'remind', label: 'Reminders', ask: 'Reminders' },
 ]
 // Their last agency is only asked of someone who already has a license, and then it replaces the "Past carriers" line.
-const LICENSED = GROUPS.map(g => (g.key === 'work' ? { ...g, f: g.f.filter(([k]) => k !== 'past') } : g.key === 'reach' ? { ...g, sub: 'The email your carriers write to' } : g.key === 'live' ? { ...g, sub: 'It goes on your contracts' } : g)), LEARNING = GROUPS.filter(g => !g.licensed)
+const LICENSED = GROUPS.map(g => (g.key === 'work' ? { ...g, sub: 'The number is on your license', f: g.f.filter(([k]) => k !== 'past') } : g.key === 'reach' ? { ...g, sub: 'The email your carriers write to' } : g.key === 'live' ? { ...g, sub: 'It goes on your contracts' } : g)), LEARNING = GROUPS.filter(g => !g.licensed)
 export const groupsOf = me => (me.path === 'licensed' ? LICENSED : LEARNING).filter(g => !g.forms || me.forms?.on)
 export const groupWord = (g, me) => {
   if (g.key === 'before') return !me.before ? 'Not answered yet' : me.before.covered ? 'Answered, not shared yet' : me.before.had ? me.before.agency : 'No other agency'
@@ -61,8 +61,9 @@ export const groupWord = (g, me) => {
   if (g.key === 'forms') { const l = myForms(me), n = k => l.filter(x => k.includes(x.state)).length; return n(['ask']) ? (n(['ask']) === l.length ? 'Not answered yet' : `${n(['ask'])} to answer`) : [n(['yes', 'going']) && `${n(['yes', 'going'])} to go`, n(['sent', 'done']) && `${n(['sent', 'done'])} sent`, n(['no']) && `${n(['no'])} you’ll send yourself`].filter(Boolean).join(', ') }
   if (g.key === 'files') return me.files.length ? `${me.files.length} ${me.files.length === 1 ? 'file' : 'files'}` : 'Nothing added yet'
   if (g.key === 'remind') return me.reminders === false ? 'Off' : 'On'
+  if (g.later) return has(me, 'npn') ? `NPN ${me.info?.npn || me.npn}` : 'When you have it' // nothing in here has to be filled in, so nothing is "to go"
   const have = g.f.filter(([k]) => has(me, k)).length
-  return have === g.f.length ? (me.covered || []).some(k => g.f.some(([x]) => x === k)) ? 'Filled in, not shared yet' : g.f.slice(0, 2).map(([k]) => me.info[k]).join(g.key === 'name' ? ' ' : ', ') : g.later && !have ? 'When you have it' : have ? `${g.f.length - have} to go` : 'Not filled in yet'
+  return have === g.f.length ? (me.covered || []).some(k => g.f.some(([x]) => x === k)) ? 'Filled in, not shared yet' : g.f.slice(0, 2).map(([k]) => me.info[k]).join(g.key === 'name' ? ' ' : ', ') : have ? `${g.f.length - have} to go` : 'Not filled in yet'
 }
 // P1300: the first time through, "Next" goes to the next screen that's still open, and every screen says which one it is ("2 of 3"). After that it's the
 // next one down the list. Nothing after the last one: then it's "Done".

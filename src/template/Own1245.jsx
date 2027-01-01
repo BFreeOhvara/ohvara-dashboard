@@ -104,7 +104,7 @@ export function QuietNow({ close, openPerson }) {
 }
 
 // On a person's page: how we know, what still needs proof, the quiet buttons, and a way to reach them when there is none.
-export function PersonOwn({ p, api, busy, run }) {
+export function PersonOwn({ p, api, busy, run, eterna = true }) {
   const f = firstOf(p.name), [email, setEmail] = useState(null), note = useNote()
   if (!p.own || !p.know && !p.says?.length) return null
   const none = p.know?.tone === 'none' && p.own.how !== 'off', good = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((email || '').trim())
@@ -112,7 +112,7 @@ export function PersonOwn({ p, api, busy, run }) {
   return <section className={`ow-person is-${p.know?.tone || 'ok'}`} data-own-person={p.know?.tone || 'says'}>
     {p.know && <p className="ow-know" data-own-know>{p.quiet ? askedWord(p) : p.know.text}{p.know.tone === 'wait' && p.own.ask?.text && <small>We asked: “{p.own.ask.text}” If you already know, tap it in below.</small>}</p>}
     {p.quiet && <QuietActs p={p} api={api} busy={busy} run={run} page />}
-    {(p.says || []).map(s => <p key={s.key} className="ow-says" data-own-says={s.key}><span><b>{f} says</b> “{s.word}”<small>{f} told us {whenAgo(s.at)}. A receipt, the NPN or Eterna proves it by itself.</small></span><button type="button" className="ow-btn is-good" disabled={busy} onClick={() => run(() => api.own.confirm(p.id, s.key), 'Confirmed')} data-own-confirm><Check size={15} aria-hidden="true" />It’s true</button></p>)}
+    {(p.says || []).map(s => <p key={s.key} className="ow-says" data-own-says={s.key}><span><b>{f} says</b> “{s.word}”<small>{f} told us {whenAgo(s.at)}. {eterna ? 'A receipt, the NPN or Eterna' : 'A receipt or the NPN'} proves it by itself.</small></span><button type="button" className="ow-btn is-good" disabled={busy} onClick={() => run(() => api.own.confirm(p.id, s.key), 'Confirmed')} data-own-confirm><Check size={15} aria-hidden="true" />It’s true</button></p>)}
     {none && api.portal && (email == null ? <button type="button" className="ow-btn is-none ow-wide" onClick={() => setEmail(p.email || '')} data-own-email><Mail size={15} aria-hidden="true" />{p.own.how === 'none' ? 'Add email' : `Send ${f}’s portal`}</button>
       : <form className="ow-form" onSubmit={send}><input className="tp-input" type="email" autoFocus autoComplete="off" aria-label={`${f}’s email`} placeholder={`${f}’s email`} value={email} onChange={e => setEmail(e.target.value)} /><button type="submit" className="ow-btn is-save" disabled={!good || busy} data-own-send>Send {f}’s portal</button></form>)}
   </section>

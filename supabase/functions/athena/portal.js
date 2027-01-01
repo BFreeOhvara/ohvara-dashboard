@@ -11250,7 +11250,10 @@ function pathItems(p, rules) {
 		list: true,
 		button: null,
 		does: `Each one comes by email${eterna ? ", from Eterna or SureLC" : ""}. Only you can sign it. ${NO_SSN}`
-	} : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` } : i.key === "eterna" && !eterna ? { does: `${lead} sets them up. Then they come to you by email.` } : i.key === "old_contracts" && !eterna ? {
+	} : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` } : i.key === "eterna" && !eterna ? {
+		own: true,
+		does: `${lead} sets them up. Then they come to you by email.`
+	} : i.key === "old_contracts" && !eterna ? {
 		link: null,
 		linkWord: null
 	} : i.key === "cleared" && p.way ? { does: "It’s the last one before your first call." } : i.key === "lessons" ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null;
@@ -11263,7 +11266,7 @@ function pathItems(p, rules) {
 		"eo",
 		"aml"
 	].includes(i.key)) && !(licensed && i.key === "course_start")).filter((i) => (i.when === "fingerprints" ? p.fingerprints !== false : i.when === "past" ? !!p.past_carriers : i.when === "licensed" ? licensed : true) && (eterna || !i.eterna)).map((i) => {
-		const mail = i.key === "new_email" && insuranceMail(p.name), need = i.need ? needsFor(i.need, rules) : null;
+		const mail = i.key === "new_email" && insuranceMail(p.name || "your name", eterna), need = i.need ? needsFor(i.need, rules) : null;
 		const x = {
 			...i,
 			...mail ? { does: `Something like ${mail}` } : null,
@@ -11319,13 +11322,13 @@ const FIRST = [
 	"info",
 	"new_email"
 ];
-const insuranceMail = (name) => {
+const insuranceMail = (name, vtr = true) => {
 	const n = String(name || "").toLowerCase().replace(/[^a-z ]/g, "").trim().split(/ +/).filter(Boolean).join(".");
-	return n ? `${n}.vtr@gmail.com` : "";
+	return n ? `${n}.${vtr ? "vtr" : "insurance"}@gmail.com` : "";
 };
 function pathView(p, rules) {
 	const items = pathItems(p, rules);
-	const retake = failedExam(p);
+	const retake = failedExam(p) && items.some((i) => i.key === "exam_booked");
 	const go = items.findIndex((i) => !i.done && !free(i) && !i.waits), any = items.findIndex((i) => !i.done && !free(i));
 	const must = go >= 0 && items[go].key !== "cleared" ? go : any, side = items.findIndex((i) => !i.done && i.side);
 	const open = side >= 0 && (must < 0 || items[must].key === "cleared") ? side : must;
@@ -11814,7 +11817,7 @@ function canStart(p, i, next, leader = false) {
 	if (i.optional) return [i.stage, "calls"].includes(next.stage);
 	if (i.key === "exam_booked") return bookEarly(p) && next.stage === "course";
 	if (i.key === "states" || i.key === "state_proof" && p.done?.states) return next.key === "upline";
-	if (i.key === "recordings") return next.key === "mocks";
+	if (i.key === "recordings") return next.key === "mocks" || next.key === "upline" && ["states", "state_proof"].every((k) => isItemDone(p, k));
 	if (next.key === "contracts" && i.key in BESIDE) return BESIDE[i.key].every((k) => isItemDone(p, k));
 	if (["eo", "aml"].includes(i.key)) return next.key === "npn_issued" || !!(p.done?.license && !p.done?.npn_issued);
 	if (i.key === "fingerprints_booked") {

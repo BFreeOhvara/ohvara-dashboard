@@ -14,14 +14,14 @@ export function sinceWord(v, now = new Date()) {
   return n == null ? '' : n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? new Date(v).toLocaleDateString('en-US', { weekday: 'long' }) : shortDate(v)
 }
 const item = k => CHECKLIST.find(i => i.key === k)
-// key → what it says, the button, and where it goes. do: tick = the Done button saves it · form = a form first, then Done ·
+// key → what it says, what it says once it's done (was), the button, and where it goes. do: tick = the Done button saves it · form = a form first, then Done ·
 // call = answer the person · fill = the box in "What new people need" · person = their page · who = yes or no, is this them?
 const STEP = {
-  eterna: n => ({ text: `Start ${n}’s carrier contracts`, do: 'form', done: 'eterna', go: 'Start them' }),
-  vtr: n => ({ text: `Fill out VTR’s form for ${n}`, do: 'form', done: 'vtr', go: 'Fill it out' }),
-  upline: n => ({ text: `Send Eterna your form for ${n}`, do: 'form', done: 'upline', go: 'Fill it out' }),
-  mocks: n => ({ text: `${n} is ready for the 8 practice calls`, do: 'tick', done: 'mocks', tick: 'They passed' }),
-  cleared: n => ({ text: `${n} is ready to be cleared for calls`, do: 'tick', done: 'cleared', tick: 'Clear for calls' }),
+  eterna: n => ({ text: `Start ${n}’s carrier contracts`, was: `${n}’s carrier contracts are started`, do: 'form', done: 'eterna', go: 'Start them' }),
+  vtr: n => ({ text: `Fill out VTR’s form for ${n}`, was: `VTR has the form for ${n}`, do: 'form', done: 'vtr', go: 'Fill it out' }),
+  upline: n => ({ text: `Send Eterna your form for ${n}`, was: `Eterna has your form for ${n}`, do: 'form', done: 'upline', go: 'Fill it out' }),
+  mocks: n => ({ text: `${n} is ready for the 8 practice calls`, was: `${n} passed the 8 practice calls`, do: 'tick', done: 'mocks', tick: 'They passed' }),
+  cleared: n => ({ text: `${n} is ready to be cleared for calls`, was: `${n} is cleared for calls`, do: 'tick', done: 'cleared', tick: 'Clear for calls' }),
   agent: n => ({ text: `Make ${n} an agent`, do: 'person', go: 'Make them an agent' }),
 }
 const NO_ETERNA = { eterna: { go: null } } // a team that has no Eterna: the same step, with no form to open

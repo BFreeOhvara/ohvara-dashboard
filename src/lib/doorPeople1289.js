@@ -1,7 +1,7 @@
 // P1289 — everybody in Eterna is in Ohvara. This file is who a row in Eterna is about, and who is new. Pure, packed with door1237.js.
 // The order, and what each can prove:
 //   1. the license number. Eterna's own always. One a leader wrote only with a name that can be theirs. One somebody typed for themselves never (typed): license numbers are
-//      public, so that's a question, until the registry has checked it
+//      public, so that's a question, until the registry has checked it, or Eterna has it with the email they confirmed (P1300)
 //   2. the phone or email, with the same first name: a couple can share both. An email an account hasn't confirmed never gets here (door_ctx)
 //   3. what a leader said
 //   4. the name Eterna itself wrote for somebody before (as), when it can't mean anybody else
@@ -12,6 +12,7 @@ import { looksLike, sameFirst, wordsIn } from './names1289.js'
 import { near } from './trackerImport1223.js'
 
 const digits = v => String(v ?? '').replace(/\D/g, ''), mail = v => String(v || '').trim().toLowerCase()
+const mailsOf = p => [p.email, ...(p.mails || [])].map(mail).filter(Boolean)   // mails = P1300: the insurance email they confirmed with a link, when they sign in with another one
 export const namesOf = row => [...new Set([row.name, ...(row.also || [])])]
 export const keysOf = row => [...new Set(namesOf(row).map(keyOf).filter(Boolean))]
 
@@ -37,11 +38,13 @@ function proven(row, ctx) {
     const l = here(people.filter(p => p.npn === row.npn)), eterna = l.filter(p => p.seen?.npn), fit = eterna.length ? eterna : l.filter(p => !p.typed && sameNumber(p, row))
     const other = eterna.length ? [] : own.filter(p => !l.includes(p))   // only typed here, and Eterna has somebody else under that very name
     if (fit.length === 1 && !other.length) return { id: fit[0].id, by: 'npn' }
+    // P1300: they typed the number themselves, and Eterna has it with the email they confirmed. Anybody can look up a number; only they could open that link
+    const mailed = eterna.length || !row.email ? [] : l.filter(p => mailsOf(p).includes(row.email) && sameHand(p, row)); if (mailed.length === 1) return { id: mailed[0].id, by: 'email' }
     if (l.length && said) return said
     if (l.length && told && (told.unsure || fit.length)) return { no: true }
     if (l.length && !told) return { ask: once(ids([...l, ...other])) }
   }
-  for (const [k, is] of [['phone', p => digits(p.phone).slice(-10) === row.phone], ['email', p => mail(p.email) === row.email]]) {
+  for (const [k, is] of [['phone', p => digits(p.phone).slice(-10) === row.phone], ['email', p => mailsOf(p).includes(row.email)]]) {
     const l = row[k] ? here(people.filter(is)) : [], fit = l.filter(p => !apart(p, row) && sameHand(p, row)), has = fit.filter(p => knows(p, row)); if (!l.length) continue
     const hit = has.length === 1 ? has : fit
     return hit.length === 1 ? { id: hit[0].id, by: k } : said || (told ? (fit.length ? { no: true } : elseOf(told)) : { ask: ids(fit.length ? fit : l) })
@@ -92,7 +95,7 @@ export const whoIs = (row, people, answers = [], more = {}) => whoAll([row], { p
 
 // Somebody new. Their id is made here, so everything else in the run can say it already; the database uses it, or the person who came in meanwhile.
 // An email somebody else here has isn't theirs. not: a leader said it's none of these, so the database doesn't take them for one of those either.
-export const freshOf = (row, ctx, m = {}) => ({ id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(), name: row.name, npn: row.npn || null, email: row.email && !(ctx.people || []).some(p => mail(p.email) === row.email) ? row.email : null, as: keysOf(row), ...(m.acc ? { acc: m.acc } : {}), ...(m.not?.length ? { not: m.not } : {}) })
+export const freshOf = (row, ctx, m = {}) => ({ id: ctx.id ? ctx.id() : globalThis.crypto.randomUUID(), name: row.name, npn: row.npn || null, email: row.email && !(ctx.people || []).some(p => mailsOf(p).includes(row.email)) ? row.email : null, as: keysOf(row), ...(m.acc ? { acc: m.acc } : {}), ...(m.not?.length ? { not: m.not } : {}) })
 // What a run proved about somebody: the names Eterna has for them, and their license number there. (It counts as Eterna's own once it's the one on their row.)
 export const tagOf = (row, p) => ({ as: keysOf(row), ...(row.npn && (!p?.npn || p.npn === row.npn) ? { npn: row.npn } : {}) })
 // More new people at once than a team grows in a day, on a page that was read before: somebody looks first. The first read brings everybody.

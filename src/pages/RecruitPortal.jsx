@@ -92,7 +92,7 @@ function Portal({ api: api0, id = null, by = null }) {
     const todo = (f, said) => { const p = line.current.then(f).then(x => { setGot({ d: x }); if (said) note(said); return true }, async e => { if (!await lost(e)) note.bad(e.message); return false }); line.current = p; return p }
     const save = (x, said) => todo(() => api.save(x), said), to = (tab, at) => `${base}/${tab}${at ? `/${at}` : ''}`
     const p = portalOf(d, by)
-    return { ...p, pick, note, save, to, mail: !id && d.me.confirm ? { to: inbox, send: licensedApi(supabase).resend } : null, go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true),
+    return { ...p, pick, note, save, to, mail: !id && (d.me.confirm || d.me.held) ? { to: inbox, send: licensedApi(supabase).resend } : null, go: (k, sub) => nav(to(k, sub)), look: i => nav(to('steps', i.stage)), help: () => setHelping(true),
       leave: () => nav(`/agent/team?tab=agents&person=${id}`),
       say: async (said, n) => { if (await save({ said, ...(said === 'finished' && n ? { chapters: n } : null), ...(said === 'stuck' ? { stuck: stuckOn(p.t, n) } : null) }) && said === 'stuck') setHelping('stuck') }, // P1300: their leader has it on the first tap
       addFile: api.addFile && ((kind, f) => todo(() => api.addFile(kind, f), 'File added')),

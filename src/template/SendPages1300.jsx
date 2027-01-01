@@ -26,7 +26,7 @@ export function SendPages({ people, api, onOpen, reload }) {
       setSaid(s => ({ ...s, [p.id]: r }))
     }
     setBusy(false); await reload?.()
-    if (n === go.length) note(`Sent to ${many(n)}`); else note.bad(`${many(go.length - n)} didn’t get it. The list says why.`)
+    if (n === go.length) { setOpen(false); setSaid({}); note(`Sent to ${many(n)}`) } else note.bad(`${many(go.length - n)} didn’t get it. The list says why.`)
   }
   const shut = () => { if (busy) return; setOpen(false); setSaid({}) }
   if ((!can.length || later === who) && !open) return null

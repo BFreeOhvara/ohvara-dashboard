@@ -13,7 +13,7 @@ import { SAID, accessOf, checkedToday, canStart, planDay, planRules, todayWords,
 import { needsFor } from '../lib/need1300.js'
 import { MUST, infoScreens, openScreens, screenWords } from '../lib/way1300.js'
 import { sure } from '../lib/licensed1278.js'
-import { GROUPS, filledBy, firstScreen, screenNo, telOf, upAlready, useRecruit, whoHas } from './recruitCtx1246.js'
+import { GROUPS, filledBy, firstScreen, groupsOf, screenNo, telOf, upAlready, useRecruit, whoHas } from './recruitCtx1246.js'
 import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
 import { doneForThem } from '../lib/forms1239.js'
 import { DoneForYou, SentForYou, TheirForms } from './RecruitForms1239'
@@ -44,7 +44,7 @@ export function Now({ last = null }) { // last (P1300) = said in place of today'
   // P1245: what the email or the leader's list is waiting on goes first, unless it's the very thing the page already asks.
   const ask = !c.by && c.own?.ask, same = ask && c.t.kind === 'result' && ask.kind === 'result'
   return <>{!c.by && c.own?.last && <div className="r46-undo"><OwnSaved said={c.own.last.said} onUndo={() => c.save({ own_undo: c.own.last.key }, 'Put back')} /></div>}
-    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}<Answer /><StuckNow /><MyMail />
+    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}<Answer /><StuckNow />{!c.mail && <MyMail />}
     {ask && !same ? <One kicker="Quick question" title={ask.text} kind="ask"><OwnAnswers key={ask.key} answers={ask.answers} first={c.pick} onPick={pick => c.save({ own: { key: ask.key, pick } })} /></One> : last || <Today />}</>
 }
 function Today() {
@@ -170,12 +170,14 @@ function Ask({ item, onClose }) {
   const isNpn = item?.key === 'npn_issued', picks = !!(item?.picks || item?.pair), npn = typed ?? (item?.pair && (c.me.info.npn || c.me.npn) || ''), states = picked ?? (c.me.states?.length ? c.me.states : c.me.st ? [c.me.st] : [])
   const sessions = item?.session ? liveSessions(item.session, undefined, (c.by && c.me.tz) || undefined, 6, c.by ? firstName(c.me.name) : 'you') : null
   const why = isNpn && !/^\d{5,10}$/.test(npn) ? 'An NPN is 5 to 10 digits.' : picks && !states.length ? 'Pick at least one state.' : item?.date && !sessions ? !day ? 'Pick the day.' : !time ? 'Add a time too.' : '' : item?.date && !day ? 'Pick one.' : ''
+  const after = item?.pair && !c.by && !c.me.agreed_at ? groupsOf(c.me).find(g => g.key === (c.me.before ? firstScreen(c.me) : 'before')) : null // the first of their short screens leads to the next one, like the others do
   const send = async () => {
     if (file && await c.addFile(item.up, file) === false) return
-    if (await c.save({ done: item.key, ...(isNpn ? { info: { npn } } : item.date ? { date: `${day}T${time}` } : null), ...(picks ? { states } : null) }, 'Saved') !== false) onClose()
+    if (await c.save({ done: item.key, ...(isNpn ? { info: { npn } } : item.date ? { date: `${day}T${time}` } : null), ...(picks ? { states } : null) }, 'Saved') === false) return
+    onClose(); if (after) c.go('info', after.key)
   }
-  return <Sheet open={!!item} onClose={onClose} title={item?.pair ? 'Your license' : isNpn ? 'What’s your NPN?' : picks ? 'Which states do you have?' : sessions ? (item.session === 'orientation' ? 'Which week?' : 'Which session?') : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? 'It’s your agent number, on your new license.' : item?.label}
-    footer={<><button type="button" className="tp-primary fx-accent" disabled={!!why} onClick={send} data-ask-save>Save</button>{why && <small className="r46-q" data-why>{why}</small>}</>}>
+  return <Sheet open={!!item} onClose={onClose} title={item?.pair ? 'Your license' : isNpn ? 'What’s your NPN?' : picks ? 'Which states do you have?' : sessions ? (item.session === 'orientation' ? 'Which week?' : 'Which session?') : item?.date ? 'When is it?' : 'Got your proof?'} sub={isNpn ? item.pair ? 'Your agent number. It’s on your license.' : 'It’s your agent number, on your new license.' : item?.label}
+    footer={<><button type="button" className="tp-primary fx-accent" disabled={!!why} onClick={send} data-ask-save>{after ? `Next: ${after.label.toLowerCase()}` : 'Save'}</button>{why && <small className="r46-q" data-why>{why}</small>}</>}>
     <div className="r46-form">
       {isNpn && <Field label="NPN"><input className="tp-input" inputMode="numeric" maxLength={10} value={npn} onChange={e => setNpn(e.target.value.replace(/\D/g, ''))} data-npn /></Field>}
       {picks && <PickStates value={states} onChange={setPicked} from={item.pair ? [] : item.from} />}
@@ -215,7 +217,7 @@ export function Step({ i }) {
 // P1300: Next is never gray. It waits for what was just typed, and when a box that a later step needs is empty it says which one and puts them in it.
 export function Group({ g, onNext, next, onDone }) {
   const c = useRecruit(), { me, by } = c, root = useRef(null), boxes = useRef({}), [miss, setMiss] = useState(null), [busy, setBusy] = useState(false)
-  const no = by ? '' : screenNo(g, me), mail = g.key === 'reach' && !by && !me.agreed_at ? c.known.email ? 'This is the email you sign in with. Change it if your carriers have another one.' : me.path === 'licensed' ? '' : `No email for insurance yet? Make a free one at gmail.com, like ${insuranceMail(me.name)}. We send a link there, so we know it’s yours.` : ''
+  const no = by ? '' : screenNo(g, me), mail = g.key === 'reach' && !by && !me.agreed_at ? c.known.email ? 'This is the email you sign in with. Change it if your carriers have another one.' : me.path === 'licensed' ? '' : `No email for insurance yet? Make a free one at gmail.com, like ${insuranceMail(me.name, c.rules?.eterna !== false)}. We send a link there, so we know it’s yours.` : ''
   const onwards = async () => {
     const all = (g.f || []).map(([k]) => boxes.current[k]).filter(Boolean), empty = !by && (MUST[g.key] || []).find(k => boxes.current[k] && !boxes.current[k].value())
     if (empty) { setMiss(empty); const el = root.current?.querySelector(`[data-f="${empty}"]`); (el?.matches('input') ? el : el?.querySelector('button, input'))?.focus(); return }
@@ -340,7 +342,7 @@ function Share() {
 export function HelpSheet({ open, onClose }) {
   const { me, by, save, rules } = useRecruit(), [why, setWhy] = useState(''), [more, setMore] = useState(''), [sent, setSent] = useState(false), who = whoHas(me), told = open === 'stuck' && !by
   const done = () => { onClose(); setWhy(''); setMore(''); setSent(false) }
-  const send = async () => { if (await save({ stuck: [why === ELSE ? '' : why, more.trim()].filter(Boolean).join(': ') }) !== false) setSent(true) }
+  const send = async () => { if (await save({ stuck: [why === ELSE ? '' : why, more.trim()].filter(Boolean).join('. ') }) !== false) setSent(true) }
   const call = !by && me.leader_phone && <a className="r46-soft r46-call" href={telOf(me.leader_phone)} data-help-call><Phone size={16} aria-hidden="true" />Call {firstName(me.leader)}</a>
   if (sent) return <Sheet open={open} onClose={done} title={`${who} has it`} sub="It stays on top of your page until you get an answer." footer={<>{call}<button type="button" className="tp-primary fx-accent" onClick={done} data-help-done>Done</button></>}>{null}</Sheet>
   return <Sheet open={!!open} onClose={done} title={told ? `${who} knows you’re stuck` : 'What’s in the way?'} sub={by ? 'This is what your recruit taps when they’re stuck.' : told ? 'Want to say what it is? It helps them answer.' : `${who} gets this right away.`}

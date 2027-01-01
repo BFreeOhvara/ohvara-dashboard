@@ -85,7 +85,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const asks = useTrackerAsks() // P1233: open questions, on the row and first on the person's page
   const athena = useAthena().data
   const marks = asks.on ? asks.marks : athena?.unconfirmed || {}
-  const reload = () => Promise.all([tr.on && tr.reload(), roster?.load?.(), onChange?.()])
+  const reload = () => Promise.all([tr.on && tr.reload(), turns.reload(), roster?.load?.(), onChange?.()]) // what waits for a leader changes with every step
   const { busy, run } = useRun(reload, real), note = useNote()
   const d = tr.data
   const steps = tr.on && !!d
@@ -112,7 +112,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
   const inEterna = finding ? findQuiet(e, f.q) : []
   const found = groups.reduce((n, [, , l]) => n + l.length, 0) + inEterna.length
   const at = d?.imports?.contracting?.at, old = at ? daysSince(at) : null, auto = d?.imports?.contracting?.door, isOld = old > rules.stale_import || (auto && isStale(at))
-  const age = steps && <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at && auto ? <>Eterna, updated {whenWord(at)}{isOld && <b className="t23-old"> · over a day old</b>}</> : at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
+  const age = steps && (at || rules.eterna !== false) && <p className={`t30-age${isOld ? ' is-old' : ''}`} data-eterna-age={old ?? ''}>{at && auto ? <>Eterna, updated {whenWord(at)}{isOld && <b className="t23-old"> · over a day old</b>}</> : at ? <>Eterna data as of {shortDate(at)}{isOld && <b className="t23-old"> · {old} days old</b>}</> : 'No Eterna data yet'}</p>
   const filtered = f.status !== 'all' || f.step !== 'all' || f.leader !== 'all' || f.q || only
   const picks = steps && <>
     <Select className="t23-f" label="Step" value={f.step} onChange={step => set({ step })} search={false} options={[{ value: 'all', label: 'All steps' }, ...viewSteps(view).map(([value, label]) => ({ value, label }))]} />

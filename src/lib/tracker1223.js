@@ -129,7 +129,7 @@ function stepStatus(p, r, now) {
     if (closeRateLow(p, r)) return S('watch', `Close rate ${p.stats.close}%, goal ${r.close_goal}%`)
     return S('on', p.sales?.last ? `Last deal ${agoWord(n)}` : `Live ${n <= 0 ? 'since today' : days(n)}`)
   }
-  if (p.step === 'contracting' && !(p.carriers || []).length) return S('none', 'No Eterna data yet')
+  if (p.step === 'contracting' && !(p.carriers || []).length) return S('none', NO_DATA(r))
   return slow()
 }
 
@@ -225,23 +225,29 @@ export function statesOf(p, rules) {
   return { have, now, later: Math.max(now, r.states_later), done: have >= now || !!p.done?.states, from: lead }
 }
 const CONTRACT_LINK = { link: 'https://agent.goeterna.com/contracting', linkWord: 'Eterna' }
+// P1300: a team without Eterna (rules.eterna === false): nothing that's only Eterna's or VTR's on its list, and nothing says Eterna. The same
+// keys as team_steps_rows in the database and the lines with eterna: true in path1234.js.
+const ETERNA_ONLY = ['vtr', 'program', 'prework', 'expectations', 'carrier_proof', 'academy_exam', 'crm', 'upline', 'orientation', 'state_proof']
+export const OWN_CONTRACTS = { key: 'eterna', step: 'contracting', date: 'eterna_at', label: 'Start their carrier contracts' }
+const listFor = rules => (rules?.eterna !== false ? CHECKLIST : CHECKLIST.filter(i => !ETERNA_ONLY.includes(i.key)).map(i => (i.key === 'eterna' ? OWN_CONTRACTS : i)))
+function NO_DATA(r) { return r.eterna === false ? 'No carriers yet' : 'No Eterna data yet' }
 const orList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} or ${a[a.length - 1]}`)
 
 function autoItem(key, p, r, now) {
   const seen = !!p.imported_at || (p.carriers || []).length > 0
-  const need = carrierNeeds(p, r)
+  const need = carrierNeeds(p, r), none = NO_DATA(r), link = r.eterna === false ? {} : CONTRACT_LINK
   const on = list => { const w = waitingCarriers(p, r, now).find(c => !list || list.includes(c.name)); return w ? `${w.name}: ${String(w.status).toLowerCase()}${w.days != null ? `, ${days(w.days)}` : ''}` : null }
   if (key === 'program') return { done: !p.program || p.program === r.program || !!p.done?.program, skip: !p.program, tick: true, label: 'Confirm program', hint: `Eterna says ${p.program}, we use ${r.program}`, ...CONTRACT_LINK }
-  if (key === 'tier1') return { done: need.tier1, label: `Tier 1 carrier: ${orList(r.tier1)}`, hint: seen ? on(r.tier1) : 'No Eterna data yet', ...CONTRACT_LINK }
-  if (key === 'tier2') return { done: need.tier2, label: `Tier 2 carrier: ${orList(r.tier2)}`, hint: seen ? on(r.tier2) : 'No Eterna data yet', ...CONTRACT_LINK }
-  if (key === 'third') return { done: need.total, label: `${r.carriers_total} carriers in total`, hint: seen ? [`${need.done.length} done`, on(null)].filter(Boolean).join('. ') : 'No Eterna data yet', ...CONTRACT_LINK }
+  if (key === 'tier1') return { done: need.tier1, label: `Tier 1 carrier: ${orList(r.tier1)}`, hint: seen ? on(r.tier1) : none, ...link }
+  if (key === 'tier2') return { done: need.tier2, label: `Tier 2 carrier: ${orList(r.tier2)}`, hint: seen ? on(r.tier2) : none, ...link }
+  if (key === 'third') return { done: need.total, label: `${r.carriers_total} carriers in total`, hint: seen ? [`${need.done.length} done`, on(null)].filter(Boolean).join('. ') : none, ...link }
   const s = statesOf(p, r)
-  return { done: s.done, label: `${s.now}+ lead states licensed`, hint: p.states ? `${s.have} of ${s.now} now, ${s.later} within 30 days` : 'No Eterna data yet', link: 'https://nipr.com', linkWord: 'NIPR' }
+  return { done: s.done, label: `${s.now}+ lead states licensed`, hint: p.states ? `${s.have} of ${s.now} now, ${s.later} within 30 days` : r.eterna === false ? 'No states yet' : none, link: 'https://nipr.com', linkWord: 'NIPR' }
 }
 export function checklist(p, rules, now = new Date()) {
   const r = withRules(rules)
   const at = stepIndex(p.step)
-  const items = CHECKLIST.map(i => {
+  const items = listFor(rules).map(i => {
     const s = stepIndex(i.step)
     if (i.auto) { const a = autoItem(i.key, p, r, now); return a.skip ? null : { ...i, ...a, later: s > at && !a.done } }
     const mark = p.done?.[i.key]
@@ -251,7 +257,7 @@ export function checklist(p, rules, now = new Date()) {
     return { ...i, done: !!known || s < at, by: mark?.by, at: mark?.at, assumed: known !== 'yes' && (!!known || s < at), later: s > at }
   }).filter(Boolean)
   const is = k => items.find(i => i.key === k)
-  if (!is('upline').done) is('orientation').later = true
+  if (is('upline') && !is('upline').done) is('orientation').later = true
   if (items.some(i => i.key !== 'cleared' && !i.done)) is('cleared').later = true
   return { now: items.filter(i => !i.done && !i.later), later: items.filter(i => !i.done && i.later), done: items.filter(i => i.done) }
 }
