@@ -27,14 +27,14 @@ html[data-look='new'] .nw .nw-dialer .fx-tile.dl-hero:is(::before, ::after) { di
 html[data-look='new'] .nw .nw-dialer .dl-ctl { flex-wrap: wrap; }
 
 .nw-listgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--nw-gap); }
-.nw-alist { display: flex; flex-direction: column; gap: 14px; }
+html[data-look='new'] .nw .nw-card.nw-alist.fx-tile { display: flex; flex-direction: column; gap: 14px; }
 .nw-alist header { position: relative; padding-right: 4px; } .nw-alist header > .nw-cover { position: absolute; inset: -8px; border-radius: 12px; } .nw-alist header > .nw-cover:focus-visible { outline: 2px solid var(--nl-ring); }
 .nw-alist h2 { font-family: var(--font-display); font-size: 16.5px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; } .nw-alist header:hover h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.nw-alist header p { font-size: 14px; line-height: 19px; color: var(--nl-ink-2); } .nw-alist header .tp-chip { margin-top: 4px; }
+.nw-alist header p { margin-top: 3px; font-size: 14px; line-height: 19px; color: var(--nl-ink-2); } .nw-alist header .tp-chip { margin-top: 4px; }
 .nw-way-l { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 6px 10px; font-size: 14px; color: var(--nl-ink); }
 .nw-way-l svg { color: var(--nl-ink-2); } .nw-way-l > span { display: flex; justify-content: space-between; gap: 10px; } .nw-way-l b { font-weight: 500; font-variant-numeric: tabular-nums; } .nw-way-l .nw-track { grid-column: 2; }
 .nw-way-l.is-off { color: var(--nl-ink-2); } .nw-way-l.is-off .nw-track { opacity: .5; }
-.nw-alist footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: auto; } .nw-alist footer:empty { display: none; }
+.nw-alist footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; } .nw-alist footer:empty { display: none; }
 .nw-alist .dl-mode { margin: 0; } html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg { display: inline-flex; width: auto; }
 .nw-alll { gap: 8px; align-self: flex-start; }
 .nw-onelist .rx-card > header :is(b, .rx-ic) { display: none; }

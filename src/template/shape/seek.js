@@ -1,10 +1,10 @@
 // P1296 — finds one thing on the sample and says where it is on the screen: What's where opens a page with ?find=<the line>, and this goes there
 // the way a person would (the menu, a tab, a button) and hands back the thing itself. A way is one string: 'address | click | click | the thing'.
 // A thing is 'what words': link, button, tab, field, h (a title), row or any, and the words are a pattern. Words with nothing before them are 'any'.
-// @me, @menu, @help, @bell, @search, @athena are the ways into those from any page: a phone has the menu and Search behind Menu.
+// @me, @menu, @help, @bell, @search, @athena are the ways into those from any page: a phone has the menu, Search and who you are behind Menu.
 const doc = globalThis.document
 const WAYS = {
-  me: [['button ^Your menu'], ['button ^Your menu']], menu: [[], ['button ^Menu$']], help: [['button ^Your menu', 'button ^Help$'], ['button ^Your menu', 'button ^Help$']], bell: [['button ^Notifications'], ['button ^Notifications']],
+  me: [['button ^Your menu'], ['button ^Menu$', 'button ^Your menu']], menu: [[], ['button ^Menu$']], help: [['button ^Help$'], ['button ^Menu$', 'button ^Help$']], bell: [['button ^Notifications'], ['button ^Notifications']],
   search: [['button ^Search'], ['button ^Menu$', 'button ^Search']], athena: [['button ^Ask Athena$'], ['button ^Ask Athena$']],
 }
 export const partsOf = (way, phone) => {

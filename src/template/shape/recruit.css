@@ -12,6 +12,7 @@ html[data-look='new'] .r46 .r46-one .r46-check { border-color: color-mix(in srgb
 html[data-look='new'] .r46 .r46-wait > div { border-radius: 12px; background: color-mix(in srgb, currentColor 9%, transparent); }
 html[data-look='new'] .r46 .r46-recs button { border-radius: 10px; }
 html[data-look='new'] .r46 .r46-text { font-weight: 500; }
+html[data-look='new'] .r46 .r46-leader + * { margin-top: 16px; }
 html[data-look='new'] .r46 .r46-leader b, html[data-look='new'] .r46 .r46-step b, html[data-look='new'] .r46 .r46-news b, html[data-look='new'] .r46 .r46-ok, html[data-look='new'] .r46 .r46-access.is-warn { font-weight: 500; }
 html[data-look='new'] .r46 .r46-soft { min-height: 40px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
 html[data-look='new'] .r46 .r46-days b { font-family: var(--nl-mono); font-size: 13px; font-weight: 400; border-radius: 10px; } html[data-look='new'] .r46 .r46-days .is-now b { color: var(--nl-blue-btn-ink); background: var(--nl-btn); } html[data-look='new'] .r46 .r46-days small { font-size: 12px; } html[data-look='new'] .r46 .r46-days .is-now small { font-weight: 500; }
