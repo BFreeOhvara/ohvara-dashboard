@@ -200,7 +200,7 @@ const timeLabel = (s) => {
 	return `${h % 12 || 12}:${String(D.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 const whenLabel = (s) => `${dayLabel(s)}, ${timeLabel(s)}`;
-const STAGES = {
+const STAGES$1 = {
 	new: {
 		label: "New",
 		chip: "New lead",
@@ -301,7 +301,7 @@ const STAGES = {
 		who: "No one"
 	}
 };
-const STAGE_KEYS = Object.keys(STAGES);
+const STAGE_KEYS = Object.keys(STAGES$1);
 const LEAD_LANES = [
 	{
 		key: "booked",
@@ -335,7 +335,7 @@ const LEAD_LANES = [
 	}
 ].map((l) => ({
 	...l,
-	stages: STAGE_KEYS.filter((k) => STAGES[k].lane === l.key)
+	stages: STAGE_KEYS.filter((k) => STAGES$1[k].lane === l.key)
 }));
 const TRIGGERS = [
 	{
@@ -818,7 +818,7 @@ function zonedTimeToUtcIso(dateTimeLocalStr, timeZone) {
 	}
 	return new Date(guess).toISOString();
 }
-const US_STATES = [
+const US_STATES$1 = [
 	["AL", "Alabama"],
 	["AK", "Alaska"],
 	["AZ", "Arizona"],
@@ -874,7 +874,7 @@ const US_STATES = [
 	code,
 	name
 }));
-const STATE_NAME = Object.fromEntries(US_STATES.map((s) => [s.code, s.name]));
+const STATE_NAME = Object.fromEntries(US_STATES$1.map((s) => [s.code, s.name]));
 const SPLIT_STATES = new Set([
 	"AK",
 	"AZ",
@@ -965,7 +965,7 @@ const CITY_ZONES = {
 };
 const normCity = (c) => String(c || "").toLowerCase().replace(/\./g, "").replace(/\bsaint\b/g, "st").replace(/\s+/g, " ").trim();
 const CITY_INDEX = Object.fromEntries(Object.entries(CITY_ZONES).map(([st, byZone]) => [st, new Map(Object.entries(byZone).flatMap(([tz, cities]) => cities.map((c) => [normCity(c), tz])))]));
-const STATE_CODES = new Set(US_STATES.map((s) => s.code));
+const STATE_CODES = new Set(US_STATES$1.map((s) => s.code));
 function zoneOf(state, city) {
 	const code = String(state || "").trim().toUpperCase();
 	if (!STATE_CODES.has(code)) return null;
@@ -7925,9 +7925,27 @@ const HELP = [
 		a: "You, or whoever takes over that lead. We erase them later by ourselves, and Delete health answers on the sheet does it right away. Never type a Social Security, license, bank or card number on a sheet."
 	},
 	{
+		id: "way",
+		group: "day",
+		her: true,
+		when: (c) => c.way && !c.leader,
+		q: "What is “Your way to the first sale”?",
+		words: "way to the first sale steps whats next start new agent licensed contracts training first call stuck",
+		a: (c) => `Everything between joining and your first sale, on ${homeName(c)}: your info, contracts, training, first call, first sale. The card on top says what’s next, or that your Team Leader has it. Tap I’m stuck and they hear it right away. It goes away by itself after your first sale.`
+	},
+	{
+		id: "carriers",
+		group: "day",
+		her: true,
+		when: (c) => c.way && !c.leader,
+		q: "Where are my contracts?",
+		words: "contracts contracting carriers carrier sign signature signed ready to sell approved appointed email spam social security bank details",
+		a: (c) => `On ${homeName(c)}, under Your carriers, one line each. Ready to sell: you can sell it. Sign it: the carrier sent you an email, so sign it there and then tap I signed it. Can’t find that email? Check your spam folder, then tap I’m stuck. Your Social Security number and bank details only go on the carriers’ own pages, never in Ohvara.`
+	},
+	{
 		id: "step",
 		group: "day",
-		when: (c) => c.own && !c.leader,
+		when: (c) => c.own && !c.leader && !c.way,
 		q: "What is the card at the top asking me?",
 		words: "next step quick question card exam test passed license licensing did you pass update my step",
 		a: (c) => `Your next step, or one quick question about getting licensed. It’s on ${homeName(c)}, and a question is in the bell too. Tap an answer and your Team Leader sees it. Wrong tap? Tap Undo right away. No card means there’s nothing to do.`
@@ -8056,7 +8074,25 @@ const HELP = [
 		when: (c) => c.leader && c.own,
 		q: "Who keeps everyone’s steps up to date?",
 		words: "gone quiet nudge not in anymore agents update themselves reminders daily message quiet stopped answering",
-		a: "They do. We ask each person one thing a day, and you get one message a day, only when there’s something new. Anyone who stops answering turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore."
+		a: "They do. We ask each person one thing a day, and you get one message a day, only when there’s something new or someone still waits for you. Anyone who stops answering, or never opens their page, turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore."
+	},
+	{
+		id: "turns",
+		group: "team",
+		her: true,
+		when: (c) => c.leader && c.house && c.portal,
+		q: "How do I know when someone new needs me?",
+		words: "needs you my turn waiting for me stuck help form contracts start carrier said no new person who is waiting",
+		a: "It’s in your bell and on top of Agents, under Needs you, as soon as it’s your turn: a form to fill in, contracts to start, someone who’s stuck, or a carrier that said no. One line for each person, with the button that does it. You hear about each thing once. What’s still open the next day is in your one message a day."
+	},
+	{
+		id: "need",
+		group: "team",
+		her: true,
+		when: (c) => c.leader && c.house && c.portal,
+		q: "Where do I put our course link, Discord and training times?",
+		words: "course link course login discord whatsapp vtr group daily training time zoom practice calls headshot states settings what new people need",
+		a: "On the Team page, tap the gear, then What new people need. Each answer shows up on the step where someone needs it. Leave one empty and they get a button that asks you instead. Never type a password there, only who gives it to them."
 	},
 	{
 		id: "add",
@@ -8064,7 +8100,7 @@ const HELP = [
 		when: (c) => c.leader,
 		q: "How do I add someone to my team?",
 		words: "add invite agent person recruit sign up link qr code join email text by hand licensed unlicensed not licensed",
-		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account. They tell us if they’re licensed, and get the right portal.", c.house ? "My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for anyone ready for their own account, and asks the same. Add by hand is for typing them in yourself." : "Anyone licensed who signs up from your Sign-up link is on your team right away. If someone isn’t licensed yet, we help them get it and tell you.")
+		a: (c) => say("On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account. They tell us if they’re licensed, and get the right portal.", c.house ? "My sign-up link has two. My link is for people you’ve met: one short form, and their own page opens right there. Team link is for anyone ready for their own account, and asks the same. Both put them on your Agents list. Add by hand is for typing them in yourself." : "Anyone licensed who signs up from your Sign-up link is on your team right away. If someone isn’t licensed yet, we help them get it and tell you.")
 	},
 	{
 		id: "listen",
@@ -8153,7 +8189,7 @@ const HELP = [
 		when: (c) => c.leader && c.house && c.portal,
 		q: "What is a recruit’s portal?",
 		words: "recruit portal my path link send email again replace link file upload steps getting licensed page",
-		a: "A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. Someone who joins from your invite and isn’t licensed yet gets it by themselves. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share."
+		a: "A recruit’s own page: what’s next, one step at a time, from getting set up to taking calls. Anyone who signs up with your link or your invite gets it right away. For people from before, tap Send everybody their page on Agents, or send it from one person’s page. You can open it too, see where they are and add a file for them. When a step is yours, their page says you have it. Only they can sign or share. Someone who’s licensed has the same steps on top of their Overview."
 	},
 	{
 		id: "makeagent",
@@ -8161,7 +8197,7 @@ const HELP = [
 		when: (c) => c.leader && c.house && c.portal,
 		q: "How do I turn a recruit into an agent?",
 		words: "make an agent recruit into agent account youre in link password finished onboarding ready calls",
-		a: "Once all seven steps are done and you’ve cleared them for calls, their page has a button to make them an agent. You see the cost first. They get an email that signs them in and asks them to pick a password."
+		a: "When all seven steps are done, tap Clear for calls on their page, and we ask you right away. Later works too: the button stays there. You see the cost first. They get an email that signs them in and asks them to pick a password."
 	},
 	{
 		id: "wrongpick",
@@ -8288,7 +8324,7 @@ const HELP = [
 		group: "account",
 		q: "How do I change which alerts I get?",
 		words: "alerts notifications push too many turn off mute sound bell",
-		a: "Open Settings, then Notifications. The switches are for alerts on your phone. Everything still shows in the bell."
+		a: "Open Settings, then Notifications. The switches are for alerts on your phone and by email. Everything still shows in the bell."
 	},
 	{
 		id: "app",
@@ -8314,6 +8350,7 @@ const faqFor = (f) => {
 		leader: !!f?.team,
 		house: !!f?.team,
 		portal: !!f?.portal,
+		way: !!f?.way,
 		member: !!f?.on_team,
 		deals: !!f?.deals,
 		alone: !!f?.alone
@@ -8321,6 +8358,3680 @@ const faqFor = (f) => {
 	const mine = new Set(HELP.filter((h) => h.her).map((h) => h.id));
 	return helpFor(c).filter((h) => mine.has(h.id)).map((h) => [h.q, h.a]);
 };
+
+//#endregion
+//#region src/lib/tracker1223.js
+const DAY = 864e5;
+const STEPS = [
+	["applied", "Applied"],
+	["call", "Call booked"],
+	["studying", "Studying"],
+	["exam", "Exam booked"],
+	["passed", "Passed"],
+	["npn", "NPN + fingerprints"],
+	["contracting", "Contracting"],
+	["academy", "Academy"],
+	["signoff", "Orientation + sign-off"],
+	["selling", "Selling"]
+];
+const STEP_KEYS = STEPS.map(([k]) => k);
+const STEP_WORD = Object.fromEntries(STEPS);
+const stepIndex = (k) => Math.max(0, STEP_KEYS.indexOf(k));
+const UPLINE_FORM = "https://signoff.eternaops.com/upline";
+const DEFAULT_RULES = {
+	exam_watch: 10,
+	exam_off: 14,
+	carrier_watch: 5,
+	carrier_off: 14,
+	carriers_needed_only: false,
+	deal_watch: 7,
+	deal_off: 14,
+	same_step: 14,
+	close_goal: 15,
+	close_min_calls: 30,
+	stale_import: 7,
+	tier1: [
+		"Mutual of Omaha",
+		"TransAmerica",
+		"Americo"
+	],
+	tier2: ["Corebridge", "Ethos"],
+	carriers_total: 3,
+	partial_counts: ["Mutual of Omaha"],
+	states: "AL AZ CO FL GA MD MI MS NV NM NC OH PA SC TN TX VA".split(" "),
+	states_now: 10,
+	states_later: 15,
+	program: "Spark",
+	discord_daily: false
+};
+const withRules = (r) => ({
+	...DEFAULT_RULES,
+	...r || {}
+});
+const toDate = (v) => v instanceof Date ? v : /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? /* @__PURE__ */ new Date(`${v}T12:00:00`) : new Date(v);
+let zone = null;
+const dayNo = (v) => {
+	const d = toDate(v);
+	if (zone && !/^\d{4}-\d{2}-\d{2}/.test(String(v).length <= 16 ? String(v) : "")) return Math.floor(Date.parse(`${d.toLocaleDateString("en-CA", { timeZone: zone })}T00:00:00Z`) / DAY);
+	return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
+};
+const daysSince = (v, now = /* @__PURE__ */ new Date()) => v == null || v === "" || Number.isNaN(+toDate(v)) ? null : dayNo(now) - dayNo(v);
+const shortDate = (v) => toDate(v).toLocaleDateString("en-US", {
+	month: "short",
+	day: "numeric"
+});
+const dayDate = (v) => toDate(v).toLocaleDateString("en-US", {
+	weekday: "short",
+	month: "short",
+	day: "numeric"
+}).replace(",", "");
+function carrierState(c, rules = DEFAULT_RULES) {
+	const s = String(c?.status || "").trim().toLowerCase();
+	if (s === "completed") return "done";
+	if (s === "partial") return rules.partial_counts.includes(c.name) ? "done" : "waiting";
+	if (s === "sent to carrier" || s === "sent to producer") return "waiting";
+	if (s === "not started") return "open";
+	return "none";
+}
+function carrierNeeds(p, rules = DEFAULT_RULES) {
+	const done = (p.carriers || []).filter((c) => carrierState(c, rules) === "done").map((c) => c.name);
+	const has = (list) => done.some((n) => list.includes(n));
+	return {
+		done,
+		tier1: has(rules.tier1),
+		tier2: has(rules.tier2),
+		total: done.length >= rules.carriers_total
+	};
+}
+const carriersMet = (p, rules) => {
+	const n = carrierNeeds(p, rules);
+	return n.tier1 && n.tier2 && n.total;
+};
+const CHECKLIST = [
+	{
+		key: "course_start",
+		step: "studying",
+		label: "Start the course",
+		date: "course_start"
+	},
+	{
+		key: "exam_booked",
+		step: "studying",
+		label: "Book the exam",
+		date: "exam_at",
+		ahead: true,
+		time: true,
+		link: "https://www.pearsonvue.com",
+		linkWord: "Pearson VUE"
+	},
+	{
+		key: "exam_passed",
+		step: "exam",
+		label: "Pass the exam"
+	},
+	{
+		key: "fingerprints_booked",
+		step: "passed",
+		label: "Book fingerprints",
+		date: "fingerprints_at",
+		ahead: true
+	},
+	{
+		key: "license",
+		step: "passed",
+		label: "Buy the state license",
+		date: "license_at",
+		link: "https://nipr.com",
+		linkWord: "NIPR"
+	},
+	{
+		key: "npn_applied",
+		step: "passed",
+		label: "Apply for the NPN",
+		date: "npn_applied_at",
+		link: "https://nipr.com",
+		linkWord: "NIPR"
+	},
+	{
+		key: "fingerprints_done",
+		step: "npn",
+		label: "Get fingerprints done"
+	},
+	{
+		key: "npn_issued",
+		step: "npn",
+		label: "NPN issued",
+		date: "npn_at"
+	},
+	{
+		key: "eterna",
+		step: "contracting",
+		label: "Onboard in Eterna",
+		date: "eterna_at",
+		link: "https://agent.goeterna.com/onboard",
+		linkWord: "Eterna"
+	},
+	{
+		key: "vtr",
+		step: "contracting",
+		label: "Fill out VTR’s form",
+		hint: "At least 7 days before training",
+		link: "https://vtrcontracting.netlify.app",
+		linkWord: "VTR’s form"
+	},
+	{
+		key: "program",
+		step: "contracting",
+		auto: true
+	},
+	{
+		key: "tier1",
+		step: "contracting",
+		auto: true
+	},
+	{
+		key: "tier2",
+		step: "contracting",
+		auto: true
+	},
+	{
+		key: "third",
+		step: "contracting",
+		auto: true
+	},
+	{
+		key: "prework",
+		step: "academy",
+		label: "Finish Academy pre-work",
+		link: "https://academy.eternaops.com",
+		linkWord: "Academy"
+	},
+	{
+		key: "expectations",
+		step: "academy",
+		label: "Sign Expectations",
+		link: "https://academy.eternaops.com",
+		linkWord: "Academy"
+	},
+	{
+		key: "carrier_proof",
+		step: "academy",
+		label: "Upload carrier proof",
+		link: "https://academy.eternaops.com",
+		linkWord: "Academy"
+	},
+	{
+		key: "academy_exam",
+		step: "academy",
+		label: "Pass the Academy exam, 80%+",
+		link: "https://academy.eternaops.com",
+		linkWord: "Academy"
+	},
+	{
+		key: "roleplay",
+		step: "academy",
+		label: "Roleplay: 3 to 5 short a day, 2 recordings reviewed"
+	},
+	{
+		key: "crm",
+		step: "signoff",
+		label: "Set up CRM + Dialpad"
+	},
+	{
+		key: "upline",
+		step: "signoff",
+		label: "Send Eterna the upline form",
+		hint: "The day they pass the Academy exam. Orientation waits for it.",
+		link: UPLINE_FORM,
+		linkWord: "Eterna’s form"
+	},
+	{
+		key: "orientation",
+		step: "signoff",
+		label: "Register for orientation (by Mon 9 AM ET)",
+		date: "orientation_at",
+		ahead: true
+	},
+	{
+		key: "states",
+		step: "signoff",
+		auto: true
+	},
+	{
+		key: "state_proof",
+		step: "signoff",
+		label: "Upload state proof"
+	},
+	{
+		key: "mocks",
+		step: "signoff",
+		label: "Pass 8 mock calls (80+ on 1 to 7, 70+ on 8)"
+	},
+	{
+		key: "signoff",
+		step: "signoff",
+		label: "Final sign-off",
+		date: "signoff_at"
+	},
+	{
+		key: "cleared",
+		step: "signoff",
+		label: "Clear them for calls"
+	}
+];
+const SHOWN_BY = {
+	prework: [
+		"expectations",
+		"carrier_proof",
+		"academy_exam"
+	],
+	carrier_proof: ["academy_exam"],
+	upline: [
+		"orientation",
+		"signoff",
+		"cleared"
+	]
+};
+function isItemDone(p, key) {
+	const date = CHECKLIST.find((i) => i.key === key)?.date;
+	if (p.done?.[key] || date && p.dates?.[date] || key === "npn_issued" && p.npn || ["eterna", "vtr"].includes(key) && (p.carriers?.length || p.has_carriers)) return "yes";
+	return (SHOWN_BY[key] || []).some((k) => isItemDone(p, k)) ? "shown" : "";
+}
+function statesOf(p, rules) {
+	const r = withRules(rules), lead = Array.isArray(r.states) ? r.states : r.lead_states || DEFAULT_RULES.states;
+	const now = typeof rules?.states === "number" ? rules.states : r.states_now, have = (p.states || []).filter((s) => lead.includes(s)).length;
+	return {
+		have,
+		now,
+		later: Math.max(now, r.states_later),
+		done: have >= now || !!p.done?.states,
+		from: lead
+	};
+}
+const failedExam = (p) => p.step === "studying" && ["failed", "no_show"].includes(p.dates?.exam_result);
+const examDay = (p) => {
+	const d = p.dates || {};
+	return (failedExam(p) ? d.retake_at : p.step === "exam" || p.step === "studying" && !d.exam_result ? d.exam_at : null) || null;
+};
+
+//#endregion
+//#region src/lib/contracts1300.js
+const CONTRACT_WORDS = {
+	"Sent to Producer": {
+		tone: "sign",
+		word: "Sign it"
+	},
+	Rejected: {
+		tone: "bad",
+		word: "They said no"
+	},
+	Partial: {
+		tone: "part",
+		word: "One part is missing"
+	},
+	"Sent to Carrier": {
+		tone: "wait",
+		word: "With the carrier"
+	},
+	"Not Started": {
+		tone: "none",
+		word: "Not started yet"
+	},
+	Completed: {
+		tone: "ok",
+		word: "Ready to sell"
+	},
+	Discarded: null,
+	"N/A": null
+};
+const ORDER = [
+	"sign",
+	"bad",
+	"part",
+	"wait",
+	"none",
+	"ok"
+];
+const BY = Object.fromEntries(Object.entries(CONTRACT_WORDS).map(([k, v]) => [k.toLowerCase(), v]));
+const low = (c) => String(c?.status || "").trim().toLowerCase();
+const SIGNED_DAYS = 7;
+const day = (v) => v ? String(v).slice(0, 10) : null;
+function contractOf(c, { rules, leader = "Your leader", now = /* @__PURE__ */ new Date() } = {}) {
+	const own = rules?.eterna === false;
+	const s = low(c), t = s in BY ? BY[s] : {
+		tone: "wait",
+		word: String(c?.status || "").trim() || "Not started yet"
+	};
+	if (!t || !c?.name) return null;
+	const n = daysSince(c.at, now), out = {
+		name: c.name,
+		at: day(c.at),
+		days: n == null ? null : Math.max(0, n),
+		signed: null
+	};
+	if (s === "partial" && withRules(rules).partial_counts.includes(c.name)) return {
+		...out,
+		...BY.completed,
+		line: ""
+	};
+	if (t.tone === "sign" && c.signed) {
+		const ago = daysSince(c.signed, now);
+		if (ago == null || ago < 7) return {
+			...out,
+			tone: "wait",
+			word: "You signed it",
+			line: own ? `It changes here once ${leader} updates it.` : "Eterna will show it soon.",
+			signed: c.signed
+		};
+		return {
+			...out,
+			...t,
+			line: `You said you signed it on ${shortDate(c.signed)}. ${own ? `It still shows as waiting, so ask ${leader}.` : "Eterna still waits for it, so look at their email again."}`
+		};
+	}
+	const line = t.tone === "sign" ? out.at ? `They emailed you on ${shortDate(out.at)}.` : "They emailed you." : s === "sent to carrier" ? out.at ? `Since ${shortDate(out.at)}.` : "" : t.tone === "bad" ? [`${leader} knows.`, c.note ? `They wrote: ${c.note}` : ""].filter(Boolean).join(" ") : "";
+	return {
+		...out,
+		...t,
+		line
+	};
+}
+const contractsOf = (p, o = {}) => (p?.carriers || []).map((c) => contractOf(c, o)).filter(Boolean).sort((a, b) => ORDER.indexOf(a.tone) - ORDER.indexOf(b.tone) || (b.days ?? -1) - (a.days ?? -1) || a.name.localeCompare(b.name));
+const inEterna = (p) => (p?.carriers || []).some((c) => !["n/a", "discarded"].includes(low(c)));
+const unsigned = (c, now) => low(c) === "sent to producer" && !(c.signed && !(daysSince(c.signed, now) >= 7));
+const toSign = (p, now = /* @__PURE__ */ new Date()) => (p?.carriers || []).filter((c) => unsigned(c, now));
+function contractState(p, rules, now = /* @__PURE__ */ new Date()) {
+	if (!inEterna(p)) return "hand";
+	if (carriersMet(p, withRules(rules))) return "met";
+	if (toSign(p, now).length) return "sign";
+	return (p.carriers || []).some((c) => [
+		"sent to producer",
+		"sent to carrier",
+		"partial",
+		"completed",
+		"rejected"
+	].includes(low(c))) ? "signed" : "soon";
+}
+const contractsSigned = (p, rules, now) => {
+	const s = contractState(p, rules, now);
+	return s === "hand" ? !!p?.done?.contracts : ["signed", "met"].includes(s);
+};
+const anyReady = (p, rules) => !inEterna(p) || (p.carriers || []).some((c) => low(c) === "completed" || low(c) === "partial" && withRules(rules).partial_counts.includes(c.name));
+function readLine(at, now = /* @__PURE__ */ new Date()) {
+	const n = daysSince(at, now);
+	if (n == null) return "";
+	const t = new Date(at).toLocaleTimeString("en-US", {
+		hour: "numeric",
+		minute: "2-digit"
+	});
+	return `Read from Eterna ${n <= 0 ? `today at ${t}` : n === 1 ? `yesterday at ${t}` : `on ${shortDate(at)}`}`;
+}
+
+//#endregion
+//#region src/lib/need1300.js
+const NEEDS = [
+	{
+		key: "course_link",
+		step: "course_start",
+		kind: "link",
+		label: "Course link",
+		hint: "Blank opens XCEL’s own sign-in page.",
+		extra: true
+	},
+	{
+		key: "course_login",
+		step: "course_start",
+		kind: "text",
+		label: "Who gives them the course login?",
+		hint: "Only who, like “Marcus” or “XCEL by email”. Never the login itself.",
+		ask: "the course login"
+	},
+	{
+		key: "discord",
+		step: "groups",
+		kind: "link",
+		label: "Discord link",
+		ask: "the Discord link"
+	},
+	{
+		key: "whatsapp",
+		step: "groups",
+		kind: "link",
+		label: "WhatsApp link",
+		ask: "the WhatsApp link"
+	},
+	{
+		key: "vtr_name",
+		step: "message",
+		kind: "text",
+		label: "Name of the VTR group",
+		hint: "They paste “Onboarding complete” there.",
+		extra: true,
+		eterna: true
+	},
+	{
+		key: "vtr_link",
+		step: "message",
+		kind: "link",
+		label: "VTR group link",
+		ask: "the VTR group link",
+		eterna: true
+	},
+	{
+		key: "training_time",
+		step: "roleplay",
+		kind: "text",
+		label: "When is the daily training?",
+		hint: "Like “9 AM Eastern”.",
+		ask: "the training time"
+	},
+	{
+		key: "training_link",
+		step: "roleplay",
+		kind: "link",
+		label: "Training link",
+		ask: "the training link"
+	},
+	{
+		key: "practice",
+		step: "mocks",
+		kind: "text",
+		label: "How do they book practice calls?",
+		hint: "Like “Text me two times that work for you”.",
+		ask: "how to book practice calls"
+	},
+	{
+		key: "practice_link",
+		step: "mocks",
+		kind: "link",
+		label: "Link to book practice calls",
+		hint: "If you have one.",
+		extra: true
+	},
+	{
+		key: "signoff_link",
+		step: "sign_off",
+		kind: "link",
+		label: "New Agent Sign Off, link to join",
+		ask: "the link for the sign off",
+		eterna: true
+	},
+	{
+		key: "headshot",
+		step: "headshot",
+		kind: "text",
+		label: "Where does a headshot go?",
+		hint: "They can always add it on their page. Say here if it has to go somewhere else too.",
+		extra: true
+	}
+];
+const forTeam = (rules) => NEEDS.filter((n) => !(n.eterna && rules?.eterna === false));
+const needsAll = (rules) => ({
+	...rules?.need || null,
+	course_link: rules?.path?.course_link || ""
+});
+const needOf = (rules, key) => String(needsAll(rules)[key] || "").trim();
+const needWord = (key) => NEEDS.find((n) => n.key === key)?.ask || "something";
+const PICK_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+const HELD = "The link shows here once you’ve confirmed your email.";
+function needsFor(step, rules) {
+	const held = (k) => (rules?.held || []).includes(k), mine = forTeam(rules).filter((n) => n.step === step);
+	if (!mine.length) return {
+		say: "",
+		links: [],
+		asks: []
+	};
+	const r = answers(step, rules, held);
+	return mine.some((n) => held(n.key)) ? {
+		...r,
+		later: HELD
+	} : r;
+}
+function answers(step, rules, held) {
+	const v = (k) => needOf(rules, k), open = (key, word) => v(key) ? [{
+		key,
+		link: v(key),
+		word
+	}] : [];
+	const ask = (...keys) => keys.filter((k) => !v(k) && !held(k)).map((k) => ({
+		key: k,
+		word: needWord(k)
+	}));
+	if (step === "course_start") return {
+		say: v("course_login") ? `Your login comes from ${v("course_login")}.` : "",
+		links: [],
+		asks: ask("course_login")
+	};
+	if (step === "groups") return {
+		say: "",
+		links: [...open("discord", "Open Discord"), ...open("whatsapp", "Open WhatsApp")],
+		asks: ask("discord", "whatsapp")
+	};
+	if (step === "roleplay") return {
+		say: v("training_time") ? `Monday to Friday, ${v("training_time")}.` : "",
+		links: open("training_link", "Join the training"),
+		asks: ask("training_time", "training_link")
+	};
+	if (step === "mocks") return {
+		say: v("practice") ? `To book one: ${v("practice")}` : v("practice_link") ? "Pick a time that works for you." : "",
+		links: open("practice_link", "Book a practice call"),
+		asks: v("practice_link") ? [] : ask("practice")
+	};
+	if (step === "sign_off") return {
+		say: "",
+		links: open("signoff_link", "Join the sign off"),
+		asks: ask("signoff_link")
+	};
+	if (step === "headshot") return {
+		say: v("headshot") ? `It goes here: ${v("headshot")}` : "",
+		links: [],
+		asks: []
+	};
+	if (step === "message") return {
+		say: v("vtr_name"),
+		links: open("vtr_link", "Open the group"),
+		asks: ask("vtr_link")
+	};
+	return {
+		say: "",
+		links: [],
+		asks: []
+	};
+}
+
+//#endregion
+//#region src/lib/usStates.js
+const US_STATES = [
+	{
+		code: "AL",
+		name: "Alabama"
+	},
+	{
+		code: "AK",
+		name: "Alaska"
+	},
+	{
+		code: "AZ",
+		name: "Arizona"
+	},
+	{
+		code: "AR",
+		name: "Arkansas"
+	},
+	{
+		code: "CA",
+		name: "California"
+	},
+	{
+		code: "CO",
+		name: "Colorado"
+	},
+	{
+		code: "CT",
+		name: "Connecticut"
+	},
+	{
+		code: "DE",
+		name: "Delaware"
+	},
+	{
+		code: "DC",
+		name: "District of Columbia"
+	},
+	{
+		code: "FL",
+		name: "Florida"
+	},
+	{
+		code: "GA",
+		name: "Georgia"
+	},
+	{
+		code: "HI",
+		name: "Hawaii"
+	},
+	{
+		code: "ID",
+		name: "Idaho"
+	},
+	{
+		code: "IL",
+		name: "Illinois"
+	},
+	{
+		code: "IN",
+		name: "Indiana"
+	},
+	{
+		code: "IA",
+		name: "Iowa"
+	},
+	{
+		code: "KS",
+		name: "Kansas"
+	},
+	{
+		code: "KY",
+		name: "Kentucky"
+	},
+	{
+		code: "LA",
+		name: "Louisiana"
+	},
+	{
+		code: "ME",
+		name: "Maine"
+	},
+	{
+		code: "MD",
+		name: "Maryland"
+	},
+	{
+		code: "MA",
+		name: "Massachusetts"
+	},
+	{
+		code: "MI",
+		name: "Michigan"
+	},
+	{
+		code: "MN",
+		name: "Minnesota"
+	},
+	{
+		code: "MS",
+		name: "Mississippi"
+	},
+	{
+		code: "MO",
+		name: "Missouri"
+	},
+	{
+		code: "MT",
+		name: "Montana"
+	},
+	{
+		code: "NE",
+		name: "Nebraska"
+	},
+	{
+		code: "NV",
+		name: "Nevada"
+	},
+	{
+		code: "NH",
+		name: "New Hampshire"
+	},
+	{
+		code: "NJ",
+		name: "New Jersey"
+	},
+	{
+		code: "NM",
+		name: "New Mexico"
+	},
+	{
+		code: "NY",
+		name: "New York"
+	},
+	{
+		code: "NC",
+		name: "North Carolina"
+	},
+	{
+		code: "ND",
+		name: "North Dakota"
+	},
+	{
+		code: "OH",
+		name: "Ohio"
+	},
+	{
+		code: "OK",
+		name: "Oklahoma"
+	},
+	{
+		code: "OR",
+		name: "Oregon"
+	},
+	{
+		code: "PA",
+		name: "Pennsylvania"
+	},
+	{
+		code: "RI",
+		name: "Rhode Island"
+	},
+	{
+		code: "SC",
+		name: "South Carolina"
+	},
+	{
+		code: "SD",
+		name: "South Dakota"
+	},
+	{
+		code: "TN",
+		name: "Tennessee"
+	},
+	{
+		code: "TX",
+		name: "Texas"
+	},
+	{
+		code: "UT",
+		name: "Utah"
+	},
+	{
+		code: "VT",
+		name: "Vermont"
+	},
+	{
+		code: "VA",
+		name: "Virginia"
+	},
+	{
+		code: "WA",
+		name: "Washington"
+	},
+	{
+		code: "WV",
+		name: "West Virginia"
+	},
+	{
+		code: "WI",
+		name: "Wisconsin"
+	},
+	{
+		code: "WY",
+		name: "Wyoming"
+	}
+];
+
+//#endregion
+//#region src/lib/states1234.js
+const STATES = {
+	AK: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ak/insurance.html",
+			src: "https://www.commerce.alaska.gov/web/ins/InsuranceProducer",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			link: "https://dps.alaska.gov/statewide/approved-fingerprinters/",
+			how: true,
+			when: "Someone on the state’s list puts your prints on a card, and you mail it in with your license application.",
+			after: "test",
+			src: "https://nipr.com/licensing-center/state-requirements/alaska-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: null,
+			src: "https://www.pearsonvue.com/us/en/ak/insurance.html",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 75,
+			prints: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/alaska-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	AL: {
+		test: {
+			who: "the University of Alabama",
+			book: "https://training.ua.edu/insurance-testing/",
+			src: "https://aldoi.gov/licensing/examsites.aspx",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://fieldprintalabama.com",
+			when: "After you pass, about a day before you apply for your license.",
+			after: "test",
+			src: "https://aldoi.gov/licensing/Fingerprinting.aspx",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "No wait after a first try. After a second, it’s 90 days.",
+			src: "https://training.ua.edu/insurance-testing/",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 80,
+			src: "https://nipr.com/licensing-center/state-requirements/alabama-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://training.ua.edu/insurance-testing/",
+			on: "2026-12-26"
+		}
+	},
+	AR: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/arins",
+			src: "https://insurance.arkansas.gov/industry-regulation/licensing/license-application-information/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			src: "https://insurance.arkansas.gov/industry-regulation/licensing/license-application-information/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that. After 3 tries, it’s 4 weeks.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/6386",
+			on: "2026-12-23"
+		},
+		report: {
+			text: "Arkansas also asks for a background check.",
+			src: "https://insurance.arkansas.gov/industry-regulation/licensing/license-application-information/",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 15,
+			src: "https://nipr.com/licensing-center/state-requirements/arkansas-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	AZ: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/anzins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12139",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://difi.az.gov/sites/default/files/AZ%20Fingerprint%20Process%20Guide%2020240111.pdf",
+			how: true,
+			code: "INS-055.A",
+			when: "After you apply for your license. Start on the state’s own site with this code. The page shows each step.",
+			after: "license",
+			src: "https://difi.az.gov/sites/default/files/AZ%20Fingerprint%20Process%20Guide%2020240111.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that. After 4 tries in a year, it’s a year’s wait.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12139",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 120,
+			src: "https://nipr.com/licensing-center/state-requirements/arizona-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://nipr.com/licensing-center/state-requirements/arizona-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	CA: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/cadi",
+			src: "https://www.insurance.ca.gov/0200-industry/0020-apply-license/0100-indiv-resident/upload/PSI-Candidate-Information-Bulletin-English-10-28-2026.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Capital Live Scan",
+			link: "https://www.applicantservices.com/CADOI",
+			when: "After you apply for your license.",
+			after: "license",
+			src: "https://www.insurance.ca.gov/0200-industry/0200-prod-licensing/0100-applicant-info/0300-ca-fingerprint/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: null,
+			src: "https://www.insurance.ca.gov/0200-industry/0020-apply-license/0100-indiv-resident/upload/PSI-Candidate-Information-Bulletin-English-10-28-2026.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 188,
+			src: "https://nipr.com/licensing-center/state-requirements/california-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.insurance.ca.gov/0200-industry/0030-seek-pre-lic/0400-prelicensing-faq/0100-12-hours-of-ethics-california-insurance-code-frequent-questions/",
+			on: "2026-12-26"
+		}
+	},
+	CO: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/co/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120600.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: null,
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120600.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120600.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 44,
+			src: "https://nipr.com/licensing-center/state-requirements/colorado-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	CT: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ct/insurance.html",
+			src: "https://portal.ct.gov/cid/licensing/producer-individual",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			src: "https://portal.ct.gov/cid/licensing/producer-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120700.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 140,
+			src: "https://nipr.com/licensing-center/state-requirements/connecticut-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "1 to 3 business days",
+			src: "https://nipr.com/licensing-center/state-requirements/connecticut-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	DC: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/dc/insurance.html",
+			src: "https://www.pearsonvue.com/us/en/dc/insurance.html",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://disb.dc.gov/publication/fingerprinting-requirements",
+			how: true,
+			when: "After you pass and apply for your license. DC’s insurance office sets up the visit.",
+			after: "license",
+			src: "https://disb.dc.gov/publication/fingerprinting-requirements",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120900.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 100,
+			src: "https://nipr.com/licensing-center/state-requirements/district-of-columbia-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "1 day",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120900.pdf",
+			on: "2026-12-26"
+		}
+	},
+	DE: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/de/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120800.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://uenroll.identogo.com/",
+			code: "27S46Z",
+			when: "After you pass. The report has to be under 90 days old when the state gets it.",
+			after: "test",
+			src: "https://insurance.delaware.gov/wp-content/uploads/sites/15/2025/06/Lic_Proc.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120800.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 125,
+			src: "https://nipr.com/licensing-center/state-requirements/delaware-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/120800.pdf",
+			on: "2026-12-26"
+		}
+	},
+	FL: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/fl/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121000.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://fl.state.identogo.com/?RESTART&DFSORI=DFS-1-FL921060Z",
+			when: "The same day as your test, if you can.",
+			src: "https://www.myfloridacfo.com/division/agents/licensing/agents-and-adjusters/fingerprinting-information",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: null,
+			src: "https://myfloridacfo.com/division/agents/licensing/faq",
+			on: "2026-12-23"
+		},
+		apply: {
+			who: "MyFloridaCFO",
+			link: "https://www.myfloridacfo.com/division/agents/licensing",
+			src: "https://www.myfloridacfo.com/division/agents/licensing/agents-and-adjusters/fingerprinting-information",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 55,
+			src: "https://www.myfloridacfo.com/division/agents/licensing/agents-and-adjusters/fees",
+			on: "2026-12-26"
+		}
+	},
+	GA: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ga/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121100.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://ga.state.identogo.com/ata",
+			code: "2TGJ6B",
+			when: "After you apply for your license. The state approves it first, then you pick a day.",
+			after: "license",
+			src: "https://oci.georgia.gov/document/document/licensing-background-check-fingerprinting-procedure",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 14 days before you test again. After a third try, it’s 60 days.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121100.pdf",
+			on: "2026-12-23"
+		},
+		apply: {
+			who: "Sircon",
+			link: "https://www.sircon.com/georgia",
+			src: "https://oci.georgia.gov/document/document/licensing-background-check-fingerprinting-procedure",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 120,
+			src: "https://oci.georgia.gov/get-insurance-agent-license",
+			on: "2026-12-26"
+		}
+	},
+	HI: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/hi/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121200.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://fieldprinthawaii.com",
+			code: "HI-DCCA-INS",
+			when: "After you pass, before you apply for your license.",
+			after: "test",
+			src: "https://cca.hawaii.gov/ins/producers-instructions_insurance_license/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "At a test center, wait 24 hours. Online, it’s 2 weeks.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121200.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 150,
+			src: "https://nipr.com/licensing-center/state-requirements/hawaii-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121200.pdf",
+			on: "2026-12-26"
+		}
+	},
+	IA: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ia/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://fieldprintiowa.com/individuals",
+			when: "After you apply for your license. Your NIPR confirmation has the code.",
+			after: "license",
+			src: "https://iid.iowa.gov/producer-fingerprinting-and-criminal-history-checks",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/iowa-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "3 to 4 business days",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121600.pdf",
+			on: "2026-12-26"
+		}
+	},
+	ID: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/id/insurance.html",
+			src: "https://doi.idaho.gov/industry/licensing-services/testing-and-fingerprints/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Pearson VUE",
+			link: "https://www.pearsonvue.com/us/en/id/insurance.html",
+			code: "InsID-FPELC",
+			codeNote: "Pick this in the exam list",
+			when: "You can book them with your test.",
+			src: "https://doi.idaho.gov/industry/licensing-services/testing-and-fingerprints/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 24 hours before you test again.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121300.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 80,
+			src: "https://nipr.com/licensing-center/state-requirements/idaho-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://doi.idaho.gov/industry/licensing-services/testing-and-fingerprints/",
+			on: "2026-12-26"
+		}
+	},
+	IL: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/il/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121400.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/illinois-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121400.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 215,
+			note: "It can be less, by your birth month.",
+			src: "https://nipr.com/licensing-center/state-requirements/illinois-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "5 days",
+			src: "https://nipr.com/licensing-center/state-requirements/illinois-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	IN: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/in/insurance.html",
+			src: "https://www.in.gov/idoi/licensing/resident-licensing/examination-procedure-checklist/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://www.in.gov/idoi/licensing/resident-licensing/resident-licensing-guidelinesrequirements/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 48 hours before you test again.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121500.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 40,
+			src: "https://nipr.com/licensing-center/state-requirements/indiana-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	KS: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ks/insurance.html",
+			src: "https://www.insurance.kansas.gov/licensing/producer-examinations",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Pearson VUE",
+			link: "https://www.pearsonvue.com/us/en/ks/insurance.html",
+			code: "KSINSFP",
+			codeNote: "Then pick this one",
+			when: "Do them before you apply for your license. Choose OTHER in the exam list.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121700.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 7 days before you test again.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121700.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 10,
+			prints: 60,
+			src: "https://nipr.com/licensing-center/state-requirements/kansas-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121700.pdf",
+			on: "2026-12-26"
+		}
+	},
+	KY: {
+		test: {
+			who: "the Kentucky Department of Insurance",
+			book: "https://insurance.ky.gov/doieservices/UserRole.aspx",
+			note: "Kentucky opens booking once it has gone through your application.",
+			src: "https://insurance.ky.gov/ppc/newstatic_Info.aspx?static_ID=71",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			src: "https://insurance.ky.gov/ppc/Documents/CHECKLIST%20apply%20for%20a%20license.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next business day.",
+			src: "https://insurance.ky.gov/ppc/newstatic_Info.aspx?static_ID=71",
+			on: "2026-12-23"
+		},
+		first: {
+			src: "https://insurance.ky.gov/ppc/newstatic_Info.aspx?static_ID=71",
+			on: "2026-12-23"
+		},
+		report: {
+			text: "Kentucky also asks for a background report from kycourts.gov.",
+			src: "https://insurance.ky.gov/ppc/Documents/CHECKLIST%20apply%20for%20a%20license.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 80,
+			test: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/kentucky-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	LA: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/ladi",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/4088",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://ldi.la.gov/industry/producer-adjuster/license-application/fingerprinting-requirements",
+			how: true,
+			when: "Wait until you’ve applied. Louisiana emails you how to book.",
+			after: "license",
+			src: "https://ldi.la.gov/industry/producer-adjuster/license-application/fingerprinting-requirements",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/4088",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 75,
+			src: "https://nipr.com/licensing-center/state-requirements/louisiana-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://test-takers.psiexams.com/api/content/bulletin/4088",
+			on: "2026-12-26"
+		}
+	},
+	MA: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ma/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122300.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleXXII/Chapter175/Section162L",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: null,
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122300.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 225,
+			src: "https://nipr.com/licensing-center/state-requirements/massachusetts-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	MD: {
+		test: {
+			who: "Prometric",
+			book: "https://www.prometric.com/exams/mia/",
+			src: "https://insurance.maryland.gov/Producer/Pages/Producer-Initial-and-Renewal-Licenses.aspx",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://insurance.maryland.gov/Producer/Pages/Producer-Initial-and-Renewal-Licenses.aspx",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 4 days before you test again.",
+			src: "https://www.prometric.com/files/mia/Maryland-Insurance-LIB.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 54,
+			src: "https://nipr.com/licensing-center/state-requirements/maryland-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://insurance.maryland.gov/Pages/Bulletins/24-19-Repealing-the-Prelicensing-Education-and-Experience-Requirements.aspx",
+			on: "2026-12-26"
+		}
+	},
+	ME: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/me/insurance.html",
+			src: "https://www.maine.gov/pfr/insurance/frequently-asked-questions/producers",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/maine-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 1 day.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122000.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 25,
+			src: "https://nipr.com/licensing-center/state-requirements/maine-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.maine.gov/pfr/insurance/frequently-asked-questions/producers",
+			on: "2026-12-26"
+		}
+	},
+	MI: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/midifs",
+			src: "https://www.michigan.gov/difs/industry/licensing-ins/examinations",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://www.michigan.gov/difs/industry/licensing-ins/agnt-ins/general-info/how-to-become-licensed-as-a-resident-producer",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/2736",
+			on: "2026-12-23"
+		},
+		first: {
+			src: "https://www.michigan.gov/difs/industry/licensing-ins/agnt-ins/general-info/how-to-become-licensed-as-a-resident-producer",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 10,
+			src: "https://nipr.com/licensing-center/state-requirements/michigan-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	MN: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/mnins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/11090",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "PSI",
+			link: "https://test-takers.psiexams.com/mnins",
+			when: "On the day of your test, at the same place.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/11090",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/11090",
+			on: "2026-12-23"
+		},
+		apply: {
+			who: "Sircon",
+			link: "https://www.sircon.com/minnesota",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/11090",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 60,
+			src: "https://nipr.com/licensing-center/state-requirements/minnesota-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	MO: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/mo/insurance.html",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/missouri-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 1 day.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 100,
+			src: "https://nipr.com/licensing-center/state-requirements/missouri-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "1 to 2 days",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122600.pdf",
+			on: "2026-12-26"
+		}
+	},
+	MS: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ms/insurance.html",
+			src: "https://www.mid.ms.gov/mississippi-insurance-department/licensing/licensing-examinations/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122500.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 1 day.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122500.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 101,
+			src: "https://nipr.com/licensing-center/state-requirements/mississippi-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	MT: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/mt/insurance.html",
+			src: "https://csimt.gov/steps-to-obtaining-a-resident-insurance-license/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			link: "https://csimt.gov/wp-content/uploads/2026/05/Fingerprints-for-Insurance-Licensing-Purposes_2026.pdf",
+			how: true,
+			code: "MT920050Z",
+			codeNote: "The ORI to put on your card",
+			when: "After you pass and apply. The police or a fingerprint shop puts them on a card, and you mail it in.",
+			after: "license",
+			src: "https://csimt.gov/wp-content/uploads/2026/05/Fingerprints-for-Insurance-Licensing-Purposes_2026.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122700.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 0,
+			src: "https://nipr.com/licensing-center/state-requirements/montana-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://csimt.gov/steps-to-obtaining-a-resident-insurance-license/",
+			on: "2026-12-26"
+		}
+	},
+	NC: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/nc/insurance.html",
+			note: "Pearson VUE emails you when you can book, 1 to 2 days after you apply.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/123400.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "A local police or sheriff’s office",
+			link: "https://www.ncdoi.gov/documents/agent-services/licensing-checklist-new-resident/download",
+			how: true,
+			when: "After you apply for your license. The form comes by email in 1 to 2 days.",
+			after: "license",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/123400.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/123400.pdf",
+			on: "2026-12-23"
+		},
+		first: {
+			src: "https://www.ncdoi.gov/documents/agent-services/licensing-checklist-new-resident/download",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 132,
+			src: "https://www.ncdoi.gov/documents/agent-services/licensing-checklist-new-resident/download",
+			on: "2026-12-26"
+		}
+	},
+	ND: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/ndins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/8286",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "PSI",
+			link: "https://www.insurance.nd.gov/producers/resident-producer/apply-resident-producer-license",
+			how: true,
+			when: "On the day of your test in Bismarck or Fargo. The page lists what to bring.",
+			src: "https://www.insurance.nd.gov/producers/resident-producer/apply-resident-producer-license",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/8286",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 100,
+			src: "https://nipr.com/licensing-center/state-requirements/north-dakota-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.insurance.nd.gov/producers/resident-producer/apply-resident-producer-license",
+			on: "2026-12-26"
+		}
+	},
+	NE: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/neins",
+			src: "https://doi.nebraska.gov/sites/default/files/doc/CandidateInfoBulletin.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://doi.nebraska.gov/sites/default/files/doc/First%20Time%20Licensee%20Checklist%20No%20Remote%20Testing.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day.",
+			src: "https://doi.nebraska.gov/sites/default/files/doc/First%20Time%20Licensee%20Checklist%20No%20Remote%20Testing.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/nebraska-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "2 to 3 days",
+			src: "https://doi.nebraska.gov/sites/default/files/doc/CandidateInfoBulletin.pdf",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://doi.nebraska.gov/sites/default/files/doc/First%20Time%20Licensee%20Checklist%20No%20Remote%20Testing.pdf",
+			on: "2026-12-26"
+		}
+	},
+	NH: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/nhins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12113",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/new-hampshire-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12113",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 210,
+			src: "https://nipr.com/licensing-center/state-requirements/new-hampshire-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12113",
+			on: "2026-12-26"
+		}
+	},
+	NJ: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/njins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/1640",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://uenroll.identogo.com/",
+			code: "2F16Y3",
+			when: "Right after you pass, before you apply for your license.",
+			after: "test",
+			src: "https://www.nj.gov/dobi/insliced/livescan.htm",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/1640",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 170,
+			src: "https://nipr.com/licensing-center/state-requirements/new-jersey-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	NM: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/nmins",
+			src: "https://www.osi.state.nm.us/en/individuals-and-agencies/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://nm.state.identogo.com/",
+			code: "2BH27J",
+			when: "After you pass, before you apply for your license.",
+			after: "test",
+			src: "https://www.osi.state.nm.us/wp-content/uploads/2026/10/INDIVDUAL-LICENSING-INSTRUCTIONS.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that. After a fourth try, it’s 6 months.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12151",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 30,
+			src: "https://nipr.com/licensing-center/state-requirements/new-mexico-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://test-takers.psiexams.com/api/content/bulletin/12151",
+			on: "2026-12-26"
+		}
+	},
+	NV: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/nv/insurance.html",
+			src: "https://doi.nv.gov/Licensing/License_Types/Producer/Individuals/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "A shop on Nevada’s list",
+			link: "https://doi.nv.gov/Licensing/Fingerprints_and_Background_Reports/",
+			how: true,
+			when: "Only after you apply for your license. Bring the form from your confirmation email.",
+			after: "license",
+			src: "https://doi.nv.gov/Licensing/Fingerprints_and_Background_Reports/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/122900.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 185,
+			src: "https://nipr.com/licensing-center/state-requirements/nevada-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://doi.nv.gov/Licensing/License_Types/Producer/Individuals/",
+			on: "2026-12-26"
+		}
+	},
+	NY: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/nyins",
+			src: "https://www.dfs.ny.gov/apps_and_licensing/agents_and_brokers/home",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/new-york-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7228",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 80,
+			note: "Or $40 if your license runs a year or less.",
+			src: "https://nipr.com/licensing-center/state-requirements/new-york-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	OH: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/ohins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/5493",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "PSI",
+			link: "https://test-takers.psiexams.com/ohins",
+			when: "On the day of your test, at the same place.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/5493",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/5493",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 10,
+			src: "https://nipr.com/licensing-center/state-requirements/ohio-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	OK: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/okins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/10769",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/oklahoma-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/10769",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 60,
+			src: "https://nipr.com/licensing-center/state-requirements/oklahoma-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://test-takers.psiexams.com/api/content/bulletin/10769",
+			on: "2026-12-26"
+		}
+	},
+	OR: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/orins",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7301",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://www.fieldprintoregon.com/",
+			code: "FPORDeptConsumerBusServDAS",
+			when: "Before you apply for your license. PSI test centers in Oregon take walk-ins too.",
+			src: "https://dfr.oregon.gov/business/licensing/insurance/Pages/fingerprint.aspx",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7301",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 100,
+			src: "https://nipr.com/licensing-center/state-requirements/oregon-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	PA: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/pain",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7282",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://uenroll.identogo.com",
+			code: "1KGBGJ",
+			when: "After you pass and apply for your license. Prints done before that get thrown out.",
+			after: "license",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7282",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7282",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 55,
+			src: "https://nipr.com/licensing-center/state-requirements/pennsylvania-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.palegis.us/statutes/unconsolidated/law-information/view-statute?txtType=HTM&yr=2024&sessInd=0&smthLwInd=0&act=142",
+			on: "2026-12-26"
+		}
+	},
+	RI: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/ri/insurance.html",
+			src: "https://www.DBR.ri.gov/sites/g/files/xkgbur696/files/2022-02/ins_producer-licensing-instructions.pdf",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124000.pdf",
+			on: "2026-12-23"
+		},
+		report: {
+			text: "Rhode Island also asks for a BCI background report from the Attorney General.",
+			src: "https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 120,
+			src: "https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "3 to 5 days",
+			src: "https://nipr.com/licensing-center/state-requirements/rhode-island-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.dbr.ri.gov/sites/g/files/xkgbur696/files/2022-02/ins_producer-licensing-instructions.pdf",
+			on: "2026-12-26"
+		}
+	},
+	SC: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/sc/insurance.html",
+			src: "https://www.pearsonvue.com/us/en/sc/insurance.html",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			link: "https://doi.sc.gov/879/Fingerprinting",
+			how: true,
+			when: "Only after you apply for your license. South Carolina emails you how to book.",
+			after: "license",
+			src: "https://doi.sc.gov/879/Fingerprinting",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/125000.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 25,
+			src: "https://nipr.com/licensing-center/state-requirements/south-carolina-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "2 days",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/125000.pdf",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://dc.statelibrary.sc.gov/server/api/core/bitstreams/f7698b2f-95bf-408e-8556-561133aa3673/content",
+			on: "2026-12-26"
+		}
+	},
+	SD: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/sd/insurance.html",
+			src: "https://dlr.sd.gov/insurance/producers/resident_producers.aspx",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://nipr.com/licensing-center/state-requirements/south-dakota-resident-licensing-individual",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 24 hours before you test again.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124200.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 25,
+			src: "https://nipr.com/licensing-center/state-requirements/south-dakota-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "2 days",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124200.pdf",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://dlr.sd.gov/insurance/producers/resident_producers.aspx",
+			on: "2026-12-26"
+		}
+	},
+	TN: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/tn/insurance.html",
+			src: "https://www.tn.gov/commerce/insurance/agent-producer-resources/licensing-packets-instructions-forms/producer-with-exams.html",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://www.identogo.com",
+			code: "TN920680Z",
+			when: "After you pass, at least 2 business days before you apply for your license.",
+			after: "test",
+			src: "https://www.tn.gov/commerce/insurance/agent-producer-resources/fingerprint.html",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait 10 days before you test again. After a second try, it’s 30 days.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124300.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/tennessee-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "2 days",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124300.pdf",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124300.pdf",
+			on: "2026-12-26"
+		}
+	},
+	TX: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/tx/insurance.html",
+			src: "https://www.tdi.texas.gov/agent/general-life-apply.html",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://www.tdi.texas.gov/agent/fingerprinting-process.html",
+			when: "After you pass, before you apply for your license. Start on the state’s page and it emails you the code.",
+			after: "test",
+			src: "https://www.tdi.texas.gov/agent/fingerprint-instructions.html",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again within a day.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124400.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/texas-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.tdi.texas.gov/agent/general-life-apply.html",
+			on: "2026-12-26"
+		},
+		again: {
+			src: "https://www.tdi.texas.gov/agent/general-life-apply.html",
+			on: "2026-12-26"
+		}
+	},
+	UT: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/utins",
+			note: "PSI takes over on January 4, 2027, and is booking now.",
+			src: "https://insurance.utah.gov/licensees/producers/exam",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			after: "test",
+			src: "https://insurance.utah.gov/licensees/producers/exam",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: null,
+			src: "https://prometric.com/files/ut-insurance/Utah-LIB.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 75,
+			prints: 32,
+			src: "https://nipr.com/licensing-center/state-requirements/utah-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://insurance.utah.gov/licensees/producers/exam",
+			on: "2026-12-26"
+		}
+	},
+	VA: {
+		test: {
+			who: "Prometric",
+			book: "https://www.prometric.com/virginia/insurance",
+			src: "https://www.scc.virginia.gov/regulated-industries/bureau-of-insurance/licensed-agent/applying-for-a-individual-va-insurance-license/",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://fieldprintvirginia.com/individuals",
+			code: "FPVABOIProducer",
+			when: "They can’t be more than 90 days old when you apply for your license.",
+			src: "https://www.scc.virginia.gov/regulated-industries/bureau-of-insurance/licensed-agent/applying-for-a-individual-va-insurance-license/",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours. After a third try, it’s 30 days.",
+			src: "https://www.scc.virginia.gov/media/sccvirginiagov-home/regulated-industries/insurance/licensing--registration/apply-for-an-individual-virginia-insurance-license/insva-cib-final.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 15,
+			src: "https://nipr.com/licensing-center/state-requirements/virginia-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://www.scc.virginia.gov/regulated-industries/bureau-of-insurance/licensed-agent/applying-for-a-individual-va-insurance-license/",
+			on: "2026-12-26"
+		}
+	},
+	VT: {
+		test: {
+			who: "Prometric",
+			book: "https://www.prometric.com/vermont/insurance",
+			src: "https://nipr.com/licensing-center/state-information/vermont",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: false,
+			listed: true,
+			src: "https://www.prometric.com/files/vermont/Vermont-Licensing-Bulletin.pdf",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "Wait at least 24 hours before you test again.",
+			src: "https://prometric.com/media/2082/download",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 60,
+			src: "https://nipr.com/licensing-center/state-requirements/vermont-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	WA: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/waoic",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/6616",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://www.identogo.com/locations/washington",
+			when: "After you apply for your license. You’ll need the number from your application.",
+			after: "license",
+			src: "https://www.insurance.wa.gov/producers-adjusters/licensing/get-licensed/fingerprint-requirements",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/6616",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 55,
+			src: "https://nipr.com/licensing-center/state-requirements/washington-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	WI: {
+		test: {
+			who: "PSI",
+			book: "https://test-takers.psiexams.com/wiins",
+			src: "https://oci.wi.gov/Pages/Agents/ExamRequirements.aspx",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "Fieldprint",
+			link: "https://www.fieldprintwisconsin.com/",
+			code: "FPWIOCIInsurance",
+			when: "Any time before you apply for your license.",
+			src: "https://oci.wi.gov/Pages/Agents/FingerPrinting.aspx",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again the next day, and test as early as the day after that.",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7174",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 10,
+			src: "https://nipr.com/licensing-center/state-requirements/wisconsin-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "2 to 3 days",
+			src: "https://test-takers.psiexams.com/api/content/bulletin/7174",
+			on: "2026-12-26"
+		}
+	},
+	WV: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/wv/insurance.html",
+			src: "https://www.wvinsurance.gov/Divisions_Licensing",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			who: "IdentoGO",
+			link: "https://www.identogo.com",
+			code: "228NS5",
+			when: "After you pass.",
+			after: "test",
+			src: "https://www.wvinsurance.gov/Divisions_Licensing",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/124900.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 50,
+			src: "https://nipr.com/licensing-center/state-requirements/west-virginia-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		applyIn: {
+			wait: "3 to 5 business days",
+			src: "https://nipr.com/licensing-center/state-requirements/west-virginia-resident-licensing-individual",
+			on: "2026-12-26"
+		}
+	},
+	WY: {
+		test: {
+			who: "Pearson VUE",
+			book: "https://www.pearsonvue.com/us/en/wy/insurance.html",
+			src: "https://doi.wyo.gov/licensing/producers",
+			on: "2026-12-23"
+		},
+		fp: {
+			need: true,
+			link: "https://doi.wyo.gov/licensing/producers",
+			how: true,
+			when: "After you apply for your license. Wyoming mails you a packet, and you send your prints back.",
+			after: "license",
+			src: "https://doi.wyo.gov/licensing/producers",
+			on: "2026-12-23"
+		},
+		retake: {
+			wait: "You can book again after 24 hours.",
+			src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/125100.pdf",
+			on: "2026-12-23"
+		},
+		fee: {
+			amount: 100,
+			prints: 39,
+			src: "https://nipr.com/licensing-center/state-requirements/wyoming-resident-licensing-individual",
+			on: "2026-12-26"
+		},
+		early: {
+			src: "https://doi.wyo.gov/licensing/producers",
+			on: "2026-12-26"
+		}
+	}
+};
+
+//#endregion
+//#region src/lib/path1234.js
+const CHAPTERS = 12;
+const PATH_RULES = {
+	course_days: 14,
+	chapter_watch: 2,
+	chapter_off: 3,
+	behind_by: 2,
+	quiz_low: 70,
+	slow_times: 2,
+	quiet_nudge: 24,
+	quiet_leader: 48
+};
+function chapterBlocks(course) {
+	const by = new Map((course?.list || []).map((c) => [c.n, c]));
+	let nowAt = null;
+	const list = Array.from({ length: 12 }, (_, i) => ({
+		n: i + 1,
+		start: null,
+		end: null,
+		mins: null,
+		quiz: null,
+		...by.get(i + 1)
+	}));
+	for (const c of list) {
+		c.state = c.end ? "done" : nowAt == null ? "now" : "next";
+		if (!c.end && nowAt == null) nowAt = c.n;
+	}
+	return list;
+}
+const chaptersDone = (course) => chapterBlocks(course).filter((c) => c.end).length;
+const currentChapter = (course) => chapterBlocks(course).find((c) => c.state === "now") || null;
+function dayTime(v) {
+	const t = /T\d{2}:\d{2}/.test(String(v)) ? `, ${toDate(v).toLocaleTimeString("en-US", {
+		hour: "numeric",
+		minute: "2-digit"
+	})}` : "";
+	return `${dayDate(v)}${t}`;
+}
+const STAGES = [
+	["start", "Get set"],
+	["course", "The course"],
+	["test", "The state test"],
+	["license", "Your license"],
+	["join", "Join the team"],
+	["train", "Training"],
+	["calls", "Taking calls"]
+];
+const PATH = [
+	{
+		key: "info",
+		stage: "start",
+		label: "Your info",
+		does: "Fill it in once. We use it for the rest.",
+		button: "Add my info"
+	},
+	{
+		key: "new_email",
+		stage: "start",
+		label: "A new email just for insurance",
+		does: "Something like your.name.vtr@gmail.com",
+		button: "Add my new email"
+	},
+	{
+		key: "course_start",
+		tk: "course_start",
+		stage: "start",
+		label: "Start the course",
+		does: "It’s online, at XCEL.",
+		button: "I started the course",
+		need: "course_start"
+	},
+	{
+		key: "chapters",
+		stage: "course",
+		label: "12 chapters",
+		does: "One a day. Today asks how each one went."
+	},
+	{
+		key: "course_exam",
+		stage: "course",
+		label: "Course exam and certificate",
+		does: "Save the certificate. You can add it here.",
+		button: "I passed the course exam",
+		up: "Certificate"
+	},
+	{
+		key: "exam_booked",
+		tk: "exam_booked",
+		stage: "test",
+		label: "Book your state test",
+		does: "Book it by the end of week 2. That’s the team rule.",
+		button: "I booked my test",
+		date: true,
+		up: "Test confirmation"
+	},
+	{
+		key: "fingerprints_booked",
+		tk: "fingerprints_booked",
+		stage: "test",
+		label: "Book fingerprints",
+		does: "The same day as your test, if you can.",
+		button: "I booked them",
+		date: true,
+		when: "fingerprints"
+	},
+	{
+		key: "exam_passed",
+		tk: "exam_passed",
+		stage: "test",
+		label: "Pass the state test",
+		does: "What you paid covers only the test. Your license is a second payment, after you pass."
+	},
+	{
+		key: "license",
+		tk: "license",
+		stage: "license",
+		label: "Buy your state license",
+		does: "This is a second payment, to your state. Save the receipt and add it here.",
+		button: "I bought it",
+		up: "License receipt",
+		link: "https://nipr.com",
+		linkWord: "NIPR"
+	},
+	{
+		key: "fingerprints_done",
+		tk: "fingerprints_done",
+		stage: "license",
+		label: "Get your fingerprints done",
+		does: "Your license waits on these.",
+		button: "They’re done",
+		when: "fingerprints"
+	},
+	{
+		key: "npn_issued",
+		tk: "npn_issued",
+		stage: "license",
+		label: "Your license comes back",
+		does: "Usually up to 3 business days. Then you have an NPN, your agent number.",
+		button: "Add my NPN"
+	},
+	{
+		key: "eo",
+		stage: "license",
+		label: "E&O insurance",
+		does: "Covers you if a client says you made a mistake.",
+		button: "I have it",
+		up: "E&O certificate",
+		link: "https://www.napa-benefits.org/errors-and-omissions-insurance#agent-life-and-health",
+		linkWord: "NAPA"
+	},
+	{
+		key: "aml",
+		stage: "license",
+		label: "AML training",
+		does: "A short online class every agent takes.",
+		button: "I finished it",
+		up: "AML certificate",
+		link: "https://aml.surancebay.com/",
+		linkWord: "SuranceBay"
+	},
+	{
+		key: "profile",
+		stage: "join",
+		label: "Finish your profile",
+		does: "Address, past carriers and when you can start.",
+		button: "Finish my profile"
+	},
+	{
+		key: "before",
+		stage: "join",
+		label: "Your last agency",
+		does: "So we know which carriers you already have.",
+		button: "Answer it",
+		when: "licensed"
+	},
+	{
+		key: "groups",
+		stage: "join",
+		label: "Join Discord and WhatsApp",
+		does: "Where the team talks every day.",
+		button: "I joined both",
+		need: "groups"
+	},
+	{
+		key: "eterna",
+		tk: "eterna",
+		stage: "join",
+		label: "We start your carrier contracts",
+		does: "Eterna is the company that holds them.",
+		who: "leader"
+	},
+	{
+		key: "vtr",
+		tk: "vtr",
+		stage: "join",
+		label: "We register you with VTR",
+		does: "VTR is our bigger team.",
+		who: "leader",
+		side: true,
+		eterna: true
+	},
+	{
+		key: "contracts",
+		stage: "join",
+		label: "Sign your carrier contracts",
+		does: "They come by email, from Eterna and SureLC. Only you can sign them. Your Social Security number and bank info go there, never here.",
+		button: "I signed them all"
+	},
+	{
+		key: "old_contracts",
+		stage: "join",
+		label: "End your old contracts",
+		does: "You have 30 days to end them and send the proof.",
+		button: "I ended them",
+		when: "past",
+		link: "https://signoff.eternaops.com/termination",
+		linkWord: "the form"
+	},
+	{
+		key: "lessons",
+		tk: "prework",
+		stage: "train",
+		label: "Do the Academy lessons",
+		does: "Online lessons. The expectations and the exam come right after them.",
+		button: "I finished them",
+		link: "https://academy.eternaops.com",
+		linkWord: "the Academy",
+		eterna: true
+	},
+	{
+		key: "expectations",
+		tk: "expectations",
+		stage: "train",
+		label: "Sign the expectations",
+		does: "What we expect, and what you can expect from us. It’s in the Academy, after the lessons.",
+		button: "I signed it",
+		link: "https://academy.eternaops.com",
+		linkWord: "the Academy",
+		eterna: true
+	},
+	{
+		key: "carrier_proof",
+		tk: "carrier_proof",
+		stage: "train",
+		label: "Show proof of your carrier contracts",
+		does: "Upload it in the Academy. It asks for this before the exam.",
+		button: "I sent it",
+		link: "https://academy.eternaops.com",
+		linkWord: "the Academy",
+		eterna: true
+	},
+	{
+		key: "academy",
+		tk: "academy_exam",
+		stage: "train",
+		label: "Pass the Academy exam, 80% or better",
+		does: "It comes after every lesson. Save the certificate and add it here.",
+		button: "I passed",
+		up: "Academy certificate",
+		link: "https://academy.eternaops.com",
+		linkWord: "the Academy",
+		eterna: true
+	},
+	{
+		key: "roleplay",
+		tk: "roleplay",
+		stage: "train",
+		label: "Daily live training and roleplay",
+		does: "With the agents taking calls now.",
+		who: "leader",
+		daily: true,
+		need: "roleplay"
+	},
+	{
+		key: "dialpad",
+		tk: "crm",
+		stage: "train",
+		label: "Get Dialpad",
+		does: "Your phone line. Ask for it with your Eterna sign-in.",
+		button: "I have it",
+		book: {
+			link: "https://portal.goeterna.com/home",
+			word: "Ask for Dialpad"
+		},
+		eterna: true
+	},
+	{
+		key: "upline",
+		tk: "upline",
+		stage: "train",
+		label: "Your leader sends Eterna your form",
+		does: "It goes in the day you pass the Academy exam, and it opens orientation for you.",
+		who: "leader",
+		eterna: true
+	},
+	{
+		key: "orientation",
+		tk: "orientation",
+		stage: "train",
+		label: "New agent orientation",
+		does: "Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.",
+		button: "I’m signed up",
+		date: true,
+		session: "orientation",
+		book: {
+			link: "https://signoff.eternaops.com/orientation",
+			word: "Sign up"
+		},
+		eterna: true
+	},
+	{
+		key: "states",
+		stage: "train",
+		label: "Get your states",
+		does: "More states means more people you can help.",
+		button: "I bought my states",
+		picks: true,
+		link: "https://licensing.eternaops.com/",
+		linkWord: "Licensing"
+	},
+	{
+		key: "state_proof",
+		tk: "state_proof",
+		stage: "train",
+		label: "Send your state proof",
+		does: "The receipt you got when you bought your states.",
+		button: "I sent it",
+		up: "NIPR receipt",
+		picks: true,
+		link: "https://signoff.eternaops.com/stateproof",
+		linkWord: "the form",
+		eterna: true
+	},
+	{
+		key: "mocks",
+		tk: "mocks",
+		stage: "train",
+		label: "Pass 8 practice calls",
+		does: "Practice until it feels easy.",
+		who: "leader",
+		need: "mocks"
+	},
+	{
+		key: "recordings",
+		stage: "train",
+		label: "6 practice recordings",
+		does: "Record yourself doing each one. Audio is fine.",
+		recs: true,
+		eterna: true
+	},
+	{
+		key: "sign_off",
+		or: "signoff",
+		stage: "train",
+		label: "New Agent Sign Off",
+		does: "Add your 6 recordings to the form and pick one live session: Monday 9:30 AM or Friday 12 PM ET.",
+		button: "I’m signed up",
+		date: true,
+		session: "signoff",
+		book: {
+			link: "https://signoff.eternaops.com/orientation",
+			word: "Sign up"
+		},
+		eterna: true,
+		need: "sign_off"
+	},
+	{
+		key: "headshot",
+		stage: "train",
+		label: "Send a headshot",
+		does: "A clear photo of your face. Add it here, or tap I sent it. It never holds you up.",
+		button: "I sent it",
+		optional: true,
+		up: "Headshot",
+		need: "headshot"
+	},
+	{
+		key: "cleared",
+		tk: "cleared",
+		stage: "calls",
+		label: "Your leader clears you for calls",
+		does: "It’s the last one. Your agent portal opens after it.",
+		who: "leader"
+	}
+];
+const free = (i) => i.daily || i.side || i.optional;
+const LEADER_FORM = "Your leader sends one form first.";
+const RECORDINGS = [
+	["script", "The full script, start to finish"],
+	["ssn", "They don’t want to give their Social Security number"],
+	["bank", "They don’t want to give their bank info"],
+	["think", "“I need to think about it”"],
+	["family", "“I need to talk to my spouse or kids”"],
+	["paper", "“Send me paperwork first”"]
+];
+const recsDone = (p) => RECORDINGS.filter(([k]) => p.done?.[`rec_${k}`]).length;
+const LAST = {
+	start: "studying",
+	course: "studying",
+	test: "exam",
+	license: "npn",
+	join: "contracting",
+	train: "signoff",
+	calls: "signoff"
+};
+const ASK_ANYWAY = [
+	"info",
+	"new_email",
+	"npn_issued",
+	"eo",
+	"aml",
+	"profile",
+	"groups"
+];
+const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === "fingerprints_booked" ? "passed" : LAST[i.stage]);
+const hasNpn = (p) => !!(p.npn || p.info?.npn);
+const askNpn = (p) => !hasNpn(p) && (p.path === "licensed" || !!isItemDone(p, "npn_issued") || stepIndex(p.step) > stepIndex("npn"));
+const PRINTS = ["fingerprints_booked", "fingerprints_done"];
+const stateName = (st) => US_STATES.find((s) => s.code === st)?.name || "";
+function licenseCost(st) {
+	const x = STATES[st], f = x?.fee, name = st === "DC" ? st : stateName(st), usd = (n) => `$${n.toLocaleString("en-US")}`;
+	if (!f) return { does: "This is a second payment, to your state." };
+	const more = f.prints ? `, plus ${usd(f.prints)} for fingerprints` : "";
+	return {
+		does: [
+			f.test ? `You pay ${name} for both here: ${usd(f.amount)} for the license and ${usd(f.test)} for the test.` : !f.amount ? `${name} doesn’t charge for the license.` : x.first ? `This one goes to the state: ${usd(f.amount)}${more}. The test is a second payment.` : `This is a second payment, to the state: ${usd(f.amount)} in ${name}${more}.`,
+			f.note,
+			x.apply ? "" : "NIPR adds its own fee."
+		].filter(Boolean).join(" "),
+		src: {
+			word: `From ${/(^|\.)nipr\.com$/.test(new URL(f.src).hostname) ? "NIPR" : `${name}’s own page`}, read ${toDate(f.on).toLocaleDateString("en-US", {
+				month: "short",
+				day: "numeric",
+				year: "numeric"
+			})}`,
+			link: f.src
+		}
+	};
+}
+const bookEarly = (p) => !!STATES[p.st]?.early && p.step === "studying" && !p.done?.course_exam && !failedExam(p) && !examDay(p);
+function stateStep(p, i) {
+	const x = STATES[p.st] || {}, name = stateName(p.st) || "your state", lead = p.leader || "your leader";
+	if (i.key === "exam_booked") return x.test?.who ? {
+		does: [
+			`${name} uses ${x.test.who}.`,
+			bookEarly(p) && !(daysSince(p.dates?.course_start) >= PATH_RULES.course_days) ? "Pick a date for right after week 2." : "Book it by the end of week 2. That’s the team rule.",
+			x.fee?.test ? "You already paid for it with your application." : "You pay them yourself, and that covers only the test.",
+			x.test.note
+		].filter(Boolean).join(" "),
+		...x.test.book ? { book: {
+			link: x.test.book,
+			word: "Book it"
+		} } : { ask: `Ask ${lead} where to book it.` }
+	} : { ask: `Ask ${lead} who runs the test in ${name}.` };
+	if (i.key === "exam_passed") return x.first ? { does: x.fee?.test ? "You paid for the test and the license when you applied." : "You already applied for your license, so it starts moving when you pass." } : null;
+	if (i.key === "license") {
+		const cost = licenseCost(p.st), wait = !!x.again && !p.done?.exam_passed && stepIndex(p.step) < stepIndex("passed");
+		return {
+			...x.first ? {
+				label: "Apply for your state license",
+				button: "I applied"
+			} : null,
+			...x.apply ? {
+				link: x.apply.link,
+				linkWord: x.apply.who
+			} : null,
+			...cost.src ? { src: cost.src } : null,
+			...wait ? { closed: true } : null,
+			does: [
+				x.first && `${name} wants this before your test.`,
+				wait && `Wait until you pass. ${name} makes you pay again if you apply before that.`,
+				x.applyIn && `Wait ${x.applyIn.wait} after you pass, so your result can reach the state.`,
+				cost.does,
+				"Save the receipt and add it here.",
+				x.report?.text
+			].filter(Boolean).join(" ")
+		};
+	}
+	if (i.key !== "fingerprints_booked") return i.key === "fingerprints_done" && x.fp?.need && x.fp.link && !x.fp.how ? {
+		link: x.fp.link,
+		linkWord: x.fp.who || "booking"
+	} : null;
+	if (x.fp?.need == null) return {
+		label: "Fingerprints, if you need them",
+		does: "Some states ask for them.",
+		ask: `Ask ${lead} if ${name} needs them.`,
+		skip: true
+	};
+	return {
+		does: [x.fp.who ? `${x.fp.who} takes them.` : "", x.fp.when || "The same day as your test, if you can."].filter(Boolean).join(" "),
+		code: x.fp.code || null,
+		codeNote: x.fp.codeNote || null,
+		...x.fp.link ? { book: {
+			link: x.fp.link,
+			word: x.fp.how ? "See how" : "Book it"
+		} } : { ask: `Ask ${lead} where to book them.` }
+	};
+}
+function waitsOn(p, i, rules, has = (k) => !!isItemDone(p, PATH.find((x) => x.key === k)?.tk || k)) {
+	if (i.key === "contracts") return contractState(p, rules) === "soon" ? "Nothing to sign yet. Each carrier shows up here when it’s ready for you." : "";
+	if (i.key === "carrier_proof") return anyReady(p, rules) ? "" : "It opens when your first carrier says yes.";
+	if (i.key === "academy") return has("carrier_proof") || anyReady(p, rules) ? "" : "The Academy asks for proof of a carrier contract first.";
+	if (i.key === "upline") return has("academy") ? "" : i.does;
+	return i.closed && i.key === "orientation" ? i.does : "";
+}
+const NO_SSN = "Your Social Security number and bank info go there, never here.";
+function pathItems(p, rules) {
+	const licensed = p.path === "licensed", lead = p.leader || "your leader", eterna = rules?.eterna !== false;
+	const done = p.done || {}, st = statesOf(p, rules);
+	const own = (i) => i.key === "contracts" ? contractsSigned(p, rules) : i.key === "chapters" ? chaptersDone(p.course) === 12 : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off || !!isItemDone(p, "signoff") : i.key === "states" ? st.done : i.key === "course_start" ? !!done.course_start : i.key === "npn_issued" ? hasNpn(p) : [
+		i.key,
+		i.tk,
+		i.or
+	].some((k) => k && isItemDone(p, k));
+	const words = (i) => i.key === "states" ? {
+		label: `Get your first ${st.now} states`,
+		does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`,
+		from: st.from,
+		...eterna ? null : {
+			link: "https://nipr.com",
+			linkWord: "NIPR"
+		}
+	} : i.key === "orientation" && !isItemDone(p, "upline") ? {
+		does: `${LEADER_FORM} ${i.does.replace("Sign up", "Then sign up")}`,
+		closed: true
+	} : i.key === "npn_issued" && licensed ? {
+		label: "Your license number and states",
+		does: "Your license number is called an NPN, and it’s on your license. We need it to start your contracts.",
+		button: "Add them",
+		pair: true
+	} : i.key === "npn_issued" && askNpn(p) ? {
+		label: "Add your NPN",
+		does: "It’s your agent number, on your license. We need it to start your contracts."
+	} : i.key === "contracts" ? inEterna(p) ? {
+		list: true,
+		button: null,
+		does: `Each one comes by email${eterna ? ", from Eterna or SureLC" : ""}. Only you can sign it. ${NO_SSN}`
+	} : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` } : i.key === "eterna" && !eterna ? { does: `${lead} sets them up. Then they come to you by email.` } : i.key === "old_contracts" && !eterna ? {
+		link: null,
+		linkWord: null
+	} : i.key === "cleared" && p.way ? { does: "It’s the last one before your first call." } : i.key === "lessons" ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null;
+	const mine = PATH.filter((i) => !(licensed && [
+		"course",
+		"test",
+		"license"
+	].includes(i.stage) && ![
+		"npn_issued",
+		"eo",
+		"aml"
+	].includes(i.key)) && !(licensed && i.key === "course_start")).filter((i) => (i.when === "fingerprints" ? p.fingerprints !== false : i.when === "past" ? !!p.past_carriers : i.when === "licensed" ? licensed : true) && (eterna || !i.eterna)).map((i) => {
+		const mail = i.key === "new_email" && insuranceMail(p.name), need = i.need ? needsFor(i.need, rules) : null;
+		const x = {
+			...i,
+			...mail ? { does: `Something like ${mail}` } : null,
+			...words(i),
+			...stateStep(p, i),
+			done: own(i) || settled(p, i)
+		};
+		return need ? {
+			...x,
+			does: [x.does, need.say].filter(Boolean).join(" "),
+			links: need.links,
+			asks: need.asks,
+			later: need.later
+		} : x;
+	});
+	const has = (k) => {
+		const i = mine.find((x) => x.key === k);
+		return !i || i.done;
+	};
+	const held = mine.map((i) => {
+		const w = i.done ? "" : waitsOn(p, i, rules, has);
+		return w ? {
+			...i,
+			waits: w,
+			does: w,
+			closed: true
+		} : i;
+	});
+	const list = !licensed ? held : [...FIRST.map((k) => held.find((i) => i.key === k)).filter(Boolean).map((i) => ({
+		...i,
+		stage: "start"
+	})), ...held.filter((i) => !FIRST.includes(i.key)).map((i) => i.stage === "license" ? {
+		...i,
+		stage: "join"
+	} : i)];
+	const move = (key, after, before = false) => {
+		const i = list.findIndex((x) => x.key === key), t = list.find((x) => x.key === after);
+		if (i < 0 || !t) return;
+		const [x] = list.splice(i, 1);
+		list.splice(list.indexOf(t) + (before ? 0 : 1), 0, {
+			...x,
+			stage: before || after === "license" ? t.stage : "license"
+		});
+	};
+	const x = STATES[p.st];
+	if (x?.first) move("license", "exam_booked", true);
+	if (x?.fp?.after) move(PRINTS[0], x.fp.after === "test" ? "exam_passed" : "license");
+	return list;
+}
+const FIRST = [
+	"npn_issued",
+	"before",
+	"info",
+	"new_email"
+];
+const insuranceMail = (name) => {
+	const n = String(name || "").toLowerCase().replace(/[^a-z ]/g, "").trim().split(/ +/).filter(Boolean).join(".");
+	return n ? `${n}.vtr@gmail.com` : "";
+};
+function pathView(p, rules) {
+	const items = pathItems(p, rules);
+	const retake = failedExam(p);
+	const go = items.findIndex((i) => !i.done && !free(i) && !i.waits), any = items.findIndex((i) => !i.done && !free(i));
+	const must = go >= 0 && items[go].key !== "cleared" ? go : any, side = items.findIndex((i) => !i.done && i.side);
+	const open = side >= 0 && (must < 0 || items[must].key === "cleared") ? side : must;
+	const at = retake ? items.findIndex((i) => i.key === "exam_booked") : open;
+	const name = stateName(p.st), wait = STATES[p.st]?.retake?.wait;
+	const next = at < 0 ? null : retake ? {
+		...items[at],
+		done: false,
+		label: p.dates.retake_at ? "Your new test date is set" : "Book your new test date",
+		does: wait ? `${name}: ${wait}` : "",
+		ask: [wait ? "" : `Ask ${p.leader || "your leader"} when you can test again.`, items[at].ask].filter(Boolean).join(" ") || void 0,
+		button: "I booked my new date"
+	} : items[at];
+	const list = items.map((i, n) => ({
+		...i,
+		...retake && n === at ? next : null,
+		state: i.done && !(retake && n === at) ? "done" : n === at ? "now" : "later"
+	}));
+	const stages = STAGES.map(([key, label]) => {
+		const own = list.filter((i) => i.stage === key), count = own.filter((i) => !free(i));
+		const isNow = own.some((i) => i.state === "now"), going = !isNow && count.some((i) => i.waits) && count.every((i) => i.state === "done" || i.waits);
+		return {
+			key,
+			label,
+			items: own,
+			done: count.filter((i) => i.state === "done").length,
+			of: count.length,
+			state: isNow ? "now" : count.every((i) => i.state === "done") ? "done" : going ? "going" : "later"
+		};
+	}).filter((s) => s.items.length);
+	const n = stages.findIndex((s) => s.state === "now");
+	return {
+		next: at < 0 ? null : {
+			...next,
+			state: "now"
+		},
+		stages,
+		step: n < 0 ? null : {
+			n: n + 1,
+			of: stages.length,
+			label: stages[n].label
+		}
+	};
+}
+function testQuestion(p, now = /* @__PURE__ */ new Date()) {
+	const at = examDay(p);
+	if (!at || p.dates?.said_result) return null;
+	return +now >= +toDate(at) + 3 * 36e5 ? {
+		at,
+		text: "How did the test go?"
+	} : null;
+}
+
+//#endregion
+//#region src/lib/turns1300.js
+function sinceWord(v, now = /* @__PURE__ */ new Date()) {
+	const n = daysSince(v, now);
+	return n == null ? "" : n <= 0 ? "today" : n === 1 ? "yesterday" : n < 7 ? new Date(v).toLocaleDateString("en-US", { weekday: "long" }) : shortDate(v);
+}
+const turnFor = (p, key) => p?.turns?.[key] || null;
+const hasIt = (p, key, now = /* @__PURE__ */ new Date()) => {
+	const t = turnFor(p, key), who = p?.turn_who || p?.leader || "Your leader";
+	return t ? `${who} has this one, since ${sinceWord(t.since, now)}.` : `${who} does this one.`;
+};
+
+//#endregion
+//#region src/lib/hours1246.js
+const HOURS = {
+	AK: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/alaska/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	AL: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/alabama/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	AR: {
+		hours: 20,
+		src: "https://portal.insurance.arkansas.gov/LegalPubsPublic/Documents/Rules/23%20car%20pt%2014.pdf",
+		at: "2026-12-23",
+		note: "Includes 1 hour ethics."
+	},
+	AZ: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/arizona/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	CA: {
+		hours: 12,
+		src: "https://www.insurance.ca.gov/0200-industry/0030-seek-pre-lic/0400-prelicensing-faq/0100-12-hours-of-ethics-california-insurance-code-frequent-questions/",
+		at: "2026-12-23",
+		note: "12-hour ethics and Insurance Code course, needed before license issues (not to sit exam). 20-hour life course repealed 2026-01-01."
+	},
+	CO: {
+		hours: 50,
+		src: "https://www.xcelsolutions.com/colorado/insurance-license/requirements",
+		at: "2026-12-23",
+		note: "Includes 3 hours ethics, 3 Colorado law, 4 line-specific law. Self-study course final exam must be proctored."
+	},
+	CT: {
+		hours: 20,
+		src: "https://portal.ct.gov/cid/knowledge-base/articles/exam---testing-and-pre-licensing",
+		at: "2026-12-23",
+		note: "Self-study course final exam must be proctored. State exam at test centers only."
+	},
+	DC: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/district-of-columbia/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	DE: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/delaware/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	FL: {
+		hours: 30,
+		src: "https://myfloridacfo.com/docs-sf/insurance-agents-and-agency-services-libraries/agents-docs/licensure/agents-adjusters/2-14-resident-life-agent-license.pdf",
+		at: "2026-12-23",
+		note: "Life and variable contracts course; 3 hours ethics. No online state exam."
+	},
+	GA: {
+		hours: 8,
+		src: "https://www.pearsonvue.com/content/dam/VUE/vue/en/documents/publications/121100.pdf",
+		at: "2026-12-23",
+		note: "Cut from 20 to 8 hours (July 2025 rule). No online state exam."
+	},
+	HI: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/hawaii/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	IA: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/iowa/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	ID: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/idaho/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	IL: {
+		hours: 20,
+		src: "https://idoi.illinois.gov/producers/licensescertificationsfaqs/become-resident-producer.html",
+		at: "2026-12-23",
+		note: "7.5 of the 20 hours must be classroom or webinar."
+	},
+	IN: {
+		hours: 20,
+		src: "https://www.in.gov/idoi/licensing/resident-licensing/resident-licensing-guidelinesrequirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	KS: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/kansas/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	KY: {
+		hours: 20,
+		src: "https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=57327",
+		at: "2026-12-23",
+		note: ""
+	},
+	LA: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/louisiana/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	MA: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/massachusetts/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	MD: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/maryland/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	ME: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/maine/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	MI: {
+		hours: 20,
+		src: "https://www.michigan.gov/difs/industry/licensing-ins/agnt-ins/general-info/how-to-become-licensed-as-a-resident-producer",
+		at: "2026-12-23",
+		note: ""
+	},
+	MN: {
+		hours: 20,
+		src: "https://mn.gov/commerce/licensing/list/insurance/resident-producers.jsp",
+		at: "2026-12-23",
+		note: "Self-study course final exam must be proctored."
+	},
+	MO: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/missouri/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	MS: {
+		hours: 0,
+		src: "https://www.mid.ms.gov/mississippi-insurance-department/licensing/producer-individual-licensing/",
+		at: "2026-12-23",
+		note: "Life-only exempt since 2024-07-01 (HB 819). XCEL and older MID pages still say 20."
+	},
+	MT: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/montana/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	NC: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/north-carolina/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	ND: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/north-dakota/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	NE: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/nebraska/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	NH: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/new-hampshire/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	NJ: {
+		hours: 20,
+		src: "https://www.nj.gov/dobi/insliced/prodfaqs.htm",
+		at: "2026-12-23",
+		note: ""
+	},
+	NM: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/new-mexico/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	NV: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/nevada/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	NY: {
+		hours: 20,
+		src: "https://www.dfs.ny.gov/apps_and_licensing/agents_and_brokers/lic_app_la_lb",
+		at: "2026-12-23",
+		note: ""
+	},
+	OH: {
+		hours: 20,
+		src: "https://codes.ohio.gov/ohio-administrative-code/rule-3901-5-09",
+		at: "2026-12-23",
+		note: ""
+	},
+	OK: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/oklahoma/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	OR: {
+		hours: 20,
+		src: "https://dfr.oregon.gov/business/licensing/insurance/pages/producer-licensing.aspx",
+		at: "2026-12-23",
+		note: ""
+	},
+	PA: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/pennsylvania/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	RI: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/rhode-island/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	SC: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/south-carolina/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	SD: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/south-dakota/insurance-license/requirements",
+		at: "2026-12-23",
+		note: "Life exam at test centers only, not online."
+	},
+	TN: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/tennessee/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	TX: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/texas/insurance-license/requirements",
+		at: "2026-12-23",
+		note: "No online state exam."
+	},
+	UT: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/utah/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	VA: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/virginia/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	VT: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/vermont/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	WA: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/washington/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	},
+	WI: {
+		hours: 20,
+		src: "https://oci.wi.gov/Pages/Agents/Prelicensing.aspx",
+		at: "2026-12-23",
+		note: "8 of 20 hours cover principles, state law and ethics. Online (asynchronous) course needs a proctored exam."
+	},
+	WV: {
+		hours: 20,
+		src: "https://www.xcelsolutions.com/west-virginia/insurance-license/requirements",
+		at: "2026-12-23",
+		note: "Self-study course final exam must be proctored."
+	},
+	WY: {
+		hours: 0,
+		src: "https://www.xcelsolutions.com/wyoming/insurance-license/requirements",
+		at: "2026-12-23",
+		note: ""
+	}
+};
+
+//#endregion
+//#region src/lib/plan1246.js
+const PLAN = {
+	days: 14,
+	study: 12,
+	fast_days: 7,
+	hours: [20, 40],
+	cap: 3,
+	dates_by: 7,
+	practice: 85,
+	access_days: 30,
+	access_warn: 7,
+	nudge_hour: 19,
+	quiet_days: 2
+};
+const planRules = (rules, p) => {
+	const r = {
+		...PLAN,
+		...rules?.plan || null
+	};
+	if (p?.pace === "fast") return {
+		...r,
+		days: r.fast_days,
+		study: Math.max(1, r.fast_days - 2),
+		dates_by: 2
+	};
+	return r;
+};
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function planDay(p, now = /* @__PURE__ */ new Date()) {
+	const n = daysSince(p.dates?.course_start, now);
+	return n == null || n < 0 ? null : n + 1;
+}
+const dueBy = (day, r) => day <= 0 ? 0 : Math.min(12, Math.ceil(12 * day / r.study));
+const half = (n) => Math.ceil(n * 2) / 2;
+const hourWord = (n) => n % 1 ? n < 1 ? "half an hour" : `${Math.floor(n)} and a half` : String(n);
+function hoursLine(st, n, r = PLAN) {
+	const set = HOURS[st]?.hours;
+	const [lo, hi] = set && set >= r.hours[0] ? [set, set] : r.hours;
+	const a = half(lo / 12 * n), b = half(hi / 12 * n);
+	return a === b ? `About ${hourWord(a)} ${a === 1 ? "hour" : "hours"}` : `About ${hourWord(a)} to ${hourWord(b)} hours`;
+}
+function wantOn(before, day, r) {
+	const left = 12 - before, due = dueBy(day, r);
+	if (left <= 0 || before >= due) return 0;
+	if (day <= r.study && before >= dueBy(day - 1, r)) return due - before;
+	const base = Math.max(1, due - dueBy(day - 1, r));
+	return Math.min(r.cap, left, Math.max(base + (day > r.study ? 0 : 1), Math.ceil(left / Math.max(1, r.study - day + 1))));
+}
+function coursePlan(p, rules, now = /* @__PURE__ */ new Date()) {
+	const r = planRules(rules, p);
+	const day = planDay(p, now);
+	if (day == null) return null;
+	const done = chaptersDone(p.course);
+	const today = (p.course?.list || []).filter((c) => c.end && daysSince(c.end, now) === 0).length;
+	const before = done - today;
+	const behind = day > r.study ? 12 - before : Math.max(0, dueBy(day - 1, r) - before);
+	const ahead = Math.max(0, before - dueBy(day, r));
+	const late = day > r.study;
+	const studyLeft = Math.max(1, r.study - day + 1);
+	const want = wantOn(before, day, r);
+	const todo = Math.max(0, want - today);
+	let catchDays = 0;
+	if (behind && !late) {
+		for (let k = 1; k <= studyLeft && !catchDays; k++) if (Math.min(12, before + want * k) >= dueBy(day + k - 1, r)) catchDays = k;
+	}
+	const from = done + 1;
+	return {
+		day,
+		of: r.days,
+		done,
+		today,
+		want,
+		todo,
+		behind,
+		ahead,
+		late,
+		catchDays,
+		chapters: Array.from({ length: Math.min(todo, 12 - done) }, (_, i) => from + i),
+		r
+	};
+}
+const chapterWords = (l) => l.length === 0 ? "" : l.length === 1 ? `Chapter ${l[0]}` : l.length === 2 ? `Chapters ${l[0]} and ${l[1]}` : `Chapters ${l[0]} to ${l[l.length - 1]}`;
+const pastIt = (of, lead) => `You’re past the ${of} days. Talk to ${lead} today.`;
+function planLine(c, lead = "your leader") {
+	if (!c) return "";
+	if (c.done === 12) return "";
+	if (c.day > c.of) return pastIt(c.of, lead);
+	if (c.day === 1 && c.want === 1 && c.todo) return "One chapter every day. Miss a day and the next one asks for two.";
+	if (c.behind && c.today && c.todo) return `${c.todo === 1 ? "One" : c.todo} more today keeps you catching up.`;
+	if (c.late) return `${plural(12 - c.done, "chapter")} to go. A steady pace still gets you there.`;
+	if (c.behind && !c.catchDays) return `${plural(c.want, "chapter")} today is a strong day.`;
+	if (c.behind && c.catchDays === 1) return `${plural(c.want, "chapter")} today gets you back on track.`;
+	if (c.behind && c.catchDays === 2) return `${plural(c.want, "chapter")} today and ${c.want} tomorrow gets you back on track.`;
+	if (c.behind) return `${plural(c.want, "chapter")} a day for ${c.catchDays} days gets you back on track.`;
+	if (c.ahead) return `You’re ${plural(c.ahead, "chapter")} ahead of the plan.`;
+	return c.want === 1 ? "One chapter today keeps you on track for your test." : `${plural(c.want, "chapter")} today keeps you on track for your test.`;
+}
+const BESIDE = {
+	lessons: [],
+	expectations: ["prework"],
+	dialpad: [],
+	states: [],
+	state_proof: ["states"],
+	recordings: []
+};
+function canStart(p, i, next, leader = false) {
+	if (!next || i.state !== "later" || i.closed) return false;
+	if (i.who === "leader") return leader && !!i.side && !!(p.npn || p.info?.npn);
+	if (i.optional) return [i.stage, "calls"].includes(next.stage);
+	if (i.key === "exam_booked") return bookEarly(p) && next.stage === "course";
+	if (i.key === "states" || i.key === "state_proof" && p.done?.states) return next.key === "upline";
+	if (i.key === "recordings") return next.key === "mocks";
+	if (next.key === "contracts" && i.key in BESIDE) return BESIDE[i.key].every((k) => isItemDone(p, k));
+	if (["eo", "aml"].includes(i.key)) return next.key === "npn_issued" || !!(p.done?.license && !p.done?.npn_issued);
+	if (i.key === "fingerprints_booked") {
+		const fp = STATES[p.st]?.fp;
+		return !!fp?.need && !fp.after && next.stage === "test";
+	}
+	return false;
+}
+function todayOf(p, rules, now = /* @__PURE__ */ new Date()) {
+	if (p.out) return { kind: "out" };
+	const view = pathView(p, rules), next = view.next;
+	const ask = testQuestion(p, now);
+	if (ask) return {
+		kind: "result",
+		view,
+		next,
+		at: ask.at
+	};
+	const all = view.stages.flatMap((s) => s.items), meanwhile = () => all.filter((i) => canStart(p, i, next) && !i.optional).slice(0, 2);
+	if (toSign(p, now).length) return {
+		kind: "sign",
+		view,
+		next,
+		list: contractsOf(p, {
+			rules,
+			leader: p.leader,
+			now
+		}).filter((c) => c.tone === "sign"),
+		meanwhile: !next || next.key === "contracts" ? meanwhile() : next.who === "leader" || next.waits ? [] : [next]
+	};
+	if (!next) return {
+		kind: "done",
+		view,
+		next
+	};
+	const at = examDay(p), left = at ? -daysSince(at, now) : null;
+	if (at && left <= 0) return {
+		kind: "testday",
+		view,
+		next,
+		at,
+		left: 0
+	};
+	if (next.key === "chapters") {
+		const plan = coursePlan(p, rules, now), early = !plan || plan.day === 1 || plan.day >= plan.r.dates_by ? all.find((i) => i.key === "exam_booked" && canStart(p, i, next)) : null;
+		return {
+			kind: "course",
+			view,
+			next,
+			plan,
+			chapter: currentChapter(p.course),
+			early: early ? {
+				...early,
+				does: "You can book it now, for right after week 2."
+			} : null
+		};
+	}
+	if (at && (next.key === "exam_passed" || p.dates?.retake_at)) return {
+		kind: "practice",
+		view,
+		next,
+		at,
+		left
+	};
+	if (next.key === "npn_issued" && !askNpn(p)) return {
+		kind: "wait",
+		view,
+		next,
+		meanwhile: meanwhile()
+	};
+	if (next.waits) return {
+		kind: "held",
+		view,
+		next,
+		meanwhile: meanwhile()
+	};
+	return next.who === "leader" ? {
+		kind: "leader",
+		view,
+		next,
+		meanwhile: meanwhile()
+	} : {
+		kind: "step",
+		view,
+		next,
+		meanwhile: next.key === "contracts" ? meanwhile() : []
+	};
+}
+function todayWords(p, t, rules) {
+	const lead = p.leader || "your leader", n = t.next;
+	if (t.kind === "course") {
+		const c = t.plan;
+		if (!c || c.todo > 0) return {
+			title: `Due today: ${chapterWords(c?.chapters || [t.chapter?.n || 1]).toLowerCase()}`,
+			line: planLine(c, lead),
+			time: hoursLine(p.st, c?.chapters.length || 1, c?.r)
+		};
+		return {
+			title: c.today ? `Chapter ${c.done} done` : "You’re ahead",
+			line: c.today ? `That’s all for today. Chapter ${c.done + 1} is due tomorrow.` : planLine(c, lead),
+			resting: true
+		};
+	}
+	if (t.kind === "practice") return {
+		title: "Take a practice exam",
+		line: t.left === 1 ? `Your test is tomorrow, ${dayTime(t.at).split(", ").pop()}. Do the last one today.` : `Your test is in ${plural(t.left, "day")}. Aim for ${planRules(rules, p).practice}% or better, every day until then.`
+	};
+	if (t.kind === "testday") return {
+		title: "Your test is today",
+		line: dayTime(t.at)
+	};
+	if (t.kind === "result") return {
+		title: "How did the test go?",
+		line: `Tap one and ${lead} knows.`
+	};
+	if (t.kind === "wait") return {
+		title: "Your license is on its way",
+		line: "It usually takes up to 3 business days. Your NPN comes with it."
+	};
+	if (t.kind === "leader") return {
+		title: n.label,
+		line: hasIt(p, n.tk || n.key)
+	};
+	if (t.kind === "sign") return {
+		title: t.list.length === 1 ? `Sign your ${t.list[0].name} contract` : `Sign ${t.list.length} carrier contracts`,
+		line: `${t.list.length === 1 ? t.list[0].line : "They emailed you about each one."} Sign it there, then tap “I signed it”. Check your spam folder too.`
+	};
+	if (t.kind === "held") return {
+		title: n.key === "contracts" ? "Your contracts are on their way" : "Your carriers are looking at it",
+		line: n.waits
+	};
+	if (t.kind === "done") return {
+		title: "You did all of it",
+		line: `${lead} opens your agent portal next.`
+	};
+	const of = planRules(rules, p).days, past = ["course_exam", "exam_booked"].includes(n?.key) && !p.dates?.exam_result && planDay(p) > of;
+	return {
+		title: n?.label,
+		line: n?.does,
+		late: past ? pastIt(of, lead) : null
+	};
+}
+
+//#endregion
+//#region src/lib/way1300.js
+const WAY = [
+	["start", "Your info"],
+	["join", "Contracts"],
+	["train", "Training"],
+	["call", "First call"],
+	["sale", "First sale"]
+];
+const LATER = {
+	join: (me) => `${me.leader || "Your leader"} starts them when your info is in`,
+	train: () => "Opens once your contracts are started",
+	call: () => "When your training is done",
+	sale: () => "Submit it here the day you get it"
+};
+function wayOf(me, rules, now = /* @__PURE__ */ new Date()) {
+	const t0 = todayOf(me, rules, now), { stages } = t0.view || pathView(me, rules), at = (k) => stages.find((s) => s.key === k), done = !t0.next && t0.kind !== "sign";
+	const t = done ? {
+		...t0,
+		kind: me.first_call ? "sale" : "call"
+	} : t0;
+	const items = (k) => k === "train" ? [...at("train")?.items || [], ...at("calls")?.items || []] : at(k)?.items || [];
+	const must = (k) => items(k).filter((i) => !i.daily && !i.side && !i.optional);
+	const state = (k) => k === "call" ? me.first_call ? "done" : done ? "now" : "later" : k === "sale" ? done && me.first_call ? "now" : "later" : items(k).some((i) => i.state === "now") || k === "join" && t.kind === "sign" ? "now" : must(k).every((i) => i.state === "done") ? "done" : k === "join" ? at("join")?.state === "going" ? "going" : "later" : t.meanwhile?.some((i) => items(k).some((x) => x.key === i.key)) ? "going" : "later";
+	const line = (k, s) => {
+		const l = must(k), d = l.filter((i) => i.state === "done").length;
+		if (s === "done") return k === "call" ? shortDate(me.first_call) : "Done";
+		if (k === "call" || k === "sale") return s === "now" ? k === "call" ? "You’re ready" : LATER.sale(me) : LATER[k](me);
+		return s === "going" ? k === "join" ? "With the carriers" : "You can start now" : s === "now" || d ? `${d} of ${l.length} done` : LATER[k](me);
+	};
+	const steps = WAY.map(([key, label]) => {
+		const s = state(key);
+		return {
+			key,
+			label,
+			state: s,
+			line: line(key, s),
+			items: items(key)
+		};
+	});
+	return {
+		t,
+		words: wayWords(me, t, rules),
+		steps,
+		n: steps.filter((s) => s.state === "done").length,
+		of: steps.length
+	};
+}
+function wayWords(me, t, rules) {
+	if (t.kind === "call") return {
+		title: "Take your first call",
+		line: `Everything’s done. ${me.leader || "Your leader"} cleared you for calls.`
+	};
+	if (t.kind === "sale") return {
+		title: "Get your first sale",
+		line: "When somebody says yes, submit the deal here. Your team sees it, and your pay starts showing up."
+	};
+	return todayWords(me, t, rules);
+}
+function wayText(home, now = /* @__PURE__ */ new Date()) {
+	const { me, rules } = home || {};
+	if (!home?.on || !me) return "";
+	const w = wayOf(me, rules, now), cars = contractsOf(me, {
+		rules,
+		leader: me.leader || void 0,
+		now
+	}), turns = Object.keys(me.turns || {});
+	return [
+		`Next: ${w.words.title}. ${w.words.line || ""}`.trim(),
+		`Steps: ${w.steps.map((s) => `${s.label} (${s.line})`).join("; ")}`,
+		turns.length ? `Their leader: ${hasIt(me, turns[0], now)}${me.turns.stuck ? " They tapped I’m stuck and wait for an answer." : ""}` : "",
+		cars.length ? `Their carriers${me.read_at && rules?.eterna !== false ? ` (${readLine(me.read_at, now)})` : ""}: ${cars.map((c) => `${c.name}: ${[c.word, c.line].filter(Boolean).join(". ")}`).join("; ")}` : ""
+	].filter(Boolean).join("\n");
+}
 
 //#endregion
 //#region src/lib/pay1243.js
@@ -8405,4 +12116,4 @@ const levelLine = (now, them) => now ? `Comp level ${now.level}${now.program && 
 const realLine = (d) => d.real?.here ? `What Eterna paid them is in${d.real.day ? `, last read ${dayWord(d.real.day, d.today)}` : ""}.` : `What Eterna paid them isn’t here yet.${d.account ? " Paid is only what they marked themselves." : ""}`;
 
 //#endregion
-export { CARRIER_CATALOG, GRID_WORD as PAY_GRID, LEAD_NOTE as PAY_LEAD_NOTE, SEES_WHAT as PAY_SEES, SEES_LEAD as PAY_SEES_LEAD, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, isGrid as payGrid, levelLine as payLevelLine, nameOf as payName, noOf as payNo, outWord as payOut, realLine as payRealLine, selfOf as paySelf, selfWord as paySelfWord, whoOf as payWho, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, zoneOf, zonedTimeToUtcIso };
+export { CARRIER_CATALOG, GRID_WORD as PAY_GRID, LEAD_NOTE as PAY_LEAD_NOTE, SEES_WHAT as PAY_SEES, SEES_LEAD as PAY_SEES_LEAD, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, isGrid as payGrid, levelLine as payLevelLine, nameOf as payName, noOf as payNo, outWord as payOut, realLine as payRealLine, selfOf as paySelf, selfWord as paySelfWord, whoOf as payWho, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, wayText, zoneOf, zonedTimeToUtcIso };

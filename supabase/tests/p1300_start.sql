@@ -505,5 +505,37 @@ select is(public.path_due_take(pg_temp.pid('w1'), 'page'), null, 'somebody who s
 -- an admin sees every turn on our team's page, but it's not theirs unless nobody leads
 update public.agent_teams set is_test = false where id = pg_temp.t('1');
 select ok((select bool_and(not (r ->> 'mine')::boolean) from jsonb_array_elements(pg_temp.my('z1') -> 'rows') r) is not false, 'the owner looks along, and nothing rings there');
+-- ── s. small things on both sides ────────────────────────────────────────────────────────────────
+select is(pg_temp.my('m1') -> 'eterna', 'true'::jsonb, 'the leader''s list knows whether Eterna is there');
+select is(pg_temp.my('l1') -> 'eterna', 'false'::jsonb, 'and that it isn''t: no button leads there');
+-- what somebody said themselves when they signed up isn't asked of their leader again
+select pg_temp.join_('u7', 'Sena Sure', true, '1', 'm1');
+create function pg_temp.on_list(team text, pid uuid) returns jsonb language sql security definer as $$ select x from jsonb_array_elements(public.team_people_json(pg_temp.t(team))) x where x ->> 'id' = pid::text $$;
+select is(pg_temp.on_list('1', pg_temp.pid('u7')) -> 'guess', 'false'::jsonb, 'nobody has to confirm where Sena is');
+select is((select auto_at is not null from pg_temp.path_(pg_temp.pid('u7'))), true);
+update public.team_path set auto_at = null where person_id = pg_temp.pid('u7');
+select is(pg_temp.on_list('1', pg_temp.pid('u7')) -> 'guess', 'true'::jsonb, 'somebody from before is asked about, like today');
+update public.team_path set auto_at = now() where person_id = pg_temp.pid('u7');
+-- a page that was sent and never opened counts from that day; an agent who never had one of their own doesn't
+update public.team_path set sent_at = now() - interval '4 days', opened_at = null where person_id = pg_temp.pid('u7');
+select ok((public.team_own_reach(pg_temp.row_(pg_temp.pid('u7'))) ->> 'sent_at')::timestamptz = now() - interval '4 days', 'their leader hears it from the day it went out');
+update public.team_path set way = null where person_id = pg_temp.pid('u7');
+select is(public.team_own_reach(pg_temp.row_(pg_temp.pid('u7'))) -> 'sent_at', 'null'::jsonb, 'an agent without the way has the whole portal: nothing to open');
+update public.team_path set way = 'new', opened_at = now() where person_id = pg_temp.pid('u7');
+-- the forms bot signed them up for orientation: one message with the day and the time
+select public.path_oriented(pg_temp.pid('u7'), '2027-01-04T14:00');
+select is(pg_temp.way('u7') -> 'me' -> 'answer' ->> 'text', 'It starts Monday, Jan 4 at 2:00 PM, your time. Come all four days, Monday to Thursday.', 'on top of her page');
+select is(pg_temp.bells('u7', 'orientation'), 'my_step: You’re signed up for orientation | It starts Monday, Jan 4 at 2:00 PM, your time. Come all four days, Monday to Thursday.', 'and once in her bell');
+select pg_temp.way('u7', '{"answer":"seen"}');
+update public.team_path set answer = '{"text":"Use the blue button","by":"Marcus","about":"stuck"}' where person_id = pg_temp.pid('u7');
+select public.path_oriented(pg_temp.pid('u7'), '2027-01-11T14:00'), public.path_oriented(pg_temp.pid('u7'), 'soon'), public.path_oriented(pg_temp.pid('u7'), null);
+select is(pg_temp.way('u7') -> 'me' -> 'answer' ->> 'text', 'Use the blue button', 'what Marcus wrote stays until she read it');
+-- and through the bot's own answer
+insert into public.form_jobs (id, team_id, person_id, form, v, answers, hash, status, practice) values ('f1300000-0000-4000-8000-000000000001', pg_temp.t(), pg_temp.pid('u7'), 'orientation', 1, '{}', 'x', 'sending', false);
+update public.team_path set answer = null where person_id = pg_temp.pid('u7');
+select public.forms_done('f1300000-0000-4000-8000-000000000001', 'bot', '2027-01-18T14:00');
+select ok(pg_temp.way('u7') -> 'me' -> 'answer' ->> 'text' like 'It starts Monday, Jan 18 at 2:00 PM%' and (select dates ->> 'orientation_at' = '2027-01-18T14:00' from pg_temp.row_(pg_temp.pid('u7'))), 'signed up, and told when');
+-- the leader's page reads the same five steps: it needs to know about the first call
+select ok((public.team_paths_json(pg_temp.t()) -> pg_temp.pid('u7')::text) ?& array['way', 'first_call'], 'the first call, for somebody on the way');
 select * from finish();
 rollback;

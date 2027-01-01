@@ -12,6 +12,7 @@ import RecruitHome from './RecruitHome'
 import Deedstone from '../client/Deedstone'
 import { IMPL } from './impl'
 import { moveToSampleDay, setClock } from './clock'
+import { NEWS46, RECRUITS46, WAY46 } from '../recruitSample1246.js'
 import { sampleTracker } from '../trackerSample1223.js'
 import { samePay } from './samePay'
 import { keeps } from './keeps'
@@ -55,7 +56,7 @@ import './skin.css'
 moved.to = inNewPlaces // Help says where things are in this look
 
 // The sample team is made on the real day, so it moves with the clock. What Eterna has about them is made when it's first asked for, after that.
-moveToSampleDay(sampleTracker())
+moveToSampleDay([sampleTracker(), RECRUITS46, WAY46, NEWS46]) // in one go: they share pieces, and each moves once
 if (SERVICING) document.documentElement.dataset.servicing = 'on'   // reused.css and team.css hide its plan and its words without this
 else noServicing()
 setClock()

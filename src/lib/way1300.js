@@ -4,6 +4,8 @@
 import { hasNpn, pathView } from './path1234.js'
 import { todayOf, todayWords } from './plan1246.js'
 import { shortDate } from './tracker1223.js'
+import { contractsOf, readLine } from './contracts1300.js'
+import { hasIt } from './turns1300.js'
 
 export const WAY = [['start', 'Your info'], ['join', 'Contracts'], ['train', 'Training'], ['call', 'First call'], ['sale', 'First sale']]
 const LATER = { join: me => `${me.leader || 'Your leader'} starts them when your info is in`, train: () => 'Opens once your contracts are started', call: () => 'When your training is done', sale: () => 'Submit it here the day you get it' }
@@ -29,6 +31,16 @@ export function wayWords(me, t, rules) {
   if (t.kind === 'call') return { title: 'Take your first call', line: `Everything’s done. ${me.leader || 'Your leader'} cleared you for calls.` }
   if (t.kind === 'sale') return { title: 'Get your first sale', line: 'When somebody says yes, submit the deal here. Your team sees it, and your pay starts showing up.' }
   return todayWords(me, t, rules)
+}
+
+// For Athena: where somebody stands, in lines she can answer from. home = my_way(). Nothing when they don't have it.
+export function wayText(home, now = new Date()) {
+  const { me, rules } = home || {}
+  if (!home?.on || !me) return ''
+  const w = wayOf(me, rules, now), cars = contractsOf(me, { rules, leader: me.leader || undefined, now }), turns = Object.keys(me.turns || {})
+  return [`Next: ${w.words.title}. ${w.words.line || ''}`.trim(), `Steps: ${w.steps.map(s => `${s.label} (${s.line})`).join('; ')}`,
+    turns.length ? `Their leader: ${hasIt(me, turns[0], now)}${me.turns.stuck ? ' They tapped I’m stuck and wait for an answer.' : ''}` : '',
+    cars.length ? `Their carriers${me.read_at && rules?.eterna !== false ? ` (${readLine(me.read_at, now)})` : ''}: ${cars.map(c => `${c.name}: ${[c.word, c.line].filter(Boolean).join('. ')}`).join('; ')}` : ''].filter(Boolean).join('\n')
 }
 
 // ── The first questions, one screen each ──

@@ -66,7 +66,7 @@ export const MAILS = {
   retake: p => ['Let’s get your new test date', ['It happens. Look back at the parts that felt hard, then book a new date.', STATES[p.st]?.retake?.wait || 'Ask me when your state lets you test again.']],
   prints: p => ['Fingerprints tomorrow', [`${dayTime(p.dates.fingerprints_at)}. Bring your photo ID.`]],
   license: p => ['Is your license back yet?', [`It’s been 3 days since you ${STATES[p.st]?.first ? 'passed your test' : 'bought it'}. When it shows up, add your NPN so we can start your contracts.`]],
-  contracts: () => ['Your contracts are ready to sign', ['Look for emails from Eterna and SureLC, and check your spam folder. Only you can sign them.', 'Try to finish within 48 hours so nothing slows you down.']],
+  contracts: (p, r) => ['Your contracts are ready to sign', [`Look for ${r?.eterna === false ? 'the emails about them' : 'emails from Eterna and SureLC'}, and check your spam folder. Only you can sign them.`, 'Try to finish within 48 hours so nothing slows you down.']],
   signoff: (p, r) => ['Your sign off is tomorrow', [`${dayTime(p.dates.signoff_session_at)}, your time. Send in your 6 recordings first.`, ...(needOf(r, 'signoff_link') ? [`Join here: ${needOf(r, 'signoff_link')}`] : ['Not sure how to join? Ask me.'])]],
   orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`, 'Come all four days, Monday to Thursday, 3 to 6 PM Eastern.']],
 }

@@ -108,7 +108,9 @@ function Also({ list, waiting, word = 'Start' }) {
 const Src = ({ s }) => (s ? <a className="r46-src" href={s.link} target="_blank" rel="noopener noreferrer">{s.word}</a> : null)
 // small (P1300) = on an agent's Overview: the same thing to do, in today's card instead of the big one.
 export function One({ kicker, title, line, more, children, kind, done }) {
-  if (useRecruit().small) return <div className="w13-one" data-one={kind}><small>{kind === 'ask' ? kicker : 'What’s next'}</small><h2>{title}</h2>{line && <p>{line}</p>}{more && <p>{more}</p>}<div className="w13-do">{children}</div></div>
+  const { small, agent } = useRecruit()
+  if (agent && kind !== 'ask') kicker = 'What’s next' // their five steps have other names than the portal's (way1300.js)
+  if (small) return <div className="w13-one" data-one={kind}><small>{kicker}</small><h2>{title}</h2>{line && <p>{line}</p>}{more && <p>{more}</p>}<div className="w13-do">{children}</div></div>
   return <section className={`r46-one fx-tile is-fill is-${done ? 'green' : 'blue'}`} data-one={kind} aria-labelledby="r46-one">
     {kicker && <p className="r46-kick">{done && <Check size={15} aria-hidden="true" />}{kicker}</p>}<h2 id="r46-one">{title}</h2>{line && <p className="r46-line">{line}</p>}{more && <p className="r46-more">{more}</p>}
     <div className="r46-do">{children}</div></section>
@@ -278,20 +280,21 @@ function Before() {
           {list.length > 1 && <button type="button" className="r46-x" onClick={() => setList(l => l.filter((_, i) => i !== n))} aria-label={`Remove ${r.name || `carrier ${n + 1}`}`}><X size={17} aria-hidden="true" /></button>}</div>)}
         {list.length < 40 && <button type="button" className="r46-soft" onClick={() => setList(l => [...l, EMPTY])} data-car-add><Plus size={16} aria-hidden="true" />Add another carrier</button>}</div>
       <div className="tp-field"><span>Can you get a release from them?</span><p className="r46-q">With a release, you can move over without ending your contracts first.</p><Pills label="Can you get a release?" list={RELEASE} value={release} onPick={setRelease} /></div>
-      {oldContracts({ had: true, release, carriers: used }) && <Terminate release={release} />}
+      {oldContracts({ had: true, release, carriers: used }) && <Terminate release={release} eterna={c.rules?.eterna !== false} />}
       <button type="button" className="tp-primary fx-accent r46-next" disabled={busy || !!why} onClick={() => send({ had: true, agency: agency.trim(), release, carriers: used.map(r => ({ name: r.name.trim(), number: r.number.trim(), last: r.last })) }, 'Saved')} data-before-save>Save</button>
       {why && <p className="r46-q" data-why>{why}</p>}</>}
     {b.by && <p className="r46-q">{filledBy(b.by)}</p>}
     <p className="r46-q">{by ? `${firstName(me.name)} sees that you filled it in.` : `${me.leader} sees this once you share your info.`} Never a Social Security number.</p>
   </div>
 }
-export const Terminate = ({ release }) => <div className="r46-note" data-terminate><p>{release === 'unsure' ? 'Ask your old agency first. If they say no, end your old contracts with this form.' : 'Without a release, your old contracts have to end first. There’s a form for it.'}</p><Out className="r46-soft" href={TERMINATION}>Open the form</Out></div>
+// The form is Eterna's. A team without Eterna hears what has to happen, without it.
+export const Terminate = ({ release, eterna = true }) => <div className="r46-note" data-terminate><p>{release === 'unsure' ? `Ask your old agency first. If they say no, ${eterna ? 'end your old contracts with this form' : 'your old contracts have to end first'}.` : `Without a release, your old contracts have to end first.${eterna ? ' There’s a form for it.' : ''}`}</p>{eterna && <Out className="r46-soft" href={TERMINATION}>Open the form</Out>}</div>
 // What a leader reads on their page.
-export function BeforeCard({ b, first }) {
+export function BeforeCard({ b, first, rules }) {
   if (!b) return null
   return <div className="l46-card" data-before-card><b>{b.had ? `Came from ${b.agency}` : 'No agency before this one'}</b>
     {b.had && <><p>{releaseWord(b)}{b.by ? `. ${filledBy(b.by)}.` : ''}</p>{b.carriers.length > 0 ? <ul>{b.carriers.map((c, n) => <li key={n}><span>{c.name}{c.number && <em>{c.number}</em>}</span><small>{c.last === 'never' || c.last === 'unsure' ? lastWord(c.last).replace(/^./, x => x.toUpperCase()) : `Last sent ${lastWord(c.last)}`}</small></li>)}</ul> : <p>No carriers yet.</p>}
-      {oldContracts(b) && <p>{first} may need to end these contracts first. <a href={TERMINATION} target="_blank" rel="noopener noreferrer">Eterna’s form</a></p>}</>}</div>
+      {oldContracts(b) && <p>{first} may need to end these contracts first.{rules?.eterna !== false && <> <a href={TERMINATION} target="_blank" rel="noopener noreferrer">Eterna’s form</a></>}</p>}</>}</div>
 }
 
 // ── "Onboarding complete": ready to paste into the VTR group. They can fix a line first. ──

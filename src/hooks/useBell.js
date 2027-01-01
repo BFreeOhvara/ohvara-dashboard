@@ -33,7 +33,7 @@ function useRealMode() {
 
 // P1242: the sample bell has the team's announcement only when the sample account is on a team.
 const onSampleTeam = () => /[?&](teammember|agency)=/.test(globalThis.location?.search || '')
-const forSample = lead => r => (r.type === 'team_news' ? onSampleTeam() : lead || !isTrackerNote(r.type))
+const forSample = lead => r => (r.type === 'team_news' ? onSampleTeam() : lead || !(isTrackerNote(r.type) || r.type === 'leader_turn'))
 
 // P1238: the pictures' bell (?a1235=i-bell on the sample portal): a leader's idea went live, and a question about one.
 const ideaRows = () => (sceneName() === 'i-bell' ? IDEA_NOTES.map(([type, title, detail, link, h], i) => ({ id: `idea-${i}`, type, title, detail, link, needs_action: false, read: false, created_at: new Date(Date.now() - h * 3600e3).toISOString() })) : [])

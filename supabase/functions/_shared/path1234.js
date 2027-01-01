@@ -275,7 +275,7 @@ export function pathItems(p, rules) {
     : i.key === 'orientation' && !isItemDone(p, 'upline') ? { does: `${LEADER_FORM} ${i.does.replace('Sign up', 'Then sign up')}`, closed: true }
       : i.key === 'npn_issued' && licensed ? { label: 'Your license number and states', does: 'Your license number is called an NPN, and it’s on your license. We need it to start your contracts.', button: 'Add them', pair: true }
         : i.key === 'npn_issued' && askNpn(p) ? { label: 'Add your NPN', does: 'It’s your agent number, on your license. We need it to start your contracts.' }
-          : i.key === 'contracts' ? inEterna(p) ? { list: true, button: null, does: `Each one comes by email, from Eterna or SureLC. Only you can sign it. ${NO_SSN}` } : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` }
+          : i.key === 'contracts' ? inEterna(p) ? { list: true, button: null, does: `Each one comes by email${eterna ? ', from Eterna or SureLC' : ''}. Only you can sign it. ${NO_SSN}` } : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` }
             : i.key === 'eterna' && !eterna ? { does: `${lead} sets them up. Then they come to you by email.` }
               : i.key === 'old_contracts' && !eterna ? { link: null, linkWord: null }
                 : i.key === 'cleared' && p.way ? { does: 'It’s the last one before your first call.' }
@@ -382,7 +382,7 @@ export const oldContracts = b => !!b?.had && b.release !== 'yes' && (b.carriers 
 // Filled in from what we know; they read it over before it's pasted.
 export const groupMessage = p => completeMessage({ name: [p.info?.first, p.info?.last].filter(Boolean).join(' ') || p.name, states: p.states?.length ? p.states : [p.st].filter(Boolean), npn: p.npn || p.info?.npn || '', surelc: !!p.done?.contracts })
 // It shows from the moment only the leader's own clearing is left.
-export const messageReady = (p, rules) => missingFor(p, rules).every(m => m.key === 'cleared')
+export const messageReady = (p, rules) => rules?.eterna !== false && missingFor(p, rules).every(m => m.key === 'cleared') // it's for the VTR group
 export function completeMessage({ name, states = [], npn, surelc }) {
   return ['Onboarding complete:', `Full Name: ${name}`, `State(s): ${states.join(', ')}`, `NPN: ${npn}`, 'All 4 forms submitted + NIPR uploaded', `SureLC email: ${surelc ? 'Received' : 'Not received'}`].join('\n')
 }

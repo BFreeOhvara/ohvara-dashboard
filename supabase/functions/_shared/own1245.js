@@ -172,19 +172,20 @@ export function stillOwn(ask, p) {
 // ── Gone quiet ─────────────────────────────────────────────────────────────────────────────────────────────────────
 // o = one person in team_own_json(): { how, tz, ask: { key, text, short, status, told: [when] } | null, last: { said, at } | null, seen }.
 // how: bell (has an account) · mail (their portal) · unsent (an email, no portal yet) · off (turned emails off) · none.
-// seen = the last time they did anything themselves.
+// seen = the last time they did anything themselves. sent_at = when their page went out (P1300: never opened counts from that day).
 export function quietOf(p, o, rules, now = new Date(), tz = o?.tz) {
   if (!o || p.out || p.leader || ['applied', 'call', 'selling'].includes(p.step)) return null
   const lim = ownRules(rules).quiet_days; const day = v => localParts(new Date(v), tz).day
   // asked and not answered, or a recruit with a portal who stopped checking in while they study
   const told = o.ask?.status === 'open' && o.ask.key !== REMIND ? o.ask.told?.[0] : null
-  const start = told || (p.step === 'studying' && p.dates?.course_start && !p.dates?.exam_result && o.opened_at) || null
+  const closed = !o.opened_at && o.sent_at && ['mail', 'bell', 'off'].includes(o.how) ? o.sent_at : null
+  const start = closed || told || (p.step === 'studying' && p.dates?.course_start && !p.dates?.exam_result && o.opened_at) || null
   if (!start) return null
   const from = o.seen && new Date(o.seen) > new Date(start) ? o.seen : start
   const n = gap(day(from), localParts(now, tz).day)
-  return n >= lim ? { days: n, since: day(from), why: told ? 'asked' : 'checkin' } : null
+  return n >= lim ? { days: n, since: day(from), why: closed ? 'closed' : told ? 'asked' : 'checkin' } : null
 }
-export const quietText = q => (q.why === 'asked' ? `Hasn’t answered in ${days(q.days)}` : `Hasn’t checked in for ${days(q.days)}`)
+export const quietText = q => (q.why === 'closed' ? `Hasn’t opened their page in ${days(q.days)}` : q.why === 'asked' ? `Hasn’t answered in ${days(q.days)}` : `Hasn’t checked in for ${days(q.days)}`)
 
 // ── The ten-minute run ─────────────────────────────────────────────────────────────────────────────────────────────
 // t = one team from team_ai_tick_data(); own = team_own_data(): { people: { id: { how, tz, ask, last, seen, told_on } }, asks: [{ person_id, key, status, next, told }], done: { id: their portal's own ticks } }.
@@ -250,7 +251,8 @@ export function leaderDay(t, own, now = new Date()) {
     if (!prefs.on || !keys.length || (!fresh.length && !lines.length && !due.length)) continue
     const say = [...new Set(lines.sort((a, b) => a.rank - b.rank).map(x => x.text))]
     const who = fresh.map(x => x.p.call || firstOf(x.p.name))
-    const gone = fresh.length ? `${fresh.length === 1 ? `${who[0]} has` : `${fresh.length} people have`} gone quiet` : null
+    const shut = fresh.length > 0 && fresh.every(x => x.q.why === 'closed')
+    const gone = fresh.length ? `${fresh.length === 1 ? who[0] : `${fresh.length} people`} ${shut ? `${fresh.length === 1 ? 'hasn’t' : 'haven’t'} opened their page yet` : `${fresh.length === 1 ? 'has' : 'have'} gone quiet`}` : null
     const still = wait.length ? due.length ? null : `Still waiting for you: ${waitingList(wait)}.` : 'Nothing you have to do.'
     const title = due.length ? waitingWords(wait) : gone || (say.length === 1 ? say[0] : `${say.length} updates on your team`)
     const detail = due.length ? [`${some(wait.map(w => w.top.text), 2)}.`, gone && `${gone}.`, say.length ? `Also: ${some(say, 2)}.` : null].filter(Boolean).join(' ')
@@ -319,6 +321,13 @@ export function ownRows(rows, own, rules, now = new Date()) {
 export const goneQuiet = rows => rows.filter(p => p.quiet && !p.out).sort((a, b) => b.quiet.days - a.quiet.days || a.name.localeCompare(b.name))
 // For Athena: one line she can answer from.
 export const quietWord = p => (p.quiet ? `GONE QUIET: ${p.quiet.why === 'asked' && p.own?.ask?.text ? `asked “${p.own.ask.text}” and ` : ''}nothing since ${p.quiet.since}, ${days(p.quiet.days)}` : null)
+
+// P1300: what waits on a leader for each person (my_turns), next to the rest, so she can say whose turn it is.
+export function withTurns(t, home) {
+  const by = new Map(turnLines(home?.rows, t?.rules).map(l => [l.person_id, l]))
+  return by.size ? { ...t, people: t.people.map(p => (by.has(p.id) ? { ...p, waits: by.get(p.id) } : p)) } : t
+}
+export const waitWord = (p, now = new Date()) => (p.waits ? `WAITS FOR ${p.waits.who || 'A LEADER'}: ${p.waits.all.map(x => `${x.text} (since ${sinceDay(x.since, now)})`).join('; ')}` : null)
 
 // ── What the person's own card shows ───────────────────────────────────────────────────────────────────────────────
 // m = my_next_step(): { on, me: the person, ask, rules, last }. → { kind: 'ask' | 'step', ... } or null (nothing to do: no card).

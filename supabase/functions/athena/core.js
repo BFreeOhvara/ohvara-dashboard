@@ -2,7 +2,7 @@
 // fake AI. db = the database and functions AS THE SIGNED-IN PERSON; admin = the service role: her words, the cost, the
 // record of what was done, a leader's ideas and bug reports (P1238), and two checks (is this number opted out, what does the
 // first text say). Nothing else.
-import { faqFor } from './portal.js'
+import { faqFor, wayText } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub, named, isOut, opted, nextUp, ask } from './desk.js'
 import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { sent, runTool, out, PAGES, LOOK_ONLY } from './tools.js'
@@ -12,7 +12,7 @@ import { ideaRules, ideasText } from './ideas.js'
 import { handbookRules, noHandbook, saidMissing, onBook, withAsked, cutFrom, pagesOf, samePages, BOOK, HANDBOOK_MODEL } from './handbook.js'
 import { calendar, micros, addUsage, noGuess, systemFor, NO_USAGE, MODEL, EFFORT, TROUBLE, BROKE } from '../_shared/athenaRun1224.js'
 import { deskFor, closeAnswered, finish } from '../team-ai/core.js'
-import { trackerOwn } from '../_shared/own1245.js'
+import { trackerOwn, withTurns } from '../_shared/own1245.js'
 import { notForAthena } from '../_shared/callSheetGuard1241.js'
 
 export async function handle(body, ctx) {
@@ -109,6 +109,7 @@ Need a result from them: ${due.slice(0, 10).map(p => `${p.name}${p.L.apptAt ? ` 
 To-dos: ${(f.todos || []).slice(0, 12).map(t => `${plain(t.text, 100)}${t.due ? ` (${whenWord(t.due)})` : ''}`).join('; ') || 'none'}
 Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')} follow up, ${n('no_show')} no show, ${n('team')} our team is calling, ${n('sold')} sold not yet a client, ${n('client')} clients (${people.filter(p => p.C?.stage === 'needs_attention').length} need attention). Live transfers: ${f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan'}.`,
     ...(about.length ? [`OPTED OUT: ${about.map(p => p.name).join(', ')} asked not to be contacted. If this message is about reaching them, say that and offer the next lead to call.`] : []),
+    ...(f.way ? [`THEIR WAY TO THE FIRST SALE (on top of their Overview until they sold once; they tick things there, you can’t)\n${f.way.split('\n').map(l => plain(l, 1500)).join('\n')}`] : []),
     ...(desk.ideas ? [ideasText(desk.ideas)] : []),
     ...(hist.length ? [`EARLIER IN THIS CHAT\n${hist.join('\n')}`] : []),
     desk.pick ? 'They just tapped one of your "which one" buttons. Carry on with what they asked before, for that person.' : '',
@@ -119,13 +120,15 @@ Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')
 export async function deskOf({ me, db, admin, wake, log, now, page = null, text = '', history = [], msg = null, pick = null, voice = null, tapping = false }) {
   const f = await db.rpc('athena_facts')   // f.tz: the clock in their Settings, the one their Calendar shows
   // A leader's own team's ideas, or null: not on for them. Never in the way of everything else she does.
-  const [T, ideas, handbook, talk, keeps] = await Promise.all([f.team?.tracker ? db.rpc('team_tracker').then(t => trackerOwn(t, now)) : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null,
+  const [T, ideas, handbook, talk, keeps, way] = await Promise.all([f.team?.tracker ? Promise.all([db.rpc('team_tracker'), db.rpc('my_turns').catch(() => null)]).then(([t, w]) => withTurns(trackerOwn(t, now), w)) : null, f.team ? admin('ideas_for', { p_agent: me }).catch(e => { log?.('[athena] ideas', e?.raw || e?.message); return null }) : null,
     // P1229: their team's handbook and a longer memory of this chat, or null. The database decides who has one.
     f.on_team || f.team ? db.rpc('handbook_mine').catch(e => { log?.('[athena] handbook', e?.raw || e?.message); return null }) : null, (f.on_team || f.team) && msg && !tapping ? db.rpc('handbook_talk', { p_msg: msg }).catch(() => null) : null,
-    (f.on_team || f.team) && !voice ? db.rpc('retention_on').catch(() => null) : null])   // P1270: 'team', 'own' or null. Out loud she has no tool for it
+    (f.on_team || f.team) && !voice ? db.rpc('retention_on').catch(() => null) : null,
+    f.on_team && !f.team && !tapping ? db.rpc('my_way').catch(() => null) : null])   // P1300: licensed, and no sale yet. It only reads   // P1270: 'team', 'own' or null. Out loud she has no tool for it
   f.retention = ['team', 'own'].includes(keeps) ? keeps : null
   f.handbook = handbook && f.ghost ? { ...handbook, live: false, quiet: true } : handbook || null; if (handbook && talk?.length > history.length) history = talk
   f.ideas = !!ideas
+  f.way = wayText(way, now) || null
   f.portal = !!T?.paths   // P1278: their team has the recruit portal (team_tracker only sends `paths` where it's on)
   const desk = { f, ideas, me, db, admin, wake, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)

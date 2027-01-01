@@ -171,7 +171,7 @@ test('P1278: Create account sends people to "/" twice, and the second time still
 
 test('P1278: a leader’s Athena knows who gets the recruit portal and how a wrong answer is fixed, only where the portal is on', () => {
   const her = f => faqFor(f).map(([q, a]) => `${q} ${a}`).join('\n'), lead = { products: {}, team: { id: 't' } }
-  assert.match(her({ ...lead, portal: true }), /isn’t licensed yet gets it by themselves/); assert.match(her({ ...lead, portal: true }), /tap Not licensed yet\. Their agent portal closes/)
+  assert.match(her({ ...lead, portal: true }), /Anyone who signs up with your link or your invite gets it right away/); assert.match(her({ ...lead, portal: true }), /tap Not licensed yet\. Their agent portal closes/)
   for (const f of [lead, { products: {}, on_team: true, portal: true }, { products: {} }]) assert.doesNotMatch(her(f), /A recruit’s own page|Their agent portal closes/)
   assert.match(read('../supabase/functions/athena/core.js'), /f\.portal = !!T\?\.paths/)
 })

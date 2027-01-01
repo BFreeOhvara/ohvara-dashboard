@@ -8,7 +8,7 @@
 //   kept: why       it only holds their id, which now reads "Deleted user", unless the line says otherwise
 const DECISIONS = [
   // ── what they gave us, wrote or uploaded ──
-  ['gone', 'team_path team_path_files recruit_checkins recruit_links recruit_answers team_tracker_news team_call_days team_own_asks form_oks form_facts form_jobs licensed_answers'], // the recruit they were (files leave storage first), and what they said about their license (P1278)
+  ['gone', 'team_path team_path_files recruit_checkins recruit_links recruit_answers team_tracker_news team_call_days team_own_asks form_oks form_facts form_jobs licensed_answers path_turns'], // the recruit they were (files leave storage first), what they said about their license (P1278), and what waited on their leader (P1300)
   ['gone', 'athena_messages athena_actions athena_todos athena_people team_ai_messages team_ai_prefs team_ai_call_prefs team_ai_todos team_ai_asks'],
   ['gone', 'direct_messages direct_message_reads policy_messages policy_message_reads team_messages messages team_news_reads bug_reports idea_notes'],
   ['gone', 'notifications notification_emails notification_pushes push_devices'],

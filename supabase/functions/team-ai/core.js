@@ -5,7 +5,7 @@ import { withCfg, diffWords, luckText, stillOpen, saidWords, fullOf } from '../_
 import { foldPath, withPaths } from '../_shared/path1234.js'
 import { named, leadName } from '../_shared/athenaWho1224.js'
 import { notePlan, noteAsk } from '../_shared/trackerNotes1233.js'
-import { leaderDay, ownPlan, tellWords, trackerOwn } from '../_shared/own1245.js'
+import { leaderDay, ownPlan, tellWords, trackerOwn, withTurns } from '../_shared/own1245.js'
 import { systemFor, contextFor, converse, nextAsks, askCard, askRow, answerPlan, tickPlan, second, micros, MODEL, TROUBLE } from '../_shared/athenaRun1224.js'
 
 // What the next check of "already asked?" sees: everything open on this leader's side.
@@ -88,7 +88,7 @@ async function say(body, { me, rpc, admin, call, log, now }) {
   const s = await rpc('team_ai_say', { p_text: text, p_tz: typeof body.tz === 'string' ? body.tz : null })
   let desk; let r = { text: TROUBLE, usage: null }
   try {
-    const [t, keeps] = await Promise.all([rpc('team_tracker'), rpc('retention_on').catch(() => null)])
+    const [t0, keeps, turns] = await Promise.all([rpc('team_tracker'), rpc('retention_on').catch(() => null), rpc('my_turns').catch(() => null)]), t = withTurns(t0, turns)   // P1300: whose turn it is
     desk = deskFor({ t, s, me, rpc, now, msg: s.id })
     desk.text = text; if (keeps === 'team') desk.retention = () => rpc('retention_for_me')   // P1270
     r = await converse({ desk, text, call, system: systemFor({ team: s.team, people: desk.people, rules: t.rules, cfg: s.cfg, leaders: t.leaders, imports: t.imports, retention: !!desk.retention }, now, s.tz),

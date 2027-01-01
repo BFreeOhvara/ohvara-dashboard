@@ -15,7 +15,8 @@ const NONE = { known: true }, FULL = { known: true, leads: true, serve: true }
 const MEMBER = { known: true, member: true }, LEAD = { known: true, leader: true, member: true, house: true }
 const TEST_LEAD = { ...LEAD, news: true, sheets: true, athena: 'all', ideas: true, saving: true, old: true, own: true, portal: true }
 const TEST_AGENT = { ...MEMBER, news: true, sheets: true, athena: 'all', saving: true, old: true, own: true }
-const ALL = [NONE, FULL, MEMBER, LEAD, TEST_LEAD, TEST_AGENT, { known: true, leader: true, member: true }].flatMap(c => [c, { ...c, phone: true }, { ...c, phone: true, native: true }])
+const TEST_NEW = { ...TEST_AGENT, way: true } // P1300: licensed, on a team, no sale yet
+const ALL = [NONE, FULL, MEMBER, LEAD, TEST_LEAD, TEST_AGENT, TEST_NEW, { known: true, leader: true, member: true }].flatMap(c => [c, { ...c, phone: true }, { ...c, phone: true, native: true }])
 
 test('every answer is in a group, has words to find it by, and reads as a sentence for everyone who sees it', () => {
   const groups = HELP_GROUPS.map(([k]) => k)
@@ -29,7 +30,7 @@ test('every answer is in a group, has words to find it by, and reads as a senten
 })
 
 test('nobody reads about something they don’t have', () => {
-  const news = ['news', 'post', 'questions'], pilot = ['sheet', 'quick', 'health', 'step', 'saving', 'savingteam', 'eternapeople', 'submitted', 'oldpolicy', 'quiet', 'portal', 'makeagent', 'wrongpick', 'athena', 'athenaundo', 'athenateam', 'ideas']
+  const news = ['news', 'post', 'questions'], pilot = ['sheet', 'quick', 'health', 'step', 'saving', 'savingteam', 'eternapeople', 'submitted', 'oldpolicy', 'quiet', 'turns', 'need', 'way', 'carriers', 'portal', 'makeagent', 'wrongpick', 'athena', 'athenaundo', 'athenateam', 'ideas']
   for (const c of [NONE, FULL, MEMBER, LEAD]) for (const id of [...news, ...pilot]) assert.ok(!ids(c).includes(id), id)
   assert.doesNotMatch(text(NONE), /live transfer|Fresh leads|Carrier emails|Off Track|contest|call sheet|Athena|Gone quiet/i)
   assert.doesNotMatch(text(MEMBER), /Join our team|Build your own team|Off Track|recruit/i)
@@ -39,7 +40,8 @@ test('nobody reads about something they don’t have', () => {
   assert.ok(!ids({}).includes('team') && !ids({}).includes('build'))
   // an agency owner's team has no recruiting, steps or recruit portal
   assert.deepEqual(ids({ known: true, leader: true, member: true }).filter(id => ['steps', 'recruitcalls', 'letin', 'portal', 'makeagent', 'wrongpick', 'questions'].includes(id)), [])
-  for (const id of ['agents', 'steps', 'quiet', 'add', 'listen', 'post', 'savingteam', 'eternapeople', 'submitted', 'recruitcalls', 'questions', 'letin', 'portal', 'makeagent', 'wrongpick', 'athena', 'ideas']) assert.ok(ids(TEST_LEAD).includes(id), id)
+  assert.deepEqual(['way', 'carriers', 'step'].filter(id => ids(TEST_NEW).includes(id)), ['way', 'carriers']); assert.deepEqual(['way', 'carriers', 'step'].filter(id => ids(TEST_AGENT).includes(id)), ['step']) // the way is there instead of that one card
+  for (const id of ['turns', 'need', 'agents', 'steps', 'quiet', 'add', 'listen', 'post', 'savingteam', 'eternapeople', 'submitted', 'recruitcalls', 'questions', 'letin', 'portal', 'makeagent', 'wrongpick', 'athena', 'ideas']) assert.ok(ids(TEST_LEAD).includes(id), id)
   for (const id of ['news', 'step', 'saving', 'member', 'sheet', 'quick']) assert.ok(ids(TEST_AGENT).includes(id) && (id === 'sheet' || id === 'quick' || !ids(TEST_LEAD).includes(id)), id)
 })
 
@@ -75,6 +77,7 @@ test('the words Help sends people to are on those screens', () => {
     'template/addMenu1244.js': ['Invite by email or text', 'My sign-up link', 'Sign-up link', 'Add by hand'],
     'template/Person1244.jsx': ['Not licensed yet', 'Already licensed'], 'template/NotYet1278.jsx': ['Not licensed yet'],
     'template/Agents1244.jsx': ['Getting licensed', 'Licensed'], 'template/EternaPeople1289.jsx': ['Submitted in Eterna', 'By person'], 'template/EternaPerson1289.jsx': ['Follow them'], 'template/Own1245.jsx': ['Gone quiet', 'Nudge', 'Not in anymore'],
+    'template/WayCard1300.jsx': ['Your way to the first sale', 'I’m stuck'], 'template/Parts1300.jsx': ['Your carriers', 'I signed it'], 'template/NeedRules1300.jsx': ['What new people need'], 'template/SendPages1300.jsx': ['Send everybody their page'], 'template/Turns1300.jsx': ['Needs you'],
     'template/Recruiting1210.jsx': ['Your call hours', 'Let them in'], 'template/m/ABilling.jsx': ['Products, card and charges'],
     'template/Athena1235.jsx': ['Undo', 'Your team’s ideas'], 'template/m/AAccount.jsx': ['Submit a policy'], 'template/screens/Clients.jsx': ['Submit a policy'],
   }
@@ -89,6 +92,7 @@ test('search finds each one by what people type', () => {
     [TEST_LEAD, 'interview questions', 'questions'], [TEST_LEAD, 'what to ask', 'questions'], [TEST_LEAD, 'tracker', 'agents'], [TEST_LEAD, 'off track', 'agents'], [TEST_LEAD, 'agents page', 'agents'],
     [TEST_LEAD, 'athena', 'athena'], [TEST_AGENT, 'ai', 'athena'], [TEST_AGENT, 'undo', 'athenaundo'], [TEST_LEAD, 'suggestion', 'ideas'], [TEST_LEAD, 'idea', 'ideas'],
     [FULL, 'carrier emails', 'emails'], [FULL, 'gmail', 'emails'], [FULL, 'forward', 'emails'], [NONE, 'book a call', 'book'], [NONE, 'how do i book an appointment', 'book'],
+    [TEST_NEW, 'contracts', 'carriers'], [TEST_NEW, 'first sale', 'way'], [TEST_LEAD, 'discord', 'need'], [TEST_LEAD, 'course link', 'need'], [TEST_LEAD, 'waiting for me', 'turns'],
     [TEST_LEAD, 'recruit portal', 'portal'], [TEST_LEAD, 'make agent', 'makeagent'], [TEST_LEAD, 'gone quiet', 'quiet'], [TEST_LEAD, 'nudge', 'quiet'], [TEST_LEAD, 'lapsed', 'savingteam'], [TEST_AGENT, 'needs saving', 'saving'], [TEST_AGENT, 'old policy', 'oldpolicy'], [TEST_AGENT, 'replacement', 'oldpolicy'],
     [TEST_AGENT, 'call sheet', 'sheet'], [TEST_AGENT, 'quick log', 'quick'], [TEST_AGENT, 'health', 'health'], [TEST_AGENT, 'exam', 'step'], [LEAD, 'exam', 'steps'], [LEAD, 'recruiting call', 'recruitcalls'],
     [NONE, 'cancel', 'cancel'], [NONE, 'when do i get charged', 'charged'], [NONE, 'join team', 'team'], [LEAD, 'whisper', 'listen'], [LEAD, 'qr code', 'add'], [NONE, 'talk to a person', 'person'], [NONE, 'forgot password', 'password'],

@@ -6,7 +6,7 @@
 // for gets its own `when`, and `a` is written for that person: c.phone = the phone portal, whose buttons sit elsewhere.
 // c: { phone, native (the phone app), leads (Fresh leads), serve (Servicing), serveOpen (Servicing can be bought),
 //   known (we know their team), leader, house (leads our own team), member, news, sheets, athena ('all' | 'team' | null),
-//   eterna (she has their agency's notes, P1229), ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), portal (recruit portal), alone (Submit a deal, with no team: P1288) } — useHelp1255.js reads them.
+//   eterna (she has their agency's notes, P1229), ideas, saving, retention ('team' | 'own' | null), old (old-policy cards), pay (the Pay page, P1243), own (agents update themselves), way (licensed, on a team, no sale yet: P1300), portal (recruit portal), alone (Submit a deal, with no team: P1288) } — useHelp1255.js reads them.
 // `words`: what people type in search. `her`: Athena is told this one too. No React here: it runs under node --test.
 export const HELP_GROUPS = [['day', 'Every day'], ['clients', 'Clients'], ['team', 'Your team'], ['recruit', 'Recruiting'], ['athena', 'Athena'], ['money', 'Billing'], ['account', 'Your account']]
 
@@ -44,7 +44,12 @@ export const HELP = [
     a: 'For a call that went nowhere. In Leads, tap Quick log, pick the reason for the call and how it ended, then Save. If it turns into more, tap Use the full sheet.' },
   { id: 'health', group: 'day', when: c => c.sheets, q: 'Who sees the health answers on a call sheet?', words: 'health answers private privacy medical who can see erase delete call sheet',
     a: 'You, or whoever takes over that lead. We erase them later by ourselves, and Delete health answers on the sheet does it right away. Never type a Social Security, license, bank or card number on a sheet.' },
-  { id: 'step', group: 'day', when: c => c.own && !c.leader, q: 'What is the card at the top asking me?', words: 'next step quick question card exam test passed license licensing did you pass update my step',
+  // P1300: somebody licensed who's on a team and hasn't sold yet has the way on top instead of that one card
+  { id: 'way', group: 'day', her: true, when: c => c.way && !c.leader, q: 'What is “Your way to the first sale”?', words: 'way to the first sale steps whats next start new agent licensed contracts training first call stuck',
+    a: c => `Everything between joining and your first sale, on ${homeName(c)}: your info, contracts, training, first call, first sale. The card on top says what’s next, or that your Team Leader has it. Tap I’m stuck and they hear it right away. It goes away by itself after your first sale.` },
+  { id: 'carriers', group: 'day', her: true, when: c => c.way && !c.leader, q: 'Where are my contracts?', words: 'contracts contracting carriers carrier sign signature signed ready to sell approved appointed email spam social security bank details',
+    a: c => `On ${homeName(c)}, under Your carriers, one line each. Ready to sell: you can sell it. Sign it: the carrier sent you an email, so sign it there and then tap I signed it. Can’t find that email? Check your spam folder, then tap I’m stuck. Your Social Security number and bank details only go on the carriers’ own pages, never in Ohvara.` },
+  { id: 'step', group: 'day', when: c => c.own && !c.leader && !c.way, q: 'What is the card at the top asking me?', words: 'next step quick question card exam test passed license licensing did you pass update my step',
     a: c => `Your next step, or one quick question about getting licensed. It’s on ${homeName(c)}, and a question is in the bell too. Tap an answer and your Team Leader sees it. Wrong tap? Tap Undo right away. No card means there’s nothing to do.` },
 
   // ── Clients ──
@@ -84,10 +89,15 @@ export const HELP = [
     a: c => say('Open them from the Agents list. Under what they need next, tap Booked, Passed or Done. Wrong tap? Open Done and tap the arrow to undo it.',
       c.own ? 'Most of the time they’ve told us themselves already.' : '') },
   { id: 'quiet', group: 'team', when: c => c.leader && c.own, q: 'Who keeps everyone’s steps up to date?', words: 'gone quiet nudge not in anymore agents update themselves reminders daily message quiet stopped answering',
-    a: 'They do. We ask each person one thing a day, and you get one message a day, only when there’s something new. Anyone who stops answering turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore.' },
+    a: 'They do. We ask each person one thing a day, and you get one message a day, only when there’s something new or someone still waits for you. Anyone who stops answering, or never opens their page, turns to Watch and shows in your bell under Gone quiet, where you can tap Nudge, Call or Not in anymore.' },
+  // P1300: whose turn it is, and the answers every new person asks for
+  { id: 'turns', group: 'team', her: true, when: c => c.leader && c.house && c.portal, q: 'How do I know when someone new needs me?', words: 'needs you my turn waiting for me stuck help form contracts start carrier said no new person who is waiting',
+    a: 'It’s in your bell and on top of Agents, under Needs you, as soon as it’s your turn: a form to fill in, contracts to start, someone who’s stuck, or a carrier that said no. One line for each person, with the button that does it. You hear about each thing once. What’s still open the next day is in your one message a day.' },
+  { id: 'need', group: 'team', her: true, when: c => c.leader && c.house && c.portal, q: 'Where do I put our course link, Discord and training times?', words: 'course link course login discord whatsapp vtr group daily training time zoom practice calls headshot states settings what new people need',
+    a: 'On the Team page, tap the gear, then What new people need. Each answer shows up on the step where someone needs it. Leave one empty and they get a button that asks you instead. Never type a password there, only who gives it to them.' },
   { id: 'add', group: 'team', when: c => c.leader, q: 'How do I add someone to my team?', words: 'add invite agent person recruit sign up link qr code join email text by hand licensed unlicensed not licensed',
     a: c => say('On the Team page, tap Add. Invite by email or text is for someone ready for their own Ohvara account. They tell us if they’re licensed, and get the right portal.',
-      c.house ? 'My sign-up link has two. My link is for people you’ve met: one short form, and they show under Getting licensed. Team link is for anyone ready for their own account, and asks the same. Add by hand is for typing them in yourself.'
+      c.house ? 'My sign-up link has two. My link is for people you’ve met: one short form, and their own page opens right there. Team link is for anyone ready for their own account, and asks the same. Both put them on your Agents list. Add by hand is for typing them in yourself.'
         : 'Anyone licensed who signs up from your Sign-up link is on your team right away. If someone isn’t licensed yet, we help them get it and tell you.') },
   { id: 'listen', group: 'team', when: c => c.leader, q: 'How do I listen in on a call?', words: 'listen whisper join coach coaching live call barge monitor',
     a: 'On the Team page, tap the gear. Calls happening now show there with Listen, Whisper and Join. Listen joins you muted, and your agent sees that you’re listening.' },
@@ -112,9 +122,9 @@ export const HELP = [
   { id: 'letin', group: 'recruit', when: c => c.leader && c.house, q: 'How do I bring in someone I said yes to?', words: 'let them in accept approve invite to the team joined hire recruit yes onboard',
     a: 'Open them on the Team page under Recruiting. If they already have an Ohvara account, tap Let them in and they say yes in Billing. If they don’t, move them to Joined and send the invite.' },
   { id: 'portal', group: 'recruit', her: true, when: c => c.leader && c.house && c.portal, q: 'What is a recruit’s portal?', words: 'recruit portal my path link send email again replace link file upload steps getting licensed page',
-    a: 'A recruit’s own page with the seven steps from getting set up to taking calls. Open them from the Agents list and send it: they get an email with their link. Someone who joins from your invite and isn’t licensed yet gets it by themselves. You can open it too, see where they are and add a file for them. When a step is yours, like Eterna’s form after the Academy exam, their page says so. Only they can sign or share.' },
+    a: 'A recruit’s own page: what’s next, one step at a time, from getting set up to taking calls. Anyone who signs up with your link or your invite gets it right away. For people from before, tap Send everybody their page on Agents, or send it from one person’s page. You can open it too, see where they are and add a file for them. When a step is yours, their page says you have it. Only they can sign or share. Someone who’s licensed has the same steps on top of their Overview.' },
   { id: 'makeagent', group: 'recruit', when: c => c.leader && c.house && c.portal, q: 'How do I turn a recruit into an agent?', words: 'make an agent recruit into agent account youre in link password finished onboarding ready calls',
-    a: 'Once all seven steps are done and you’ve cleared them for calls, their page has a button to make them an agent. You see the cost first. They get an email that signs them in and asks them to pick a password.' },
+    a: 'When all seven steps are done, tap Clear for calls on their page, and we ask you right away. Later works too: the button stays there. You see the cost first. They get an email that signs them in and asks them to pick a password.' },
   // P1278: "Are you licensed?" on Create account and the invites
   { id: 'wrongpick', group: 'recruit', her: true, when: c => c.leader && c.house && c.portal, q: 'What if someone said they’re licensed and they’re not?', words: 'picked wrong said licensed not licensed yet mistake move to recruit portal make a recruit already licensed unlicensed change',
     a: 'Open them from the Agents list and tap Not licensed yet. Their agent portal closes and the recruit portal opens, with the same sign-in. It works until they have leads, sales or a plan. The other way around, tap Already licensed: no course, straight to contracts.' },
@@ -157,7 +167,7 @@ export const HELP = [
   { id: 'password', group: 'account', q: 'How do I change my password?', words: 'password forgot reset change login sign in passcode',
     a: c => `Open Settings, then ${c.phone ? 'Privacy and security, then Password' : 'Profile, then Change password'}.` },
   { id: 'alerts', group: 'account', q: 'How do I change which alerts I get?', words: 'alerts notifications push too many turn off mute sound bell',
-    a: 'Open Settings, then Notifications. The switches are for alerts on your phone. Everything still shows in the bell.' },
+    a: 'Open Settings, then Notifications. The switches are for alerts on your phone and by email. Everything still shows in the bell.' },
   { id: 'app', group: 'account', when: c => !c.phone && !c.native, q: 'How do I get the phone app?', words: 'phone app iphone android download install mobile qr',
     a: 'Tap Get the phone app on the left side of the page and scan the code with your phone.' },
 ]
@@ -171,7 +181,7 @@ export const helpEntries = list => list.map(h => ({ id: `h-${h.id}`, kind: 'help
 // What Athena is told, from her facts (athena_facts): the everyday ones, right for what this person has.
 export const faqFor = f => {
   // athena_facts only names a team for a leader of our own one. f.portal: that team has the recruit portal (athena/core.js).
-  const c = { known: true, leads: !!f?.products?.leads, serve: !!f?.products?.servicing, leader: !!f?.team, house: !!f?.team, portal: !!f?.portal, member: !!f?.on_team, deals: !!f?.deals, alone: !!f?.alone }
+  const c = { known: true, leads: !!f?.products?.leads, serve: !!f?.products?.servicing, leader: !!f?.team, house: !!f?.team, portal: !!f?.portal, way: !!f?.way, member: !!f?.on_team, deals: !!f?.deals, alone: !!f?.alone }
   const mine = new Set(HELP.filter(h => h.her).map(h => h.id))
   return helpFor(c).filter(h => mine.has(h.id)).map(h => [h.q, h.a])
 }

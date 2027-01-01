@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, LifeBuoy, Lock, Mail, MessageSquareText, Phone } from 'lucide-react'
+import { ArrowUpRight, Check, LifeBuoy, Mail, MessageSquareText, Phone } from 'lucide-react'
 import { contractsOf, readLine } from '../lib/contracts1300.js'
 import { needWord } from '../lib/need1300.js'
 import { canRemind, hasIt, sinceWord, turnFor } from '../lib/turns1300.js'
@@ -62,7 +62,7 @@ const Linked = ({ text }) => String(text).split(/(https:\/\/[^\s]+)/).map((t, i)
 export function Answer() {
   const { me, by, save } = useRecruit(), a = me.answer
   if (by || !a?.text) return null
-  return <section className="p13-note is-good" data-answer><MessageSquareText size={19} aria-hidden="true" /><div><b>{a.by || whoHas(me)} answered you{String(a.about || '').startsWith('need:') ? ` about ${needWord(a.about.slice(5))}` : ''}</b><p><Linked text={a.text} /></p></div><button type="button" className="r46-soft" onClick={() => save({ answer: 'seen' })} data-answer-seen>Got it</button></section>
+  return <section className="p13-note is-good" data-answer><MessageSquareText size={19} aria-hidden="true" /><div><b>{a.about === 'orientation' ? 'You’re signed up for orientation' : `${a.by || whoHas(me)} answered you${String(a.about || '').startsWith('need:') ? ` about ${needWord(a.about.slice(5))}` : ''}`}</b><p><Linked text={a.text} /></p></div><button type="button" className="r46-soft" onClick={() => save({ answer: 'seen' })} data-answer-seen>Got it</button></section>
 }
 // "I'm stuck" stays here until somebody answers, or until they solved it themselves.
 export function StuckNow() {
@@ -86,4 +86,3 @@ export function PickStates({ value, onChange, from = [] }) {
     <div role="group" aria-label="Your states">{STATES.map(s => <button key={s.code} type="button" aria-pressed={on.has(s.code)} aria-label={s.name} title={s.name} onClick={() => flip(s.code)}>{s.code}</button>)}</div>
     {more.length > 0 && <button type="button" className="r46-text" onClick={() => onChange([...value, ...more])} data-all-states>I have all {from.length} the team starts with</button>}</div>
 }
-export const NeverHere = ({ children }) => <p className="r46-never"><Lock size={16} aria-hidden="true" /><span>{children}</span></p>

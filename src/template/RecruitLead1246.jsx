@@ -69,7 +69,7 @@ export function TheirPortal({ p: row, rules, me, api, run, busy, change }) {
       <MakeAgent open={make} p={p} f={f} busy={busy} onClose={() => setMake(false)} look={api.agentLook}
         onYes={async cents => { let r; if (!await run(async () => { r = await api.agent(p.id, true, cents) }, `${f} is an agent now`)) return false; setMake(false); if (r?.sent === false) note.bad(`${f} is an agent now, but the email didn’t go out. Tap Email it again.`); return true }} />
       <GroupLine p={p} f={f} rules={rules} />
-      <BeforeCard b={p.before} first={f} />
+      <BeforeCard b={p.before} first={f} rules={rules} />
       <TheirFiles p={p} me={me} api={api} run={run} busy={busy} form={rules.eterna !== false && !mine.some(i => i.key === 'eterna')} />
       {api.addFile && <NewFile busy={busy} onAdd={(kind, file) => run(() => api.addFile(p.id, kind, file), `Added to ${f}’s files`)} />}
     </section>
@@ -104,7 +104,7 @@ export function TheirWay({ p: row, rules, me, api, run, busy, change }) {
     {missing.length > 0 && <Left p={p} f={f} me={me} rules={rules} mine={mine} missing={missing} busy={busy} change={change} way />}
     {open && missing.length > 0 && <div className="l46-acts"><Link className="r46-soft" to={open} data-open-portal><Eye size={15} aria-hidden="true" />Open {f}’s steps</Link></div>}
     <GroupLine p={p} f={f} rules={rules} />
-    <BeforeCard b={p.before} first={f} />
+    <BeforeCard b={p.before} first={f} rules={rules} />
     <TheirFiles p={p} me={me} api={api} run={run} busy={busy} form={rules.eterna !== false && !mine.some(i => i.key === 'eterna')} />
   </section>
 }

@@ -48,8 +48,10 @@ export const emptyWord = rules => { const n = emptyNeeds(rules).length; return n
 // rules.held = filled in, but the team's private links only go to an email we know is theirs: later says so, and nobody has to ask.
 const HELD = 'The link shows here once you’ve confirmed your email.'
 export function needsFor(step, rules) {
-  const held = k => (rules?.held || []).includes(k), r = answers(step, rules, held)
-  return forTeam(rules).some(n => n.step === step && held(n.key)) ? { ...r, later: HELD } : r
+  const held = k => (rules?.held || []).includes(k), mine = forTeam(rules).filter(n => n.step === step)
+  if (!mine.length) return { say: '', links: [], asks: [] }
+  const r = answers(step, rules, held)
+  return mine.some(n => held(n.key)) ? { ...r, later: HELD } : r
 }
 function answers(step, rules, held) {
   const v = k => needOf(rules, k), open = (key, word) => (v(key) ? [{ key, link: v(key), word }] : [])

@@ -25,14 +25,15 @@ const day = v => (v ? String(v).slice(0, 10) : null)
 
 // One contract → { name, tone, word, line, at, days, signed } or null when it isn't shown.
 export function contractOf(c, { rules, leader = 'Your leader', now = new Date() } = {}) {
+  const own = rules?.eterna === false // no Eterna on this team: the leader keeps the list by hand
   const s = low(c), t = s in BY ? BY[s] : { tone: 'wait', word: String(c?.status || '').trim() || 'Not started yet' } // a word nobody has seen before: said as it came
   if (!t || !c?.name) return null
   const n = daysSince(c.at, now), out = { name: c.name, at: day(c.at), days: n == null ? null : Math.max(0, n), signed: null }
   if (s === 'partial' && withRules(rules).partial_counts.includes(c.name)) return { ...out, ...BY.completed, line: '' }
   if (t.tone === 'sign' && c.signed) {
     const ago = daysSince(c.signed, now)
-    if (ago == null || ago < SIGNED_DAYS) return { ...out, tone: 'wait', word: 'You signed it', line: 'Eterna will show it soon.', signed: c.signed }
-    return { ...out, ...t, line: `You said you signed it on ${shortDate(c.signed)}. Eterna still waits for it, so look at their email again.` }
+    if (ago == null || ago < SIGNED_DAYS) return { ...out, tone: 'wait', word: 'You signed it', line: own ? `It changes here once ${leader} updates it.` : 'Eterna will show it soon.', signed: c.signed }
+    return { ...out, ...t, line: `You said you signed it on ${shortDate(c.signed)}. ${own ? `It still shows as waiting, so ask ${leader}.` : 'Eterna still waits for it, so look at their email again.'}` }
   }
   const line = t.tone === 'sign' ? (out.at ? `They emailed you on ${shortDate(out.at)}.` : 'They emailed you.')
     : s === 'sent to carrier' ? (out.at ? `Since ${shortDate(out.at)}.` : '')

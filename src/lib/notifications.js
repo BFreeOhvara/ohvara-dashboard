@@ -5,7 +5,7 @@
 // ── The lists (migration 282). Settings and the sample bell follow these. ─────────────────────────────────────
 export const ROLE_TYPES = {
   agent: ['live_transfer', 'appointment_booked', 'appointment_soon', 'transfer_missed', 'appointment_rebooked',
-    'client_payment_failed', 'billing_charge_failed', 'message', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move', 'team_news'] /* P1245: tracker_day, my_step and my_step_nudge only reach a team whose agents update themselves; the server's list has them */,
+    'client_payment_failed', 'billing_charge_failed', 'message', 'leader_turn', 'tracker_question', 'tracker_exam', 'tracker_stuck', 'tracker_move', 'team_news'] /* P1245: tracker_day, my_step and my_step_nudge only reach a team whose agents update themselves; the server's list has them */,
   fulfillment: ['va_ring', 'new_client', 'task_due', 'va_save_call', 'call_soon', 'call_handed_to_you', 'call_not_started',
     'message', 'client_request', 'shift_soon', 'missed_strike', 'paid', 'pay_problem'],
   admin: ['agent_ready', 'billing_payment_problem', 'message', 'rep_strikes', 'payout_problem', 'job_failed', 'bug_report',
@@ -21,7 +21,7 @@ export const TYPE_KIND = {
   paid: 'drafted', pay_problem: 'payment',
   agent_ready: 'sold', billing_payment_problem: 'payment', rep_strikes: 'risk', payout_problem: 'payment', job_failed: 'risk',
   bug_report: 'todo', time_to_hire: 'moved',
-  tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved', tracker_day: 'moved', my_step: 'todo', my_step_nudge: 'todo',
+  leader_turn: 'todo', tracker_question: 'todo', tracker_exam: 'booking', tracker_stuck: 'risk', tracker_move: 'moved', tracker_day: 'moved', my_step: 'todo', my_step_nudge: 'todo',
   team_news: 'message', team_new: 'moved', client_alone: 'risk', // P1272: a client between two policies has no agent. P1278: someone new joined, a Team Leader's only (the server's list has it)
   idea_question: 'message', idea_news: 'moved', ideas_waiting: 'todo',   // P1238
 }
@@ -38,6 +38,7 @@ export const TYPE_INFO = {
   billing_charge_failed: ['Your payment failed', true, true, false],
   message: ['New message', true, false, true],
   // P1233, Team Leaders only (the server leaves them out for everyone else)
+  leader_turn: ['It’s your turn with somebody new', true, true, true],   // P1300: a card on top of the bell, like a question, and never two alerts for one thing
   tracker_question: ['Questions about your people', true, false, false],
   tracker_exam: ['Exam days and results', true, false, true],
   tracker_stuck: ['Someone is stuck or behind', false, false, true],
@@ -77,6 +78,7 @@ export function sampleSettings(role) {
 export function whereWords(r) {
   if (r.daily) return 'Part of your one message a day'
   if (r.type === 'my_step' || r.type === 'my_step_nudge') return 'Phone + Bell. One a day at most'
+  if (r.type === 'leader_turn') return `Phone + Bell${r.email_on && !r.muted ? '. One email a day at most' : ''}`
   if (r.type === 'tracker_question') return 'One alert a day at your check-in time. Exam results the same day'
   if (r.type === 'tracker_stuck' || r.type === 'tracker_move') return 'Bell + your daily alert'
   const parts = []

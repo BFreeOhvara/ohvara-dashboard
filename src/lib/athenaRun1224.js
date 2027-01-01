@@ -6,7 +6,7 @@ import { inZone, asksFor, askId, isDue, checkin, quietNow, stillOpen, hello, ans
 import { before, mentions, named, spellOut } from './athenaWho1224.js'
 import { toolsOf, runTool } from './athenaTools1224.js'
 import { RETENTION_RULE } from './retention1270.js'
-import { quietWord } from './own1245.js'
+import { quietWord, waitWord } from './own1245.js'
 
 export const MODEL = 'claude-haiku-5-5'
 export const EFFORT = 'low'
@@ -71,8 +71,9 @@ Rules: ${Object.keys(RULE_WORDS).map(k => `${k} (${RULE_WORDS[k]}) = ${k === 'st
 Steps, in order: Applied, Call booked, Studying, Exam booked, Passed, NPN + fingerprints, Contracting, Academy, Orientation + sign-off, Selling
 ${mix.length ? `Easy to mix up: ${mix.map(p => plain(fullOf(p))).join('; ')}. Always write these names in full, brackets included, every time.
 ` : ''}${here.some(p => p.own) ? `Agents update themselves here: each one is asked about their own next step, one thing a day, and it shows on the list. So never ask the leader how someone is doing, and never ask them to check on someone or find out. A leader who already knows something can still just tell you, and you save it. "Who's gone quiet?" = the people marked GONE QUIET below: say who, what they were asked and since when. Nobody marked: "Nobody has gone quiet." The leader can tap Nudge, Call or Not in anymore on that person's page.
+` : ''}${here.some(p => p.waits) ? `"What do I have to do?", "who's waiting for me?" = the people marked WAITS FOR this leader below: say who, what and since when, someone stuck first. It's on top of the Agents list under Needs you, with the button that does it. Marked with another leader's name: that leader has it.
 ` : ''}People (${here.length}):
-${here.map(p => plain([brief(p, rules, now), quietWord(p)].filter(Boolean).join(' | '))).join('\n') || 'Nobody yet'}`
+${here.map(p => plain([brief(p, rules, now), quietWord(p), waitWord(p, now)].filter(Boolean).join(' | '))).join('\n') || 'Nobody yet'}`
 }
 
 // "6:13 PM today", "8:04 AM yesterday", "8:02 AM Dec 20", on the leader's own clock. A day without a time stays a day.

@@ -24,6 +24,7 @@ import { useServicingOpen } from './useServicingOpen'
 import { useRetentionOn } from './useRetention1270'
 import { useTeamTab } from './useTeamPage'
 import { useTrackerAsks } from './useTrackerAsks1233'
+import { useWay } from './useWay1300'
 
 // P1298: the sample’s new look has some things in another place, so it says that part of an answer its own way (shape/helpPlaces.js). Nobody else sets it.
 export const moved = { to: null }
@@ -42,12 +43,12 @@ export function useHelp(phone = false) {
   const dl = useDeals(), deals = dl.on && (placesOf(dl) || true), alone = dl.on && dl.team === false
   const news = useNews(false, on), saving = !!useMySaving(on).data, olds = !!useOldPolicies(on).data, oldCall = !!useDeals().old_on, old = olds && oldCall ? 'call' : olds, pay = usePayOn()
   const retention = useRetentionOn(on && kind === 'house').data || null // P1270: 'team' | 'own'
-  const own = useMyStep().on, asks = useTrackerAsks()
+  const own = useMyStep().on, asks = useTrackerAsks(), way = useWay().on
   const { on: newsOn, recruits } = news
   const house = kind === 'house', athena = her ? 'all' : teamAthena ? 'team' : null
   const ideas = her && !!herData?.ideas, eterna = her && !!herData?.thumbs, theirs = !!asks.home?.own
-  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own })),
-    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, theirs, own])
+  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own, way })),
+    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, theirs, own, way])
   return { on, list: useMemo(() => (moved.to ? moved.to(list) : list), [list]) }
 }
 // What the box in Help finds, best first; with nothing typed, everything in its groups: [[title, rows]].

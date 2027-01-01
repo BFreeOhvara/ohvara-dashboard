@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { BadgeDollarSign, Check, FileSignature, GraduationCap, MessageSquare, PhoneCall, UserRound } from 'lucide-react'
+import { BadgeDollarSign, Check, CircleHelp, FileSignature, GraduationCap, MessageSquare, PhoneCall, UserRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAccount } from '../kit'
 import { usePhone } from '../m/phone'
@@ -35,7 +35,7 @@ export default function FirstSale() {
           <ol className="nw-rows">{way.steps.map(s => { const I = ICON[s.key]; return (
             <li key={s.key} className={`nw-row is-${s.state}`} data-stage={s.key}><button type="button" className="nw-cover tp-bare" aria-label={`Open ${s.label}`} onClick={() => setOpen({ step: s.key })} />
               <span className="tp-av" aria-hidden="true">{s.state === 'done' ? <Check size={18} /> : <I size={18} />}</span><span className="nw-row-t"><b>{s.label}</b><small>{s.line}</small></span>{s.state === 'now' && !last && <span className="nw-row-e"><Btn onClick={() => setOpen({ step: s.key })}>Open it</Btn></span>}</li>) })}</ol>
-          {!p.turns?.stuck && <button type="button" className="nw-more" onClick={() => setHelping(true)} data-way-stuck>I’m stuck</button>}
+          {!p.turns?.stuck && <div className="nw-foot"><Btn icon={CircleHelp} onClick={() => setHelping(true)} data-way-stuck>I’m stuck</Btn></div>}
         </Card>
       </div>
       <div className="nw-stack" data-pieces="">
