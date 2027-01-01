@@ -2,8 +2,10 @@
 // Pure: no React, no network, no AI. Shared by the chat (src/template/Athena1224.jsx), the sample portal, the tests and
 // the server (supabase/functions/_shared/athena1224.js is a copy; a test fails if they differ).
 // Nothing here is Saint Imperial's own: steps and rules come from the team's Tracker settings, timings from DEFAULT_CFG.
-import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carrierState, DEFAULT_RULES, carriersMet, carrierNeeds, examDay, failedExam, isItemDone, applyChange, statusOf, closeRateLow, setZone } from './tracker1223.js'
+import { CHECKLIST, STEPS, STEP_KEYS, stepWord, stepIndex, daysSince, toDate, shortDate, dayDate, withRules, waitingCarriers, carrierState, DEFAULT_RULES, carriersMet, carrierNeeds, examDay, failedExam, isItemDone, applyChange, statusOf, closeRateLow, setZone, beforeCarriers } from './tracker1223.js'
 import { needsOf } from './path1234.js'
+import { fixOf, howKnown } from './packet1301.js'
+import { readyOf } from './ready1301.js'
 
 export const DEFAULT_CFG = {
   name: 'Athena',
@@ -180,10 +182,10 @@ function asksIn(p, rules, cfg, now, tz) {
     if (inHand && prints) add(3, 'eterna', 'license', `${f} has the NPN and fingerprints. Ready to be onboarded in Eterna. Is that done?`, [{ id: 'yes', label: 'Onboarded', changes: [{ done: 'eterna' }, { step: 'contracting' }], tone: 'green' }, again('Not yet', 1)])
   }
   // One question for all of a person's open carriers: the ones waiting and, in Contracting, the needed ones nobody has said a
-  // word about. What a leader told her in the last few days isn't asked again.
+  // word about. What a leader told her in the last few days isn't asked again. P1301: and nothing while their start in Eterna is still open.
   const cars = p.carriers || []; const met = carriersMet(p, r); const lately = x => since(x.on || x.at) != null && since(x.on || x.at) < c.carrier_every
   const w = r.carriers_needed_only && met ? [] : waitingCarriers(p, r, now).filter(x => !x.file && !(x.src === 'leader' && lately(x)))
-  const blank = p.step === 'contracting' && !met ? [...new Set([...r.tier1, ...r.tier2])].filter(x => !cars.some(k => k.name === x)) : []
+  const blank = p.step === 'contracting' && !met && !beforeCarriers(p, r) ? [...new Set([...r.tier1, ...r.tier2])].filter(x => !cars.some(k => k.name === x)) : []
   const stuck = w.some(x => x.days > r.carrier_watch)
   if (stuck || (blank.length && !cars.some(lately))) {
     const ago = n => (n == null ? '' : n < 1 ? 'today' : n === 1 ? '1 day' : `${n} days`)
@@ -204,10 +206,10 @@ function asksIn(p, rules, cfg, now, tz) {
     const quiet = since(last || d.live_at)
     if (quiet >= r.deal_watch) add(5, `quiet:${last || d.live_at}:${quiet >= r.deal_off ? 2 : 1}`, 'selling', `${f} hasn’t posted a deal since ${quiet < 7 ? dayDate(last || d.live_at).split(' ')[0] : shortDate(last || d.live_at)}. Everything ok?`, [{ id: 'ok', label: 'All good', changes: [{ confirm: true }] }, { id: 'help', label: 'Needs help', words: 'What do they need?', as: 'note' }, remove])
   }
-  // nobody ever confirmed them: counted from the day they came to this step
-  const seen = p.confirmed_at || p.step_at; const conf = seen ? since(localParts(new Date(seen), tz).day) : null
+  // nobody ever confirmed them: counted from the day they came to this step. P1301: or from the day Eterna last moved their start
+  const seen = p.confirmed_at || p.step_at; const seenOn = seen ? localParts(new Date(seen), tz).day : null; const moved = seenOn && p.packet?.at > seenOn ? p.packet.at : null; const conf = since(moved || seenOn)
   if (!out.length && conf != null && conf >= c.stale && !(p.sales?.last && since(localParts(new Date(p.sales.last), tz).day) < c.stale)) {
-    add(8, `still:${String(seen).slice(0, 10)}`, 'still', `Is ${f} still in? Nobody has said anything in ${conf} days.`, [{ id: 'yes', label: 'Still in', changes: [{ confirm: true }], tone: 'green' }, unsure('Not sure', 2), remove])
+    add(8, `still:${moved || String(seen).slice(0, 10)}`, 'still', `Is ${f} still in? Nobody has said anything in ${conf} days.`, [{ id: 'yes', label: 'Still in', changes: [{ confirm: true }], tone: 'green' }, unsure('Not sure', 2), remove])
   }
   return out
 }
@@ -313,8 +315,9 @@ export function brief(p, rules, now = new Date()) {
     p.stats?.close != null ? `close rate ${p.stats.close}% on ${p.stats.calls ?? '?'} calls` : null].filter(Boolean).join(' | ')
 }
 export function detail(p, rules, now = new Date()) {
-  const l = needsOf(p, rules, now); const n = carrierNeeds(p, rules ? withRules(rules) : undefined)
-  return { name: fullOf(p), step: stepWord(p.step), status: statusOf(p, rules, now), needs_now: l.now.map(i => i.label + (i.hint ? ` (${i.hint})` : '')), later: l.later.map(i => i.label), done: l.done.filter(i => !i.assumed).map(i => i.label.split(':')[0]),
+  const l = needsOf(p, rules, now); const n = carrierNeeds(p, rules ? withRules(rules) : undefined), door = readyOf(p, rules, { now }), fix = fixOf(p, rules) // P1301
+  return { name: fullOf(p), step: stepWord(p.step), status: statusOf(p, rules, now), needs_now: l.now.map(i => i.label + (i.hint ? ` (${i.hint})` : '')), later: l.later.map(i => i.label), done: l.done.filter(i => !i.assumed).map(i => { const how = howKnown(p, i.key, rules); return i.label.split(':')[0] + (how ? ` (${how})` : '') }),
+    ...(door ? { next_door: `${door.title}. ${door.line}` } : {}), ...(fix ? { eterna_wants_fixed: { words: fix.text || 'the note didn’t come along', ...(fix.said ? { they_said_fixed: String(fix.said).slice(0, 10) } : {}) } } : {}),
     dates: p.dates, course_pct: p.course_pct, blocker: p.blocker?.note || null, carriers: (p.carriers || []).map(c => `${c.name}: ${c.status}${c.at ? ` since ${c.at}` : ''}${c.src === 'leader' ? `, told by ${p.leads?.[c.by] || firstOf(c.by)} ${c.on}` : ''}`), carriers_ok: { tier1: n.tier1, tier2: n.tier2, total: n.total }, lead_states: p.states ? p.states.length : null,
     trainings: (p.training || []).slice(-5), last_confirmed: p.confirmed_at ? `${String(p.confirmed_at).slice(0, 10)} by ${p.confirmed_by}` : null, eterna_data_from: p.imported_at ? String(p.imported_at).slice(0, 10) : null,
     recent_notes: (p.log || []).slice(0, 8).map(g => `${String(g.at).slice(0, 10)} ${g.by || ''}: ${String(g.text || '').slice(0, 200)}`) }

@@ -7943,6 +7943,24 @@ const HELP = [
 		a: (c) => `On ${homeName(c)}, under Your carriers, one line each. Ready to sell: you can sell it. Sign it: the carrier sent you an email, so sign it there and then tap I signed it. Can’t find that email? Check your spam folder, then tap I’m stuck. Your Social Security number and bank details only go on the carriers’ own pages, never in Ohvara.`
 	},
 	{
+		id: "fix",
+		group: "day",
+		her: true,
+		when: (c) => c.packet,
+		q: "Eterna needs something from me. What do I do?",
+		words: "eterna needs something from you fix fixed it correction sent back my form application what is wrong blurry voided check onboarding",
+		a: (c) => `Eterna sent your form back. What they want is on top of ${homeName(c)}, in their own words. Change it on Eterna’s page, from the link in their email (look in spam too), then tap I fixed it. Only you and your leaders see it. It goes away once Eterna takes it.`
+	},
+	{
+		id: "left",
+		group: "day",
+		her: true,
+		when: (c) => c.packet && c.way && !c.leader,
+		q: "What does “Before orientation” mean?",
+		words: "before orientation before your first call ready for orientation ready for calls whats left missing what do i still need",
+		a: "It’s the next door on your way, and what you still need for it. Orientation comes first, then your first call. It turns green when nothing’s missing. Your Team Leader sees the same list, and is still the one who clears you for calls."
+	},
+	{
 		id: "step",
 		group: "day",
 		when: (c) => c.own && !c.leader && !c.way,
@@ -8083,7 +8101,16 @@ const HELP = [
 		when: (c) => c.leader && c.house && c.portal,
 		q: "How do I know when someone new needs me?",
 		words: "needs you my turn waiting for me stuck help form contracts start carrier said no new person who is waiting",
-		a: "It’s in your bell and on top of Agents, under Needs you, as soon as it’s your turn: a form to fill in, contracts to start, someone who’s stuck, or a carrier that said no. One line for each person, with the button that does it. You hear about each thing once. What’s still open the next day is in your one message a day."
+		a: (c) => `It’s in your bell and on top of Agents, under Needs you, as soon as it’s your turn: a form to fill in, contracts to start, someone who’s stuck, ${c.saving ? "a carrier that said no, or something Eterna wants fixed" : "or a carrier that said no"}. One line for each person, with the button that does it. You hear about each thing once. What’s still open the next day is in your one message a day.`
+	},
+	{
+		id: "ready",
+		group: "team",
+		her: true,
+		when: (c) => c.leader && c.house && c.portal && c.saving,
+		q: "When is someone ready for orientation or for calls?",
+		words: "ready for orientation ready for calls left for orientation left for calls whats missing clear for calls sign off who can start",
+		a: "Their line on Agents says what’s left, and Ready once nothing is. Orientation takes your upline form, Eterna’s OK, their contracts, the Academy exam and Dialpad. Calls take the orientation, roleplay, practice calls and the sign-off on top of that. It only tells you. You’re still the one who clears them for calls."
 	},
 	{
 		id: "need",
@@ -8131,8 +8158,8 @@ const HELP = [
 		group: "team",
 		when: (c) => c.leader && c.saving,
 		q: "Who are the people from Eterna on my list?",
-		words: "eterna people came in more from eterna who are these follow them quiet gone from eterna everybody downline contracting not on the team",
-		a: "Everyone under you in Eterna, with their contracts and policies. Nobody got a message about it, and they don’t count on your team. They’re under Licensed, below your own people, and Find looks at all of them. Tap one, then Follow them, to see if they’re on track and when a policy needs saving. If they sign up with their Eterna email or license number, they get that same row."
+		words: "eterna people came in more from eterna who are these follow them put on the list quiet gone from eterna everybody downline contracting not on the team leader invited them",
+		a: "Everyone under you in Eterna, with their contracts and policies. Nobody got a message about it, and they don’t count on your team. They’re under Licensed, below your own people, and Find looks at all of them. Tap one, then Put on the list, to see if they’re on track and when a policy needs saving. Somebody whose start in Eterna moved in the last 30 days goes on the list by themselves, with the leader who invited them in Eterna. Two leaders with that name? We ask you once. If they sign up with their Eterna email or license number, they get that same row."
 	},
 	{
 		id: "submitted",
@@ -8351,6 +8378,8 @@ const faqFor = (f) => {
 		house: !!f?.team,
 		portal: !!f?.portal,
 		way: !!f?.way,
+		packet: !!f?.packet,
+		saving: !!f?.door,
 		member: !!f?.on_team,
 		deals: !!f?.deals,
 		alone: !!f?.alone
@@ -8447,6 +8476,12 @@ const carriersMet = (p, rules) => {
 	const n = carrierNeeds(p, rules);
 	return n.tier1 && n.tier2 && n.total;
 };
+const AGAIN_DAYS = 3;
+const saidFixed = (k) => {
+	const s = k?.fixed && !(k.asked && Date.parse(k.asked) > Date.parse(k.fixed)) ? k.fixed : null;
+	return s && !(k.kept && Date.parse(k.kept) - Date.parse(s) >= 3 * 864e5) ? s : null;
+};
+const NIPR = "https://nipr.com/licensing-center/apply-for-a-license";
 const CHECKLIST = [
 	{
 		key: "course_start",
@@ -8481,7 +8516,7 @@ const CHECKLIST = [
 		step: "passed",
 		label: "Buy the state license",
 		date: "license_at",
-		link: "https://nipr.com",
+		link: NIPR,
 		linkWord: "NIPR"
 	},
 	{
@@ -8510,6 +8545,22 @@ const CHECKLIST = [
 		date: "eterna_at",
 		link: "https://agent.goeterna.com/onboard",
 		linkWord: "Eterna"
+	},
+	{
+		key: "eterna_form",
+		step: "contracting",
+		label: "Fill in Eterna’s form",
+		hint: "Eterna emails them a link, and it runs out",
+		link: "https://agent.goeterna.com/my-requests",
+		linkWord: "My Requests"
+	},
+	{
+		key: "eterna_sign",
+		step: "contracting",
+		label: "Sign Eterna’s agreement",
+		hint: "It comes to them from DocuSign",
+		link: "https://agent.goeterna.com/my-requests",
+		linkWord: "My Requests"
 	},
 	{
 		key: "vtr",
@@ -8619,6 +8670,57 @@ const CHECKLIST = [
 		label: "Clear them for calls"
 	}
 ];
+const FORM_OPEN = [
+	"Pending Agent Action",
+	"Awaiting Common Questions",
+	"Awaiting Appointments",
+	"Awaiting Carrier Questions",
+	"Awaiting Financial Info"
+];
+const SIGN_OPEN = [
+	"DocuSign Generating",
+	"DocuSign Sent to Agent",
+	"DocuSign Failed"
+];
+const SIGNED = [
+	"DocuSign Signed",
+	"Apps Submitted to Carriers",
+	"Pending Admin Review",
+	"Agent Creation Failed",
+	"Needs Agent Correction",
+	"Approved",
+	"Onboarding Complete"
+];
+const ETERNA_OK = ["Approved", "Onboarding Complete"];
+const MOVED = [
+	"sent to producer",
+	"sent to carrier",
+	"partial",
+	"completed",
+	"rejected"
+];
+const anyMoved = (p) => (p?.carriers || []).some((c) => MOVED.includes(String(c?.status || "").trim().toLowerCase()));
+function eternaSays(p, key) {
+	const k = p?.packet || {};
+	if (key === "old_contracts") return k.outside == null ? null : k.outside === 0;
+	if (key !== "eterna_form" && key !== "eterna_sign") return null;
+	return anyMoved(p) || SIGNED.includes(k.st) ? true : SIGN_OPEN.includes(k.st) ? key === "eterna_form" : FORM_OPEN.includes(k.st) ? false : null;
+}
+const BELIEVE = {
+	eterna_form: 12,
+	eterna_sign: 12,
+	old_contracts: 168
+};
+function eternaSaysNo(p, key) {
+	if (!(key in BELIEVE) || eternaSays(p, key) !== false) return false;
+	const tick = p.done?.[key], read = key === "old_contracts" ? p.packet.read : p.packet.kept;
+	return !tick || !!tick.at && Date.parse(read) - Date.parse(tick.at) >= BELIEVE[key] * 36e5;
+}
+function packetDone(p, key) {
+	if (eternaSays(p, key) || p.done?.[key] && !eternaSaysNo(p, key)) return "yes";
+	return key !== "old_contracts" && eternaSays(p, key) === null && (p.carriers?.length || p.has_carriers || p.done?.contracts) ? "shown" : "";
+}
+const onFile = (p, key) => key === "npn_issued" ? p.npn : key === "license" ? p.packet?.npn && p.states?.length : key === "fingerprints_done" ? p.packet?.npn && ETERNA_OK.includes(p.packet.st) : key === "eterna" ? p.packet?.st && p.packet.st !== "Invalid" : key === "crm" ? p.packet?.call : key === "new_email" ? p.packet?.mail : null;
 const SHOWN_BY = {
 	prework: [
 		"expectations",
@@ -8633,8 +8735,9 @@ const SHOWN_BY = {
 	]
 };
 function isItemDone(p, key) {
+	if (key in BELIEVE) return packetDone(p, key);
 	const date = CHECKLIST.find((i) => i.key === key)?.date;
-	if (p.done?.[key] || date && p.dates?.[date] || key === "npn_issued" && p.npn || ["eterna", "vtr"].includes(key) && (p.carriers?.length || p.has_carriers)) return "yes";
+	if (p.done?.[key] || date && p.dates?.[date] || onFile(p, key) || ["eterna", "vtr"].includes(key) && (p.carriers?.length || p.has_carriers)) return "yes";
 	return (SHOWN_BY[key] || []).some((k) => isItemDone(p, k)) ? "shown" : "";
 }
 function statesOf(p, rules) {
@@ -8653,6 +8756,74 @@ const examDay = (p) => {
 	const d = p.dates || {};
 	return (failedExam(p) ? d.retake_at : p.step === "exam" || p.step === "studying" && !d.exam_result ? d.exam_at : null) || null;
 };
+
+//#endregion
+//#region src/lib/packet1301.js
+const ORIENTATION = {
+	start: [
+		1,
+		15,
+		0
+	],
+	days: "Monday to Thursday",
+	hours: "3 to 6 PM Eastern",
+	by: "9 AM Eastern Monday"
+};
+const ORIENT_DAYS = `Come all four days, ${ORIENTATION.days}, ${ORIENTATION.hours}.`;
+const ORIENT_SIGN_UP = `Sign up by ${ORIENTATION.by}. ${ORIENT_DAYS}`;
+const FIX = "Needs Agent Correction";
+const LOOKING = [
+	"DocuSign Signed",
+	"Apps Submitted to Carriers",
+	"Pending Admin Review",
+	"Agent Creation Failed",
+	FIX
+];
+const first$1 = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+const has = (rules) => rules?.eterna !== false;
+function whyOpen(p, key, rules, you = true) {
+	if (!has(rules) || !p.done?.[key] || !eternaSaysNo(p, key)) return "";
+	const n = p.packet.outside, on = shortDate(key === "old_contracts" ? p.packet.read : p.packet.kept), who = you ? "You" : first$1(p.name) || "They";
+	return key === "old_contracts" ? `${who} said ${you ? "you" : "they"} ended them. On ${on} Eterna still showed ${n} ${n === 1 ? "carrier" : "carriers"} at ${you ? "your" : "their"} last agency.` : key === "eterna_form" ? `${who} said ${you ? "you" : "they"} filled it in. On ${on} Eterna was still waiting for it, so ${you ? "open the link again and go through to the end" : "go through it together"}.` : `${who} said ${you ? "you" : "they"} signed it. On ${on} Eterna was still waiting for it, so ${you ? "open DocuSign’s email again" : "look at DocuSign’s email together"}.`;
+}
+function fixOf(p, rules) {
+	const k = p?.packet;
+	if (!has(rules) || k?.st !== "Needs Agent Correction") return null;
+	const said = saidFixed(k), again = !said && k.fixed && !(k.asked && Date.parse(k.asked) > Date.parse(k.fixed)) ? k.fixed : null;
+	return {
+		text: k.fix || null,
+		asked: k.asked || k.at || null,
+		said,
+		again
+	};
+}
+const FIX_TITLE = "Eterna needs something from you";
+function fixWords(p, rules) {
+	const f = fixOf(p, rules), lead = p.leader || "your leader";
+	if (!f) return null;
+	if (f.said) return {
+		...f,
+		title: "Eterna is looking at your fix",
+		line: `You said you fixed it on ${shortDate(f.said)}. This goes away once Eterna says yes.`
+	};
+	return {
+		...f,
+		title: FIX_TITLE,
+		line: f.again ? `You said you fixed it on ${shortDate(f.again)}. Eterna still shows it, so look again.` : f.text ? "" : `Eterna sent your form back. ${lead} can see what they want changed.`,
+		how: "Change it on Eterna’s page, from the link in their email. Look in spam too."
+	};
+}
+function lookingAt(p) {
+	const k = p?.packet;
+	if (!k || !LOOKING.includes(k.st) || p.done?.contracts) return "";
+	return k.st === "Needs Agent Correction" ? "It goes on once Eterna has what they asked for." : "Eterna is checking your form. That takes 3 to 4 days.";
+}
+const eternaOpen = (p) => [
+	...FORM_OPEN,
+	...SIGN_OPEN,
+	...LOOKING
+].includes(p?.packet?.st);
+const eternaBusy = (p) => eternaOpen(p) && !p.done?.contracts;
 
 //#endregion
 //#region src/lib/contracts1300.js
@@ -8756,7 +8927,7 @@ const contractsSigned = (p, rules, now) => {
 	const s = contractState(p, rules, now);
 	return s === "hand" ? !!p?.done?.contracts : ["signed", "met"].includes(s);
 };
-const anyReady = (p, rules) => !inEterna(p) || (p.carriers || []).some((c) => low(c) === "completed" || low(c) === "partial" && withRules(rules).partial_counts.includes(c.name));
+const anyReady = (p, rules) => !inEterna(p) && !(rules?.eterna !== false && eternaBusy(p)) || (p.carriers || []).some((c) => low(c) === "completed" || low(c) === "partial" && withRules(rules).partial_counts.includes(c.name));
 function readLine(at, now = /* @__PURE__ */ new Date()) {
 	const n = daysSince(at, now);
 	if (n == null) return "";
@@ -10773,7 +10944,11 @@ const PATH = [
 		stage: "start",
 		label: "A new email just for insurance",
 		does: "Something like your.name.vtr@gmail.com",
-		button: "Add my new email"
+		button: "Add my new email",
+		also: [{
+			link: "https://accounts.google.com/signup",
+			word: "Make one at Gmail"
+		}]
 	},
 	{
 		key: "course_start",
@@ -10833,7 +11008,7 @@ const PATH = [
 		does: "This is a second payment, to your state. Save the receipt and add it here.",
 		button: "I bought it",
 		up: "License receipt",
-		link: "https://nipr.com",
+		link: NIPR,
 		linkWord: "NIPR"
 	},
 	{
@@ -10857,7 +11032,7 @@ const PATH = [
 		key: "eo",
 		stage: "license",
 		label: "E&O insurance",
-		does: "Covers you if a client says you made a mistake.",
+		does: "Covers you if a client says you made a mistake. Pick newly licensed if you’ve had your license less than 2 years. Save the certificate, you need it for your contracts.",
 		button: "I have it",
 		up: "E&O certificate",
 		link: "https://www.napa-benefits.org/errors-and-omissions-insurance#agent-life-and-health",
@@ -10867,11 +11042,11 @@ const PATH = [
 		key: "aml",
 		stage: "license",
 		label: "AML training",
-		does: "A short online class every agent takes.",
+		does: "A short online class every agent takes, about $15 at WebCE. Pick one made for insurance. Save the certificate, you need it for your contracts.",
 		button: "I finished it",
 		up: "AML certificate",
-		link: "https://aml.surancebay.com/",
-		linkWord: "SuranceBay"
+		link: "https://www.webce.com/catalog/courses/aml-training/aml-training/aml-training",
+		linkWord: "WebCE"
 	},
 	{
 		key: "profile",
@@ -10905,11 +11080,29 @@ const PATH = [
 		who: "leader"
 	},
 	{
+		key: "eterna_form",
+		tk: "eterna_form",
+		stage: "join",
+		label: "Fill in Eterna’s form",
+		does: "Eterna emails you a link. Look in spam too. Have these ready: driver’s license, a deposit form or voided check, your E&O and AML certificates. They go on Eterna’s page, never here.",
+		button: "I filled it in",
+		eterna: true
+	},
+	{
+		key: "eterna_sign",
+		tk: "eterna_sign",
+		stage: "join",
+		label: "Sign Eterna’s agreement",
+		does: "It comes by email from DocuSign, right after the form. Look in spam too. Only you can sign it.",
+		button: "I signed it",
+		eterna: true
+	},
+	{
 		key: "vtr",
 		tk: "vtr",
 		stage: "join",
 		label: "We register you with VTR",
-		does: "VTR is our bigger team.",
+		does: "VTR is our bigger team. Their welcome email often lands in spam, so look there too.",
 		who: "leader",
 		side: true,
 		eterna: true
@@ -11013,7 +11206,7 @@ const PATH = [
 		tk: "orientation",
 		stage: "train",
 		label: "New agent orientation",
-		does: "Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.",
+		does: ORIENT_SIGN_UP,
 		button: "I’m signed up",
 		date: true,
 		session: "orientation",
@@ -11030,15 +11223,15 @@ const PATH = [
 		does: "More states means more people you can help.",
 		button: "I bought my states",
 		picks: true,
-		link: "https://licensing.eternaops.com/",
-		linkWord: "Licensing"
+		link: NIPR,
+		linkWord: "NIPR"
 	},
 	{
 		key: "state_proof",
 		tk: "state_proof",
 		stage: "train",
 		label: "Send your state proof",
-		does: "The receipt you got when you bought your states.",
+		does: "The official NIPR receipt, not a payment receipt like Klarna’s.",
 		button: "I sent it",
 		up: "NIPR receipt",
 		picks: true,
@@ -11109,6 +11302,24 @@ const RECORDINGS = [
 	["paper", "“Send me paperwork first”"]
 ];
 const recsDone = (p) => RECORDINGS.filter(([k]) => p.done?.[`rec_${k}`]).length;
+const SESSIONS = {
+	signoff: {
+		at: [[
+			1,
+			9,
+			30
+		], [
+			5,
+			12,
+			0
+		]],
+		on: 0
+	},
+	orientation: {
+		at: [ORIENTATION.start],
+		on: 75
+	}
+};
 const LAST = {
 	start: "studying",
 	course: "studying",
@@ -11127,7 +11338,7 @@ const ASK_ANYWAY = [
 	"profile",
 	"groups"
 ];
-const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === "fingerprints_booked" ? "passed" : LAST[i.stage]);
+const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && !eternaSaysNo(p, i.tk || i.key) && stepIndex(p.step) > stepIndex(i.key === "fingerprints_booked" ? "passed" : LAST[i.stage]);
 const hasNpn = (p) => !!(p.npn || p.info?.npn);
 const askNpn = (p) => !hasNpn(p) && (p.path === "licensed" || !!isItemDone(p, "npn_issued") || stepIndex(p.step) > stepIndex("npn"));
 const PRINTS = ["fingerprints_booked", "fingerprints_done"];
@@ -11186,7 +11397,7 @@ function stateStep(p, i) {
 				wait && `Wait until you pass. ${name} makes you pay again if you apply before that.`,
 				x.applyIn && `Wait ${x.applyIn.wait} after you pass, so your result can reach the state.`,
 				cost.does,
-				"Save the receipt and add it here.",
+				"Have your Social Security number and a card ready. They go on that page, never here. Save the receipt and add it here.",
 				x.report?.text
 			].filter(Boolean).join(" ")
 		};
@@ -11212,13 +11423,22 @@ function stateStep(p, i) {
 	};
 }
 function waitsOn(p, i, rules, has = (k) => !!isItemDone(p, PATH.find((x) => x.key === k)?.tk || k)) {
-	if (i.key === "contracts") return contractState(p, rules) === "soon" ? "Nothing to sign yet. Each carrier shows up here when it’s ready for you." : "";
+	if (i.key === "contracts") {
+		const s = contractState(p, rules);
+		return s === "soon" ? "Nothing to sign yet. Each carrier shows up here when it’s ready for you." : s === "hand" && rules?.eterna !== false ? lookingAt(p) : "";
+	}
 	if (i.key === "carrier_proof") return anyReady(p, rules) ? "" : "It opens when your first carrier says yes.";
 	if (i.key === "academy") return has("carrier_proof") || anyReady(p, rules) ? "" : "The Academy asks for proof of a carrier contract first.";
 	if (i.key === "upline") return has("academy") ? "" : i.does;
 	return i.closed && i.key === "orientation" ? i.does : "";
 }
 const NO_SSN = "Your Social Security number and bank info go there, never here.";
+function eternaWords(p, i, lead) {
+	const st = p.packet?.st || "", n = p.packet?.outside;
+	if (i.key === "eterna_form") return /^Awaiting /.test(st) ? { does: `You started it. Eterna still waits for one part: ${st.slice(9).toLowerCase()}. Open the link in their email again and go through to the end. It goes on Eterna’s page, never here.` } : null;
+	if (i.key === "eterna_sign") return st === "DocuSign Failed" ? { does: `DocuSign couldn’t send it. Ask ${lead} to send it again from Eterna.` } : st === "DocuSign Generating" ? { does: "Eterna is getting it ready. It comes by email from DocuSign, so look in spam too. Only you can sign it." } : null;
+	return i.key === "old_contracts" && n ? { does: `Eterna shows ${n} ${n === 1 ? "carrier" : "carriers"} at your last agency. ${i.does}` } : null;
+}
 function pathItems(p, rules) {
 	const licensed = p.path === "licensed", lead = p.leader || "your leader", eterna = rules?.eterna !== false;
 	const done = p.done || {}, st = statesOf(p, rules);
@@ -11231,11 +11451,14 @@ function pathItems(p, rules) {
 		label: `Get your first ${st.now} states`,
 		does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`,
 		from: st.from,
-		...eterna ? null : {
-			link: "https://nipr.com",
-			linkWord: "NIPR"
-		}
-	} : i.key === "orientation" && !isItemDone(p, "upline") ? {
+		...eterna ? { also: [{
+			link: "https://licensing.eternaops.com/",
+			word: "Pay for them over time"
+		}] } : null
+	} : i.key === "aml" && (p.before?.had || p.past_carriers) ? { also: [{
+		link: "https://aml.surancebay.com/",
+		word: "I already have a SureLC account"
+	}] } : i.key === "orientation" && !isItemDone(p, "upline") ? {
 		does: `${LEADER_FORM} ${i.does.replace("Sign up", "Then sign up")}`,
 		closed: true
 	} : i.key === "npn_issued" && licensed ? {
@@ -11256,7 +11479,11 @@ function pathItems(p, rules) {
 	} : i.key === "old_contracts" && !eterna ? {
 		link: null,
 		linkWord: null
-	} : i.key === "cleared" && p.way ? { does: "It’s the last one before your first call." } : i.key === "lessons" ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null;
+	} : [
+		"eterna_form",
+		"eterna_sign",
+		"old_contracts"
+	].includes(i.key) ? eternaWords(p, i, lead) : i.key === "cleared" && p.way ? { does: "It’s the last one before your first call." } : i.key === "lessons" ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null;
 	const mine = PATH.filter((i) => !(licensed && [
 		"course",
 		"test",
@@ -11265,7 +11492,7 @@ function pathItems(p, rules) {
 		"npn_issued",
 		"eo",
 		"aml"
-	].includes(i.key)) && !(licensed && i.key === "course_start")).filter((i) => (i.when === "fingerprints" ? p.fingerprints !== false : i.when === "past" ? !!p.past_carriers : i.when === "licensed" ? licensed : true) && (eterna || !i.eterna)).map((i) => {
+	].includes(i.key)) && !(licensed && i.key === "course_start")).filter((i) => (i.when === "fingerprints" ? p.fingerprints !== false : i.when === "past" ? !!p.past_carriers || p.packet?.outside > 0 : i.when === "licensed" ? licensed : true) && (eterna || !i.eterna)).map((i) => {
 		const mail = i.key === "new_email" && insuranceMail(p.name || "your name", eterna), need = i.need ? needsFor(i.need, rules) : null;
 		const x = {
 			...i,
@@ -11273,7 +11500,8 @@ function pathItems(p, rules) {
 			...words(i),
 			...stateStep(p, i),
 			done: own(i) || settled(p, i)
-		};
+		}, why = x.done ? "" : whyOpen(p, i.tk || i.key, rules);
+		if (why) x.why = why;
 		return need ? {
 			...x,
 			does: [x.does, need.say].filter(Boolean).join(" "),
@@ -11956,8 +12184,114 @@ function todayWords(p, t, rules) {
 	const of = planRules(rules, p).days, past = ["course_exam", "exam_booked"].includes(n?.key) && !p.dates?.exam_result && planDay(p) > of;
 	return {
 		title: n?.label,
-		line: n?.does,
+		line: [n?.why, n?.does].filter(Boolean).join(" "),
 		late: past ? pastIt(of, lead) : null
+	};
+}
+
+//#endregion
+//#region src/lib/ready1301.js
+const first = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+const listOf = (a) => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
+const STEP = Object.fromEntries(CHECKLIST.map((i) => [i.key, stepIndex(i.step)]));
+const done = (p, key) => !!isItemDone(p, key) || STEP[key] < stepIndex(p.step) && !eternaSaysNo(p, key);
+const pastContracts = (p) => !!p.done?.contracts || stepIndex(p.step) > stepIndex("contracting");
+const signed = (p, r, now) => {
+	const s = contractState(p, r, now);
+	return s === "hand" ? pastContracts(p) : s === "signed" || s === "met";
+};
+const core = (p, r, now) => contractState(p, r, now) === "hand" ? pastContracts(p) : carriersMet(p, withRules(r));
+const inEternaNow = (p) => ETERNA_OK.includes(p.packet?.st) || !eternaOpen(p) && (anyMoved(p) || pastContracts(p));
+const weekOver = (p, now) => {
+	const d = p.dates?.orientation_at;
+	return done(p, "signoff") || (d ? daysSince(d, now) > 3 : !!p.done?.orientation);
+};
+const signedOff = (p, now) => {
+	const d = p.dates?.signoff_session_at;
+	return done(p, "signoff") || !!p.done?.sign_off && !!d && daysSince(d, now) > 0;
+};
+const ORIENT = (p, r, now, you) => [
+	[
+		"eterna",
+		inEternaNow(p),
+		"Eterna’s OK"
+	],
+	[
+		"contracts",
+		signed(p, r, now),
+		"carrier contracts"
+	],
+	[
+		"academy_exam",
+		done(p, "academy_exam"),
+		"the Academy exam"
+	],
+	[
+		"crm",
+		done(p, "crm"),
+		"Dialpad"
+	],
+	[
+		"upline",
+		done(p, "upline"),
+		you ? `${first(p.leader) && p.leader !== "your leader" ? `${first(p.leader)}’s` : "your leader’s"} form` : "the upline form"
+	]
+];
+const CALLS = (p, r, now) => [
+	[
+		"npn_issued",
+		!!(p.npn || p.info?.npn),
+		"the license number"
+	],
+	[
+		"carriers",
+		core(p, r, now),
+		"core carriers"
+	],
+	[
+		"academy_exam",
+		done(p, "academy_exam"),
+		"the Academy exam"
+	],
+	[
+		"crm",
+		done(p, "crm"),
+		"Dialpad"
+	],
+	[
+		"orientation",
+		weekOver(p, now),
+		p.dates?.orientation_at ? `orientation (from ${shortDate(p.dates.orientation_at)})` : "orientation"
+	],
+	[
+		"roleplay",
+		done(p, "roleplay"),
+		"roleplay"
+	],
+	[
+		"mocks",
+		done(p, "mocks"),
+		"practice calls"
+	],
+	[
+		"signoff",
+		signedOff(p, now),
+		"the sign-off"
+	]
+];
+function readyOf(p, rules, { now = /* @__PURE__ */ new Date(), you = false } = {}) {
+	if (!p?.packet || rules?.eterna === false || p.out || p.step === "selling" || stepIndex(p.step) < stepIndex("contracting") || isItemDone(p, "cleared")) return null;
+	const door = isItemDone(p, "orientation") || isItemDone(p, "signoff") ? "calls" : "orientation", n = first(p.name) || "They";
+	const left = (door === "calls" ? CALLS : ORIENT)(p, rules, now, you).filter(([, ok]) => !ok).map(([key, , word]) => ({
+		key,
+		word
+	})), ok = !left.length;
+	return {
+		door,
+		ok,
+		title: ok ? `Ready for ${door}` : door === "calls" ? `Before ${you ? "your" : "their"} first call` : "Before orientation",
+		left,
+		line: !ok ? `Left: ${listOf(left.map((l) => l.word))}` : door === "orientation" ? `${you ? "Sign up" : `${n} can sign up`} by ${ORIENTATION.by}.` : you ? `${first(p.leader) && p.leader !== "your leader" ? first(p.leader) : "Your leader"} clears you for calls.` : "Everything is done. Clearing them for calls is up to you."
 	};
 }
 
@@ -11989,7 +12323,7 @@ function wayOf(me, rules, now = /* @__PURE__ */ new Date()) {
 		const l = must(k), d = l.filter((i) => i.state === "done").length;
 		if (s === "done") return k === "call" ? shortDate(me.first_call) : "Done";
 		if (k === "call" || k === "sale") return s === "now" ? k === "call" ? "You’re ready" : LATER.sale(me) : LATER[k](me);
-		return s === "going" ? k === "join" ? "With the carriers" : "You can start now" : s === "now" || d ? `${d} of ${l.length} done` : LATER[k](me);
+		return s === "going" ? k !== "join" ? "You can start now" : me.packet && rules?.eterna !== false && !anyMoved(me) ? "With Eterna" : "With the carriers" : s === "now" || d ? `${d} of ${l.length} done` : LATER[k](me);
 	};
 	const steps = WAY.map(([key, label]) => {
 		const s = state(key);
@@ -12027,13 +12361,26 @@ function wayText(home, now = /* @__PURE__ */ new Date()) {
 		rules,
 		leader: me.leader || void 0,
 		now
-	}), turns = Object.keys(me.turns || {});
+	}), turns = Object.keys(me.turns || {}), door = readyOf(me, rules, {
+		now,
+		you: true
+	});
 	return [
 		`Next: ${w.words.title}. ${w.words.line || ""}`.trim(),
 		`Steps: ${w.steps.map((s) => `${s.label} (${s.line})`).join("; ")}`,
+		door ? `${door.title}. ${door.line}` : "",
 		turns.length ? `Their leader: ${hasIt(me, turns[0], now)}${me.turns.stuck ? " They tapped I’m stuck and wait for an answer." : ""}` : "",
 		cars.length ? `Their carriers${me.read_at && rules?.eterna !== false ? ` (${readLine(me.read_at, now)})` : ""}: ${cars.map((c) => `${c.name}: ${[c.word, c.line].filter(Boolean).join(". ")}`).join("; ")}` : ""
 	].filter(Boolean).join("\n");
+}
+function fixText(home) {
+	const { me, rules } = (home?.on ? home : home?.fix) || {}, f = me && fixWords(me, rules);
+	return f ? [
+		f.title,
+		f.text && `Eterna’s words: “${f.text}”`,
+		f.line,
+		f.how
+	].filter(Boolean).map((s) => /[.!?”]$/.test(s) ? s : `${s}.`).join(" ") : "";
 }
 
 //#endregion
@@ -12119,4 +12466,4 @@ const levelLine = (now, them) => now ? `Comp level ${now.level}${now.program && 
 const realLine = (d) => d.real?.here ? `What Eterna paid them is in${d.real.day ? `, last read ${dayWord(d.real.day, d.today)}` : ""}.` : `What Eterna paid them isn’t here yet.${d.account ? " Paid is only what they marked themselves." : ""}`;
 
 //#endregion
-export { CARRIER_CATALOG, GRID_WORD as PAY_GRID, LEAD_NOTE as PAY_LEAD_NOTE, SEES_WHAT as PAY_SEES, SEES_LEAD as PAY_SEES_LEAD, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, isGrid as payGrid, levelLine as payLevelLine, nameOf as payName, noOf as payNo, outWord as payOut, realLine as payRealLine, selfOf as paySelf, selfWord as paySelfWord, whoOf as payWho, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, wayText, zoneOf, zonedTimeToUtcIso };
+export { CARRIER_CATALOG, GRID_WORD as PAY_GRID, LEAD_NOTE as PAY_LEAD_NOTE, SEES_WHAT as PAY_SEES, SEES_LEAD as PAY_SEES_LEAD, REMOVED_LABEL, REMOVED_ORDER, agentStatus, agentStatusOf, faqFor, fixText, followUpPick, leadTypeLabel, statusOf as listStatus, lockedWhy, needsResult, isGrid as payGrid, levelLine as payLevelLine, nameOf as payName, noOf as payNo, outWord as payOut, realLine as payRealLine, selfOf as paySelf, selfWord as paySelfWord, whoOf as payWho, whyOf as payWhy, peopleWords, resultsFor, toClient, toLead, wallOf, wayText, zoneOf, zonedTimeToUtcIso };

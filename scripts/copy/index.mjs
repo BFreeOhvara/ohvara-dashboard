@@ -14,11 +14,13 @@
 //   npm run copy -- load                     ask more and more until it slows down, with one light eye on live
 //   npm run copy -- look <kind> <page> ...    the one light look at live after a change went there (see look.mjs)
 //   npm run copy -- reset                    make it match live again from scratch, with fresh made-up people (about 2 minutes)
+//   npm run copy -- bots                     the made-up people from Eterna, policies and comp grid the Grok bots look at. A reset does this by itself
 // It lives on Supabase's free plan next to live. The plan allows two awake projects, and one that nobody uses for a week falls asleep.
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { bots } from './bots.mjs'
 import { build, corner, shapeOf } from './build.mjs'
 import { COPY, LIVE, change, cli, forgetQueries, json, keys, onlyOnCopy, q } from './db.mjs'
 import { putFunctions } from './functions.mjs'
@@ -121,8 +123,10 @@ const RUN = {
     const { fill, settings } = await import('./people.mjs'), rows = settings()
     const up = build({ say: lap }), up2 = up.then(stuck => { if (stuck.length) throw new Error(`Couldn't rebuild all of it:\n${some(stuck.map(s => `${s.err} <- ${s.sql}`))}`) }).then(corners)
     await Promise.all([up2.then(() => fill({ rows, say: lap })).then(async () => takeSwitches(await shapeOf(COPY), { say: lap })).then(madeup), up2.then(pushSettings), putFunctions({ from: 'live', ready: up2, say: lap })])
+    await bots().catch(e => console.log(`  The people the bots look at aren't on it: ${e.message}. Try npm run copy -- bots`))
     console.log(`The copy is fresh, ${Math.round((Date.now() - t) / 1000)} seconds.`); await RUN.same(); await forgetQueries()
   }),
+  bots: () => holding('making the people the bots look at', bots),
 }
 try { if (!RUN[cmd]) throw new Error(`No such command: ${cmd}. The list is at the top of scripts/copy/index.mjs`); await RUN[cmd]() } catch (e) { console.error(`\n${e.message}`); if (e.asleep) await awake(); else if (/statement timeout|canceling statement|no answer after/i.test(e.message)) console.error('The copy is busy: someone else is testing on it. Nothing was left behind. Try again in a few minutes.'); process.exitCode = 1 }
 await new Promise(r => setTimeout(r, 200)); process.exit()   // a moment, or Windows trips over a web call that is still closing

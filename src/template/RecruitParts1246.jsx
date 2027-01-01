@@ -18,7 +18,11 @@ import { Answers as OwnAnswers, Saved as OwnSaved } from './Own1245'
 import { doneForThem } from '../lib/forms1239.js'
 import { DoneForYou, SentForYou, TheirForms } from './RecruitForms1239'
 import { Answer, Carriers, MyMail, NeedLinks, Out, PickStates, StuckNow, Turn } from './Parts1300'
+import { howKnown } from '../lib/packet1301.js'
+import { FixNow } from './Packet1301'
 import './recruit1246.css'
+// P1301: how we know a step is done. "From Eterna, Dec 30", "You said so", "Marcus said so". i = one step of theirs, d = its tick.
+const knownOf = (c, i, d) => howKnown(c.me, i.tk || i.key, c.rules, { you: !c.by, tick: d })
 
 // P1246 — what the desktop and the phone build of the recruit portal share: the one thing to do, a step, the questions and
 // the sheets. The layouts are each their own (Recruit1246.jsx, m/MRecruit1246.jsx).
@@ -29,7 +33,7 @@ const HELP = ['I can’t get into the course', 'A chapter isn’t making sense',
 // P1300: somebody with a license has other things in the way.
 const helpFor = (me, rules) => (me.path !== 'licensed' && !me.way ? HELP : rules?.eterna === false ? ['I can’t find the email about a contract', 'A carrier said no', 'I don’t know what to do next', 'I ran out of time this week', ELSE]
   : ['I can’t find the email from Eterna or SureLC', 'I can’t get into Eterna or the Academy', 'A carrier said no', 'I don’t know what to do next', 'I ran out of time this week', ELSE])
-const ONLY_THEM = ['contracts', 'expectations', 'old_contracts'] // signing
+const ONLY_THEM = ['contracts', 'expectations', 'old_contracts', 'eterna_form', 'eterna_sign'] // signing, and what goes on Eterna's own page
 
 export function Sheet({ open, onClose, title, sub, children, footer }) {
   const phone = usePhone()
@@ -44,7 +48,7 @@ export function Now({ last = null }) { // last (P1300) = said in place of today'
   // P1245: what the email or the leader's list is waiting on goes first, unless it's the very thing the page already asks.
   const ask = !c.by && c.own?.ask, same = ask && c.t.kind === 'result' && ask.kind === 'result'
   return <>{!c.by && c.own?.last && <div className="r46-undo"><OwnSaved said={c.own.last.said} onUndo={() => c.save({ own_undo: c.own.last.key }, 'Put back')} /></div>}
-    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}<Answer /><StuckNow />{!c.mail && <MyMail />}
+    {!c.by && c.mail && <ConfirmMail key={c.mail.to} {...c.mail} />}<FixNow /><Answer /><StuckNow />{!c.mail && <MyMail />}
     {ask && !same ? <One kicker="Quick question" title={ask.text} kind="ask"><OwnAnswers key={ask.key} answers={ask.answers} first={c.pick} onPick={pick => c.save({ own: { key: ask.key, pick } })} /></One> : last || <Today />}</>
 }
 function Today() {
@@ -135,7 +139,7 @@ function CheckIn({ went, onAgain }) {
 export function Act({ item, hero }) {
   const c = useRecruit(), [asking, setAsking] = useState(null), big = hero && !c.small
   const main = big ? 'r46-go' : 'tp-primary fx-accent', alt = big ? 'r46-alt' : 'r46-soft'
-  if (c.by && ONLY_THEM.includes(item.key)) return <Theirs what="sign this" />
+  if (c.by && ONLY_THEM.includes(item.key)) return <Theirs what={item.key === 'eterna_form' ? 'fill this in' : 'sign this'} />
   if (item.who === 'leader' && c.by) { const link = listItem(item)?.link; return <>{link && <Out className={main} href={link}>Open the form</Out>}<button type="button" className={link ? alt : main} onClick={() => c.save({ done: item.tk || item.key }, 'Done')} data-lead-done={item.key}>{item.key === 'cleared' ? `Clear ${firstName(c.me.name)} for calls` : 'Mark it done'}</button></> }
   // P1300: it waits for somebody else, and says so above. Contracts from Eterna tick themselves: the list is the step.
   if (item.list) return <Carriers />
@@ -147,12 +151,13 @@ export function Act({ item, hero }) {
   if (item.recs) return <Recs hero={big} />
   if (item.key === 'exam_passed') return <p className="r46-calm">After the test, Today asks how it went.</p>
   if (item.key === 'chapters') return <Out className={main} href={c.course} data-open-course>Open my course</Out>
-  if (['info', 'before', 'profile', 'new_email'].includes(item.key)) return <button type="button" className={main} onClick={() => c.go('info', { info: firstScreen(c.me), before: 'before', profile: 'live', new_email: 'reach' }[item.key])} data-step-go={item.key}>{item.button}</button>
+  const also = (item.also || []).map(l => <Out key={l.link} className={alt} href={l.link} data-also={item.key}>{l.word}</Out>) // P1301: the other page for the same step
+  if (['info', 'before', 'profile', 'new_email'].includes(item.key)) return <><button type="button" className={main} onClick={() => c.go('info', { info: firstScreen(c.me), before: 'before', profile: 'live', new_email: 'reach' }[item.key])} data-step-go={item.key}>{item.button}</button>{also}</>
   const out = ['course_start', 'course_exam'].includes(item.key) ? { link: c.course, word: 'Open my course' } : item.book || (item.link ? { link: item.link, word: `Open ${item.linkWord}` } : null)
   const tap = () => (item.date || item.up || item.picks || item.key === 'npn_issued' ? setAsking(item) : c.save({ done: item.key }, 'Done'))
   return <>
     {out && <Out className={main} href={out.link}>{out.word}</Out>}
-    <NeedLinks i={item} first={out ? alt : main} className={alt} />
+    <NeedLinks i={item} first={out ? alt : main} className={alt} />{also}
     <button type="button" className={out || item.links?.length ? alt : main} onClick={tap} data-step-done={item.key}>{item.button || 'I did it'}</button>
     <Ask item={asking} onClose={() => setAsking(null)} />
   </>
@@ -206,8 +211,8 @@ export function Step({ i }) {
   return <li className={`r46-step is-${i.state}${early ? ' is-early' : ''}`} data-step={i.key} aria-current={i.state === 'now' ? 'step' : undefined}>
     <i className="r46-dot" aria-hidden="true">{i.state === 'done' && <Check size={13} />}</i>
     <div><b>{i.label}</b>
-      {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', d?.by && filledBy(d.by)].filter(Boolean).join(' · ')}<SentForYou tk={i.tk} /></small>
-        : <><p>{i.key === 'chapters' ? `${chaptersDone(me.course)} of ${CHAPTERS} done. ${i.does}` : i.does}{i.ask ? ` ${i.ask}` : ''}</p>{i.code && open && <p>Code: <b>{i.code}</b></p>}</>}
+      {i.state === 'done' ? <small>{[i.key === 'chapters' ? 'All 12 done' : 'Done', knownOf(c, i, d)].filter(Boolean).join(' · ')}<SentForYou tk={i.tk} /></small>
+        : <>{i.why && <p className="pk-again" data-open-again>{i.why}</p>}<p>{i.key === 'chapters' ? `${chaptersDone(me.course)} of ${CHAPTERS} done. ${i.does}` : i.does}{i.ask ? ` ${i.ask}` : ''}</p>{i.code && open && <p>Code: <b>{i.code}</b></p>}</>}
       {i.state !== 'done' && <Src s={i.src} />}{open && <div className="r46-acts"><Act item={i} /></div>}{i.key === 'cleared' && messageReady(me, c.rules) && <GroupMessage p={me} />}</div>
     {i.state !== 'done' && <em>{early ? 'You can start now' : i.state === 'now' ? 'You’re here' : 'Later'}</em>}
   </li>
@@ -305,7 +310,7 @@ export function GroupMessage({ p }) {
   const note = useNote(), [t, setT] = useState(() => groupMessage(p)), need = needsFor('message', useRecruit().rules)
   const copy = async () => { try { await navigator.clipboard.writeText(t); note('Copied. Paste it in the VTR group.') } catch { note.bad('Couldn’t copy. Press and hold the words to copy them.') } }
   return <div className="r46-msg" data-group-message><b>Send this to {need.say || 'the VTR group'}</b><p>Check your states and your SureLC line, copy it, then paste it in the group.</p>
-    <textarea className="tp-input" rows={7} value={t} maxLength={900} aria-label="Onboarding complete message" onChange={e => setT(e.target.value)} /><button type="button" className="r46-mini" onClick={copy} data-copy-message><Copy size={16} aria-hidden="true" />Copy message</button><NeedLinks i={need} className="r46-mini" /></div>
+    <textarea className="tp-input" rows={7} value={t} maxLength={900} aria-label="Onboarding complete message" onChange={e => setT(e.target.value)} /><button type="button" className="r46-mini" onClick={copy} data-copy-message><Copy size={16} aria-hidden="true" />Copy message</button><NeedLinks i={need} className="r46-mini" /><p>VTR’s welcome email often lands in spam, so look there too.</p></div>
 }
 
 // ── Delete my account: type DELETE, like every other account ──

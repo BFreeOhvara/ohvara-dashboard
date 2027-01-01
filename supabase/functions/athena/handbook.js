@@ -123,7 +123,7 @@ export const handbookRun = {
   my_eterna: async desk => {
     const r = await desk.db.rpc('my_eterna'); if (!r || !(r.contracting || r.onboarding || r.calls)) return { found: 0, say: `Nothing has come over from ${plain(desk.f.handbook?.agency, 40)} for them yet. Their leader can see if they’re on the team’s list.` }
     const w = t => brought(t, desk); const c = r.calls && Object.fromEntries(Object.entries(r.calls).filter(([, v]) => v != null))
-    const out = { ...(r.contracting ? { contracting: { as_of: w(r.contracting.brought), carriers: r.contracting.carriers } } : {}), ...(r.onboarding ? { onboarding: { as_of: w(r.onboarding.brought), status: r.onboarding.status, since: r.onboarding.since } } : {}),
+    const out = { ...(r.contracting ? { contracting: { as_of: w(r.contracting.brought), carriers: r.contracting.carriers } } : {}), ...(r.onboarding ? { onboarding: { as_of: w(r.onboarding.brought), status: r.onboarding.status, since: r.onboarding.since, ...(r.onboarding.fix ? { eterna_wants_fixed: r.onboarding.fix } : {}) } } : {}),
       ...(c ? { calls: { ...c, at: undefined, as_of: w(c.at) } } : {}), ...(r.out ? { sign_in: 'down: this is the last that came over' } : {}) }
     ;(desk.facts ||= []).push(JSON.stringify(out)); return out
   },

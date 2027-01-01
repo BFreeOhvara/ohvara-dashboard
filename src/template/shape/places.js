@@ -48,6 +48,7 @@ const LIST = {
     ['The bell’s list, and Mark all read', AL, DP, 'keep', 'The same list, short. A line opens that person', '/ | button ^Notifications | button all read$', '/ | @bell | button all read$'],
     ['The bell, for a leader: questions about their people', 'L', DP, 'keep', 'On top of the bell, answered with one tap', '/ | button ^Notifications | h ^Needs', '/ | @bell | h ^Needs'],
     ['Find anything: pages, people, things to do', AL, DP, 'keep', 'Search', ['/ | button ^Search | field ^Search', '/?s=search | field Search'], '/ | @search | field Search'],
+    ['Who invited somebody, when two leaders have that name in Eterna', 'L', DP, 'keep', 'On top of the bell, with the other questions about their people', '/team?upline=two | any ^Which Marcus Taylor', '/?upline=two | @bell | any ^Which Marcus Taylor'],
   ],
   Overview: [
     ['Your next step, for somebody new', 'A', DP, 'keep', 'The blue card on top until your first sale: what’s next, the five steps to it, and your carriers. New agent on the bar up here shows it', null, '/?products=none | h ^Your way to the first sale$'],
@@ -68,6 +69,8 @@ const LIST = {
     ['What your lead spend brings', AL, DP, 'join', 'How your leads go, one tap deeper on Overview: Came in, with how many a week at your spend', '/', '/?open=leads | button ^Came in$ | any at your spend'],
     ['Pay day, sold, booked, not in force and hours left, side by side', AL, DP, 'join', 'The blue card has your next pay day, with three plain numbers beside it', null, '/ | any ^Next pay day'],
     ['Leads worked by month', AL, 'D', 'new', 'How your leads go, one tap deeper on Overview', null, '/?open=leads | button ^Worked$'],
+    ['What Eterna wants fixed', 'A', DP, 'keep', 'On top of Overview until it’s fixed, with what’s next or without', '/?way=sells | any ^Eterna needs something from you', '/?way=sells | any ^Eterna needs something from you'],
+    ['The next door, and what’s left for it', 'A', DP, 'keep', 'Its own small card next to your way to the first sale', '/?way=form | any ^Before orientation', '/?products=none&way=form | any ^Before orientation'],
   ],
   Leads: [
     ['The list of people', AL, DP, 'keep', 'Leads: Everyone in four columns, Hot, or As a list', '/leads', ['/leads | tab ^Everyone', '/leads | tab ^Everyone']],
@@ -151,7 +154,7 @@ const LIST = {
     ['Calls to cancel or keep, waiting for a name', 'L', DP, 'keep', 'On top of Recruiting, a tab on Team', '/team?tab=recruiting', '/team?tab=recruit | button ^Cancel the call$'],
     ['“Eterna has {name}. Is that one of yours?”', 'L', DP, 'move', 'The bell', '/team', '/ | @bell | button ^Someone else$'],
     ['People who came in from Eterna', 'L', DP, 'join', 'One group at the end of Agents', '/team', '/team | h ^From Eterna'],
-    ['Somebody from Eterna: what they submitted, Follow them, Take off the list', 'L', DP, 'keep', 'Their own page, from that group', '/team', '/team | button ^Open Abel Ashby | button ^Follow them$'],
+    ['Somebody from Eterna: what they submitted, Put on the list, Take off the list', 'L', DP, 'keep', 'Their own page, from that group', '/team', '/team | button ^Open Abel Ashby | button ^Put on the list$'],
     ['The leaderboard, for a leader', 'L', DP, 'keep', 'A tab on Team', '/team?tab=board', '/team?tab=board | h ^Leaderboard$'],
     ['Submitted in Eterna', 'L', DP, 'move', 'Beside the leaderboard', '/team', '/team?tab=board | h ^Submitted in Eterna$'],
     ['A person: how they’re doing, who handles them, sales, their portal', 'L', DP, 'keep', 'The same panel', '/team?person=s-ben', '/team?person=s-ben | h ^Sales'],
@@ -224,6 +227,8 @@ const LIST = {
     ['Sign out', 'R', 'D', 'keep', 'Under your name, at the bottom of the menu', `${R}/today | button ^Your account | button ^Sign out$`, `${R}/today | button ^Your menu | button ^Sign out$`],
     ['The first hello', 'R', DP, 'keep', 'The same', '/recruit/first/today', '/recruit/first/today | button ^Let’s start$'],
     ['A link that has run out', 'R', DP, 'keep', 'The same', '/recruit/old/today', '/recruit/old/today | button ^Send me a new link$'],
+    ['What Eterna wants fixed', 'R', DP, 'keep', 'The same, on top of Today', '/recruit/fix/today | any ^Eterna needs something from you', '/recruit/fix/today | any ^Eterna needs something from you'],
+    ['The next door, and what’s left for it', 'R', DP, 'keep', 'On Today, over your leader', '/recruit/calls/today | any ^Ready for calls', '/recruit/calls/today | any ^Ready for calls'],
   ],
 }
 // P1298 — what isn't where 1296 had it. What's where lists these first.

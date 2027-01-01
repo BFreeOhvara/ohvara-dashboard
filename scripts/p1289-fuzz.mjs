@@ -81,7 +81,7 @@ async function world(w) {
   const sure = r => (!r.agent_id && !fakes.has(r.id)) || r.eterna_seen?.npn || P.some(p => p.acc === r.agent_id && p.checked)   // a number somebody with an account only typed proves nothing
   const evidence = (r, pl) => new Set([...(truth.has(r.id) ? [truth.get(r.id)] : []), ...(fakes.has(r.agent_id || r.id) ? [`somebody else (as ${fakes.get(r.agent_id || r.id).i})`] : []), ...(r.npn && sure(r) ? P.filter(p => p.npn === r.npn).map(p => p.i) : []), ...(r.agent_id ? P.filter(p => p.acc === r.agent_id).map(p => p.i) : []), ...pl.filter(x => x.person_id === r.id).map(x => AP.get(x.ap))])
   const bells = async () => (await sql(`select concat_ws(' ', title, detail, message) t from notifications where profile_id in (select agent_id from agent_team_members where team_id = $1) or profile_id = any ($2)`, [T, [U.hal, L]])).map(x => x.t)
-  const core = async () => JSON.stringify([(await sql(`select to_jsonb(p) - 'eterna_seen' - 'updated_at' - 'imported_at' - 'eterna_as' - 'followed_at' x from team_people p where team_id = $1 order by id`, [T])).map(r => r.x), (await sql(`select to_jsonb(s) - 'updated_at' - 'moved_at' - 'told_at' - 'decide_at' x from save_policies s where team_id = $1 order by id`, [T])).map(r => r.x)])
+  const core = async () => JSON.stringify([(await sql(`select to_jsonb(p) - 'eterna_seen' - 'updated_at' - 'imported_at' - 'eterna_as' - 'followed_at' - 'eterna_kept' x from team_people p where team_id = $1 order by id`, [T])).map(r => r.x), (await sql(`select to_jsonb(s) - 'updated_at' - 'moved_at' - 'told_at' - 'decide_at' x from save_policies s where team_id = $1 order by id`, [T])).map(r => r.x)])
 
   // ── what must hold after every step ──
   async function check(at) {

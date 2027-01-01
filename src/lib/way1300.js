@@ -3,9 +3,11 @@
 // by itself with the first sale. Pure: no React, no network.
 import { hasNpn, pathView } from './path1234.js'
 import { todayOf, todayWords } from './plan1246.js'
-import { shortDate } from './tracker1223.js'
+import { anyMoved, shortDate } from './tracker1223.js'
 import { contractsOf, readLine } from './contracts1300.js'
 import { hasIt } from './turns1300.js'
+import { fixWords } from './packet1301.js'
+import { readyOf } from './ready1301.js'
 
 export const WAY = [['start', 'Your info'], ['join', 'Contracts'], ['train', 'Training'], ['call', 'First call'], ['sale', 'First sale']]
 const LATER = { join: me => `${me.leader || 'Your leader'} starts them when your info is in`, train: () => 'Opens once your contracts are started', call: () => 'When your training is done', sale: () => 'Submit it here the day you get it' }
@@ -20,10 +22,11 @@ export function wayOf(me, rules, now = new Date()) {
   const must = k => items(k).filter(i => !i.daily && !i.side && !i.optional)
   const state = k => (k === 'call' ? me.first_call ? 'done' : done ? 'now' : 'later' : k === 'sale' ? done && me.first_call ? 'now' : 'later'
     : items(k).some(i => i.state === 'now') || (k === 'join' && t.kind === 'sign') ? 'now' : must(k).every(i => i.state === 'done') ? 'done' : k === 'join' ? at('join')?.state === 'going' ? 'going' : 'later' : t.meanwhile?.some(i => items(k).some(x => x.key === i.key)) ? 'going' : 'later')
+  // P1301: contracts are with Eterna until it says yes. No carrier has them before that.
   const line = (k, s) => { const l = must(k), d = l.filter(i => i.state === 'done').length
     if (s === 'done') return k === 'call' ? shortDate(me.first_call) : 'Done'
     if (k === 'call' || k === 'sale') return s === 'now' ? (k === 'call' ? 'You’re ready' : LATER.sale(me)) : LATER[k](me)
-    return s === 'going' ? (k === 'join' ? 'With the carriers' : 'You can start now') : s === 'now' || d ? `${d} of ${l.length} done` : LATER[k](me) }
+    return s === 'going' ? (k !== 'join' ? 'You can start now' : me.packet && rules?.eterna !== false && !anyMoved(me) ? 'With Eterna' : 'With the carriers') : s === 'now' || d ? `${d} of ${l.length} done` : LATER[k](me) }
   const steps = WAY.map(([key, label]) => { const s = state(key); return { key, label, state: s, line: line(key, s), items: items(key) } })
   return { t, words: wayWords(me, t, rules), steps, n: steps.filter(s => s.state === 'done').length, of: steps.length }
 }
@@ -37,10 +40,17 @@ export function wayWords(me, t, rules) {
 export function wayText(home, now = new Date()) {
   const { me, rules } = home || {}
   if (!home?.on || !me) return ''
-  const w = wayOf(me, rules, now), cars = contractsOf(me, { rules, leader: me.leader || undefined, now }), turns = Object.keys(me.turns || {})
+  const w = wayOf(me, rules, now), cars = contractsOf(me, { rules, leader: me.leader || undefined, now }), turns = Object.keys(me.turns || {}), door = readyOf(me, rules, { now, you: true })
   return [`Next: ${w.words.title}. ${w.words.line || ''}`.trim(), `Steps: ${w.steps.map(s => `${s.label} (${s.line})`).join('; ')}`,
+    door ? `${door.title}. ${door.line}` : '', // P1301: what's left before orientation, then before their first call
     turns.length ? `Their leader: ${hasIt(me, turns[0], now)}${me.turns.stuck ? ' They tapped I’m stuck and wait for an answer.' : ''}` : '',
     cars.length ? `Their carriers${me.read_at && rules?.eterna !== false ? ` (${readLine(me.read_at, now)})` : ''}: ${cars.map(c => `${c.name}: ${[c.word, c.line].filter(Boolean).join('. ')}`).join('; ')}` : ''].filter(Boolean).join('\n')
+}
+
+// P1301: what Eterna wants fixed, for somebody on the way and for somebody who sells already ({ on: false, fix }). Eterna's own words, for that one person.
+export function fixText(home) {
+  const { me, rules } = (home?.on ? home : home?.fix) || {}, f = me && fixWords(me, rules)
+  return f ? [f.title, f.text && `Eterna’s words: “${f.text}”`, f.line, f.how].filter(Boolean).map(s => (/[.!?”]$/.test(s) ? s : `${s}.`)).join(' ') : ''
 }
 
 // ── The first questions, one screen each ──

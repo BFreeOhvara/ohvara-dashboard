@@ -1,5 +1,5 @@
 // P1300 — the way to the first sale: somebody licensed on a team, until they've sold once. Overview reads it; for everyone else the server says
-// { on: false } and Overview looks like before. Reading never writes: their list is made, and "opened" is said, by one save right after.
+// { on: false } and Overview looks like before (P1301: with fix, when Eterna wants something from somebody who sells already). Reading never writes: their list is made, and "opened" is said, by one save right after.
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { TEAM } from '../hooks/teamReal'
 import { useIsTestAccount } from '../hooks/useIsTestAccount'
@@ -19,7 +19,7 @@ async function load() {
   } catch { if (!store.data) put({ data: { on: false } }) } // no answer: Overview as it was before
 }
 function start() {
-  const see = () => { if (document.visibilityState === 'visible' && Date.now() - at > 60000 && store.data?.on !== false) load() }, moved = e => { if (e.detail !== 'way') load() }
+  const see = () => { if (document.visibilityState === 'visible' && Date.now() - at > 60000 && (store.data?.on !== false || store.data.fix)) load() }, moved = e => { if (e.detail !== 'way') load() }
   document.addEventListener('visibilitychange', see); window.addEventListener(STEP_MOVED, moved); const t = window.setInterval(see, 180000)
   return () => { document.removeEventListener('visibilitychange', see); window.removeEventListener(STEP_MOVED, moved); window.clearInterval(t) }
 }
@@ -42,11 +42,13 @@ export function useWay() {
   }, [])
   return real ? { ready: !!s.data, on: !!s.data?.on, data: s.data, busy: s.busy, run, real } : made
 }
-// The sample pages: ?way=start, sign, leader, train, call or sale. A tap changes it in this window only.
+// The sample pages: ?way=start, form, agree, fix, sign, leader, train, orient, ready, call or sale. ?way=sells = they sell already, and Eterna wants
+// something fixed (P1301). A tap changes it in this window only.
 function useMadeUp(on) {
   const [key] = useState(() => on && new URLSearchParams(globalThis.location?.search || '').get('way')), [me, setMe] = useState(null), [sample, setSample] = useState(null), [sold, setSold] = useState(false)
   useEffect(() => { if (key) import('./recruitSample1246.js').then(m => { setSample(() => m.sampleChange); setMe(m.WAY46[key] || m.WAY46.sign) }) }, [key])
   useEffect(() => { const f = e => { if (e.detail === 'deal') setSold(true) }; window.addEventListener(STEP_MOVED, f); return () => window.removeEventListener(STEP_MOVED, f) }, [])
   const run = useCallback(async fn => { await fn({ save: async x => { setMe(p => sample(p, x)); return null }, addFile: async (kind, f) => setMe(p => ({ ...p, files: [{ id: `${kind}${p.files.length}`, kind, name: f.name, at: new Date().toISOString() }, ...p.files] })), home: async () => null, openFile: async () => '#', resend: async () => {} }) }, [sample])
-  return { ready: !key || !!me, on: !!me && !sold, data: me && { on: true, me, rules: {} }, busy: false, run }
+  const on_ = !!me && !me.sells && !sold
+  return { ready: !key || !!me, on: on_, data: me && (me.sells ? { on: false, fix: { me, rules: {} } } : { on: true, me, rules: {} }), busy: false, run }
 }

@@ -10,6 +10,7 @@ import { CHAPTERS, chaptersDone, firstName } from '../lib/path1234.js'
 import { planDay, planRules } from '../lib/plan1246.js'
 import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from './RecruitParts1246'
 import { FormsNudge } from './RecruitForms1239'
+import { MyLeft } from './Packet1301'
 import { TABS, groupDone, groupWord, groupsOf, nextGroup, showCarriers, stepsTitle, useRecruit, whoWord } from './recruitCtx1246.js'
 
 // P1246 — the recruit portal on a computer: the real portal's header, background and tiles, four tabs, no rail.
@@ -62,7 +63,7 @@ function Today() {
   const c = useRecruit(), { me, t, rules } = c, r = planRules(rules, me)
   const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
   return <div className="r46-today"><Now />
-    <div className="r46-side"><FormsNudge /><Tile i={1}><LeaderCard /></Tile>
+    <div className="r46-side"><FormsNudge /><MyLeft /><Tile i={1}><LeaderCard /></Tile>
       {showCarriers(c) && <Tile title="Your carriers" i={2}><CarriersBox /></Tile>}
       {studying ? <Tile title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`} i={2}><Days /></Tile> : <Tile title="Done so far" i={2}><Lately /></Tile>}</div>
     <Tile title={stepsTitle(t)} sub={t.view.step ? `You’re on step ${t.view.step.n}. Tap any step to look.` : 'All done'} i={3} className="r46-wide"><Line onPick={k => c.go('steps', k)} /></Tile></div>

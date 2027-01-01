@@ -2,6 +2,7 @@
 // in door1237.js; src/p1300.test.js goes through all of them), and what the step "Sign your carrier contracts" makes of them.
 // Pure: no React, no network. supabase/functions/_shared/contracts1300.js is a copy (npm run sync:athena; a test checks it).
 import { carriersMet, daysSince, shortDate, withRules } from './tracker1223.js'
+import { eternaBusy } from './packet1301.js'
 
 // tone: sign (theirs to do, first) · bad · part · wait · none · ok (last). null = it isn't theirs to see at all.
 export const CONTRACT_WORDS = {
@@ -60,8 +61,9 @@ export function contractState(p, rules, now = new Date()) {
   return (p.carriers || []).some(c => ['sent to producer', 'sent to carrier', 'partial', 'completed', 'rejected'].includes(low(c))) ? 'signed' : 'soon'
 }
 export const contractsSigned = (p, rules, now) => { const s = contractState(p, rules, now); return s === 'hand' ? !!p?.done?.contracts : ['signed', 'met'].includes(s) }
-// A carrier said yes: from here they have something to show the Academy. Nothing from Eterna = nobody knows, so nothing waits for it.
-export const anyReady = (p, rules) => !inEterna(p) || (p.carriers || []).some(c => low(c) === 'completed' || (low(c) === 'partial' && withRules(rules).partial_counts.includes(c.name)))
+// A carrier said yes: from here they have something to show the Academy. Nothing from Eterna = nobody knows, so nothing waits for it. P1301: Eterna
+// still waits for their form, or looks at it = no carrier can have said yes.
+export const anyReady = (p, rules) => (!inEterna(p) && !(rules?.eterna !== false && eternaBusy(p))) || (p.carriers || []).some(c => low(c) === 'completed' || (low(c) === 'partial' && withRules(rules).partial_counts.includes(c.name)))
 
 // "Read from Eterna today at 12:24 PM"
 export function readLine(at, now = new Date()) {

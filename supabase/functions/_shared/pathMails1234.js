@@ -1,8 +1,9 @@
 // P1234 — My Path's reminder emails: every word, and which one is due. Pure. One a day at most, 9 AM to 8 PM on the
 // recruit's own clock, and none once they tap Stop reminders. Texts are off. Nothing is sent from here.
-import { daysSince, examDay, failedExam, shortDate, toDate } from './tracker1223.js'
+import { daysSince, examDay, failedExam, isItemDone, shortDate, toDate } from './tracker1223.js'
 import { SIGN_AFTER, inEterna, toSign } from './contracts1300.js'
 import { needOf } from './need1300.js'
+import { ORIENT_DAYS, fixOf, lookingAt } from './packet1301.js'
 import { bookEarly, bringList, chaptersDone, courseDay, currentChapter, dayTime, firstName, licenseCost, paceLine, CHAPTERS } from './path1234.js'
 import { US_STATES } from './usStates.js'
 import { STATES } from './states1234.js'
@@ -70,8 +71,13 @@ export const MAILS = {
   license: p => ['Is your license back yet?', [`It’s been 3 days since you ${STATES[p.st]?.first ? 'passed your test' : 'bought it'}. When it shows up, add your NPN so we can start your contracts.`]],
   contracts: (p, r) => ['Your contracts are ready to sign', [`Look for ${r?.eterna === false ? 'the emails about them' : 'emails from Eterna and SureLC'}, and check your spam folder. Only you can sign them.`, 'Try to finish within 48 hours so nothing slows you down.']],
   signoff: (p, r) => ['Your sign off is tomorrow', [`${dayTime(p.dates.signoff_session_at)}, your time. Send in your 6 recordings first.`, ...(needOf(r, 'signoff_link') ? [`Join here: ${needOf(r, 'signoff_link')}`] : ['Not sure how to join? Ask me.'])]],
-  orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`, 'Come all four days, Monday to Thursday, 3 to 6 PM Eastern.']],
+  orient: p => ['Orientation is tomorrow', [`${dayTime(p.dates.orientation_at)}. Be on time and somewhere quiet.`, ORIENT_DAYS]],
+  // P1301 (Brayden: "yes to one line in the daily email"): Eterna sent their form back. One line, once for each time Eterna asks, in whatever goes out that
+  // day; a day with nothing else due, it goes by itself. It never says what Eterna wrote: that's on their page.
+  fix: () => ['Eterna needs something from you', ['They sent your form back. What to change is on top of your page. When it’s done, tap I fixed it there.', LINK]],
 }
+
+export const FIX_LINE = 'Also: Eterna needs something from you. It’s on top of your page.'
 
 // How an email is remembered, so each goes once. One about a day goes once per day it is about: a moved or second test gets its own.
 const ABOUT = { exam3: testAt, exam1: testAt, exam0: testAt, result: testAt, retake: p => p.dates?.exam_result_at, prints: p => p.dates?.fingerprints_at, orient: p => p.dates?.orientation_at, signoff: p => p.dates?.signoff_session_at }
@@ -87,7 +93,10 @@ export function signDue(p, sent, now = new Date()) {
   return due.length ? { list: left.map(x => x.c), n: Math.max(...due.map(x => x.n)) } : null
 }
 const today = now => { const d = toDate(now), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
-export const mailKey = (k, p) => (k === 'sign' ? `sign:${today(p.now || new Date())}` : k === 'ask' ? `ask:${p.ask.key}:${p.n || 0}` : ABOUT[k]?.(p) ? `${k}:${String(ABOUT[k](p)).slice(0, 10)}` : k)
+// The day Eterna asked is in its key, so a second thing they want gets its own line. fixDue = the key, when it still has to go out.
+const fixKey = p => { const f = p.packet?.st === 'Needs Agent Correction' && p.packet.asked; return f ? `fix:${String(f).slice(0, 10)}` : null }
+export const fixDue = (p, r, sent) => { const k = p.flow && p.fix_new ? fixKey(p) : null; return k && !sent?.[k] && fixOf(p, r) && !fixOf(p, r).said ? k : null }
+export const mailKey = (k, p) => (k === 'fix' ? fixKey(p) : k === 'sign' ? `sign:${today(p.now || new Date())}` : k === 'ask' ? `ask:${p.ask.key}:${p.n || 0}` : ABOUT[k]?.(p) ? `${k}:${String(ABOUT[k](p)).slice(0, 10)}` : k)
 
 // Which one is due right now, or null. sent = { mailKey: when } plus anything else sent (one a day of any kind).
 // now and hour = the recruit's own clock. "How did today go" can come 3 evenings in a row; after that it's the leader's call.
@@ -97,8 +106,8 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   if (p.out || p.reminders === false || hour < 9 || hour >= 20) return null
   if (Object.values(sent).some(at => daysSince(at, now) === 0)) return null
   // P1300: only for somebody who signed up after this went live (p.flow). An agent gets this one and no other.
-  const sign = p.flow && signDue(p, sent, now)
-  if (p.agent) return sign ? 'sign' : null
+  const sign = p.flow && signDue(p, sent, now), fix = fixDue(p, r, sent) ? 'fix' : null // P1301: goes along with whatever is due (recruit-path), by itself when nothing is
+  if (p.agent) return sign ? 'sign' : fix
   const d = p.dates || {}
   const until = v => (v ? -daysSince(v, now) : null)
   const day = courseDay(p, r, now)
@@ -123,10 +132,11 @@ export function dueMail(p, r, { now = new Date(), hour = now.getHours(), sent = 
   const first = STATES[p.st]?.first, since = first ? d.exam_result_at : d.license_at // where they apply before the test, the wait starts at passing
   if (p.step === 'passed' && !back) due.push(since && daysSince(since, now) >= 3 ? 'license' : first || !since ? 'passed' : null)
   if (p.step === 'npn' && !back && daysSince(since, now) >= 3) due.push('license')
-  if (p.step === 'contracting' && p.done?.eterna && !p.done?.contracts && !inEterna(p)) due.push('contracts') // once Eterna shows them, `sign` names the ones that wait
+  const formIn = r?.eterna === false || isItemDone(p, 'eterna_sign') // P1301: no carrier sends a contract before Eterna's own form is filled in and signed
+  if (p.step === 'contracting' && p.done?.eterna && !p.done?.contracts && !inEterna(p) && formIn && !lookingAt(p)) due.push('contracts') // once Eterna shows them, `sign` names the ones that wait
   const pick = l => l.filter(Boolean).find(k => k === 'quiet' || !sent[mailKey(k, p)]) || null
   const timed = pick(due.filter(k => TIMED.includes(k)))
   if (timed || sign) return timed || 'sign'
-  if (!own) return pick(due)
-  return own.ask ? 'ask' : pick(due.filter(k => !ASKS.includes(k)))
+  if (!own) return pick(due) || fix
+  return own.ask ? 'ask' : pick(due.filter(k => !ASKS.includes(k))) || fix
 }

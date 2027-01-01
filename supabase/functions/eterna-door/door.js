@@ -1707,6 +1707,20 @@ const TIER = "commissiontier";
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/;
 const LONG = /(?:\d[ -]?){13,}/;
 const leaks = (v) => SSN.test(v) || LONG.test(v);
+const FIX = "Needs Agent Correction";
+const MAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i, PHONE = /(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}/, NUMBER = /\d(?:[ .-]?\d){4,}/;
+const STREET = /\b\d{1,6}\s+(?:[\p{L}.'’]+\s+){1,4}(?:st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|ct|court|way|pl|place|cir|circle|hwy|highway|pkwy|parkway|ter|terrace)\b|\bp\.?\s?o\.?\s+box\b/iu;
+const HELLO = /^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))(?:\s+[\p{L}'’.]+){0,3}\s*[,!:;]+\s*/iu, BYE = /([.!?])\s+(?:thank you|thanks|best regards|kind regards|regards|sincerely)\b[^.!?]{0,40}[.!]?$/i;
+function fixIn(v, name = "") {
+	const s = text(v);
+	if (!s || /^[-–—]+$/.test(s)) return "";
+	if (leaks(s) || MAIL.test(s) || PHONE.test(s) || NUMBER.test(s) || STREET.test(s)) return null;
+	const call = String(name).trim().split(/\s+/)[0].toLowerCase(), own = (w) => call && w.toLowerCase().startsWith(call) && /^\s*[,!:]/.test(w.slice(call.length)) ? w.slice(call.length).replace(/^\s*[,!:]\s*/, "") : w;
+	const t = own(s.replace(/https?:\/\/\S+|\bwww\.\S+/gi, "(link)").replace(HELLO, "")).replace(BYE, "$1").trim();
+	if (!/\p{L}{2}/u.test(t)) return "";
+	const cut = t.length > 600 ? `${t.slice(0, 600).replace(/\s+\S*$/, "")}…` : t;
+	return cut[0].toUpperCase() + cut.slice(1);
+}
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 function dayOf(v, today) {
 	const s = text(v);
@@ -1818,24 +1832,29 @@ const READ = {
 			"licensedstates",
 			"states"
 		]));
-		const program = first(r, ["programtype", "program"]);
+		const program = first(r, ["programtype", "program"]), away = first(r, ["outsidecarriers", "outsidecarrier"]);
+		const outside = /^(none|no)$/i.test(away) ? 0 : /^\D*\d{1,2}\D*$/.test(away) ? number(away, 0, 60) : null;
 		return {
 			cars,
+			...outside != null ? { outside: Math.round(outside) } : {},
 			states: states.length ? states : null,
 			program: /^[\p{L}\d &'.+-]{2,40}$/u.test(program) ? program : null,
 			odd
 		};
 	},
-	onboarding(r, day) {
+	onboarding(r, day, name) {
 		const cell = first(r, ["status"]), status = wordIn(cell, ONBOARD_WORDS);
 		let at = dayOf(r.lastupdated, day);
 		const n = number(r.daysinstatus, 0, 2e3);
 		if (n != null) at = (/* @__PURE__ */ new Date(Date.parse(`${day}T12:00:00Z`) - Math.floor(n) * 864e5)).toISOString().slice(0, 10);
+		const upline = nameOf(first(r, ["upline", "uplinename"])), fix = status === "Needs Agent Correction" && r.fix != null ? fixIn(r.fix, name) : "";
 		return {
 			onb: status ? {
 				status,
 				at
 			} : null,
+			...upline ? { upline } : {},
+			...fix ? { fix } : fix === null ? { noFix: true } : {},
 			odd: cell && !status ? ["Status"] : []
 		};
 	},
@@ -1900,6 +1919,10 @@ function readDrop(b, day) {
 				if (v === true || /^(y|yes|true|1)$/i.test(text(v))) o.you = true;
 				continue;
 			}
+			if (type === "onboarding" && k === "fix") {
+				o.fix = v;
+				continue;
+			}
 			if (SKIP.test(k)) {
 				left.add(k);
 				continue;
@@ -1920,7 +1943,7 @@ function readDrop(b, day) {
 			bad++;
 			continue;
 		}
-		const { odd: o, ...x } = READ[type](r, day);
+		const { odd: o, ...x } = READ[type](r, day, name);
 		for (const k of o) odd[k] = (odd[k] || 0) + 1;
 		const email = first(r, ["email", "emailaddress"]).toLowerCase(), phone = digits(first(r, [
 			"phone",
@@ -1940,6 +1963,8 @@ function readDrop(b, day) {
 	const notes = [];
 	if (bad) notes.push(`${bad} ${bad === 1 ? "row" : "rows"} skipped: no name we could read`);
 	for (const [k, n] of Object.entries(odd)) notes.push(`${k}: ${n} with a word we don’t know, left as it was`);
+	const shut = rows.filter((r) => r.noFix).length;
+	if (shut) notes.push(`${shut === 1 ? "One note" : `${shut} notes`} about what to fix left out: a phone number, an email, an address or a long number was in it`);
 	if (left.size) notes.push("Pay, client and policy columns were left out");
 	const total = Number.isInteger(b.total) && b.total >= 0 && b.total <= 5e3 ? b.total : null;
 	return {
@@ -1975,11 +2000,14 @@ function together(type, list) {
 	for (const k of [
 		"npn",
 		"email",
-		"phone"
+		"phone",
+		"upline"
 	]) fill(k);
+	if (win.onb?.status === "Needs Agent Correction" && !win.noFix) fill("fix");
 	if (type === "contracting") {
 		fill("states");
 		fill("program");
+		fill("outside");
 		const by = /* @__PURE__ */ new Map();
 		for (const c of order.flatMap((r) => r.cars || [])) {
 			const o = by.get(c.name);
@@ -2025,6 +2053,7 @@ function changesOf(type, row, p, day) {
 		const old = Object.fromEntries((p.carriers || []).map((c) => [c.name, c]));
 		if (row.program && row.program !== p.program) words.push(`Program: ${row.program}`);
 		if (row.states && row.states.join() !== [...p.states || []].sort().join()) words.push(`${row.states.length} ${row.states.length === 1 ? "state" : "states"}`);
+		if (row.outside != null && row.outside !== (p.more?.outside ?? null)) words.push(row.outside ? `${row.outside} outside ${row.outside === 1 ? "carrier" : "carriers"}` : "No outside carriers");
 		for (const c of row.cars) {
 			const o = old[c.name];
 			if (o && !isLead(o)) {
@@ -2051,6 +2080,8 @@ function changesOf(type, row, p, day) {
 		}
 		if (p.eterna?.status !== row.onb.status) words.push(`Onboarding: ${row.onb.status}${p.eterna?.status ? ` (was ${p.eterna.status})` : ""}`);
 		else if (row.onb.at && !p.eterna.at) words.push("Onboarding: since when");
+		if (row.fix ? row.fix !== (p.eterna?.status === "Needs Agent Correction" ? p.eterna.fix : null) : row.noFix && p.eterna?.status === "Needs Agent Correction" && p.eterna.fix) words.push("What Eterna wants fixed");
+		if (row.upline && nameKey(row.upline) !== nameKey(p.more?.upline || "")) words.push(`Invited by ${row.upline}`);
 	} else if (type === "calls" && row.calls) {
 		const c = row.calls;
 		words.push([
@@ -2221,7 +2252,7 @@ function readIdeas(b) {
 		};
 		if (x.title.length < 4 || x.saw.length < 4) return no("Each idea needs title and saw (what you saw). where, why and fix help.");
 		const all = Object.values(x).join(" ");
-		if (leaks(all) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(all) || /(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}/.test(all)) return no("Refused, nothing was kept: no phone numbers, emails or private numbers in an idea.", 422);
+		if (leaks(all) || MAIL.test(all) || PHONE.test(all)) return no("Refused, nothing was kept: no phone numbers, emails or private numbers in an idea.", 422);
 		out.push(x);
 	}
 	return { ideas: out };
@@ -2240,4 +2271,4 @@ function whenWord(at, now = /* @__PURE__ */ new Date()) {
 const isStale = (at, now = Date.now()) => now - Date.parse(at) > 26 * 36e5;
 
 //#endregion
-export { CARRIER_WORDS, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, answerAsk, changesOf, compareAsk, dayOf, isStale, keyOf, leaks, levelOf, linkOf, nameKey, nameOf, no, npnOf, onlyOnce, planDrop, planPolicies, programOf, readAnswer, readDocs, readDrop, readIdeas, readParts, readPay, readRates, readReply, shortFor, stepNo, tidyRows, whenWord, whoIs };
+export { CARRIER_WORDS, FIX, KINDS, MAX_BYTES, MAX_ROWS, NEVER, OKS, ONBOARD_WORDS, answerAsk, changesOf, compareAsk, dayOf, fixIn, isStale, keyOf, leaks, levelOf, linkOf, nameKey, nameOf, no, npnOf, onlyOnce, planDrop, planPolicies, programOf, readAnswer, readDocs, readDrop, readIdeas, readParts, readPay, readRates, readReply, shortFor, stepNo, tidyRows, whenWord, whoIs };

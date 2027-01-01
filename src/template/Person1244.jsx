@@ -11,6 +11,7 @@ import { STEPS, STATUS, stepWord, stepIndex, nextStep, checklist, pathOf, daysSi
 import { carWord } from '../lib/athena1224.js'
 import { examLink, printsLink, stateCode } from '../lib/path1234.js'
 import { missingFor } from '../lib/plan1246.js'
+import { CONTRACT_CALL, howKnown, whyOpen } from '../lib/packet1301.js'
 import { settles } from '../lib/trackerNotes1233.js'
 import { saidWord } from '../lib/licensed1278.js'
 import { PersonAsks } from './TrackerAsks1233'
@@ -63,6 +64,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
   const left = list?.now.length || 0
   const asked = p && asks?.on ? asks.of(p.id).filter(q => !q.unsure).flatMap(settles) : [] // its button is in the question on top, not here again
   const tick = i => (i.date ? setAsking(i) : change({ done: i.key }, `${i.label.split(':')[0]}: done`))
+  const known = i => { const w = howKnown(p, i.key, rules, { who: d.leaders?.find(l => l.id === d.me)?.name }); return w && i.at && !/^From Eterna/.test(w) ? `${w}, ${shortDate(i.at)}` : w } // P1301: how we know, and when
   const tel = String(row?.phone || '').replace(/[^\d+]/g, '')
   const foot = !p || who.guess || (result && asks?.of(p.id).some(q => q.topic === 'exam')) ? null : result ? <>
     <span className="t23-ask">{p.own ? 'Know how it went?' : `Did ${first} pass?`}</span>
@@ -82,7 +84,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
     <h3 id="t23-needs">{left ? `What ${first} needs next` : p.step === 'selling' ? `${first} has everything` : `Nothing left in ${stepWord(p.step)}`}</h3>
     {left > 0 && <ul className="t23-needs">{list.now.map(j => (STATE_LINK[j.key] && api?.path && d?.paths ? { ...j, ...stateLink(p, j) } : j)).map(i => (
       <li key={i.key} data-need={i.key}>
-        <span className="tp-grow"><b>{i.label}</b>{i.hint && <small>{i.hint}</small>}
+        <span className="tp-grow"><b>{i.label}</b>{i.hint && <small>{i.hint}</small>}{whyOpen(p, i.key, rules, false) && <small data-open-again>{whyOpen(p, i.key, rules, false)}</small>}
           {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">{i.linkWord}<ExternalLink size={11} aria-hidden="true" /></a>}</span>
         {(!i.auto || i.tick) && asking?.key !== i.key && !asked.includes(i.key) && !(result && ['exam_passed', 'exam_booked'].includes(i.key)) && <button type="button" className="fx-pillbtn" disabled={busy} onClick={() => tick(i)} aria-label={`${i.label}: done`}><Check size={14} aria-hidden="true" />{{ exam_booked: 'Booked', exam_passed: 'Passed' }[i.key] || 'Done'}</button>}
         {asking?.key === i.key && <DateAsk item={i} busy={busy} onCancel={() => setAsking(null)} onSave={async date => { if (await change({ done: i.key, date }, 'Saved')) setAsking(null) }} />}
@@ -95,7 +97,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
     </div>}
     {more === 'later' && <ul className="t23-small">{list.later.map(i => <li key={i.key}><span className="tp-grow">{i.label}</span><small>{stepWord(i.step)}</small></li>)}</ul>}
     {more === 'done' && <ul className="t23-small">{list.done.map(i => <li key={i.key}><Check size={13} aria-hidden="true" /><span className="tp-grow">{i.label}</span>
-      <small>{i.at ? `${firstOf(i.by)}, ${shortDate(i.at)}` : ''}</small>
+      <small data-known={i.key}>{known(i)}</small>
       {i.at && !i.auto && <button type="button" className="t23-undo" disabled={busy} onClick={() => change({ undo: i.key }, 'Put back on the list')} aria-label={`Undo ${i.label}`}><RotateCcw size={12} aria-hidden="true" /></button>}</li>)}</ul>}
   </section>)
   const their = part('their own page', () => (portal || (p?.agent_now && !!api?.portal)) && <TheirPortal key={`p${p.id}`} p={p} rules={rules} me={d.leaders?.find(l => l.id === d.me)?.name} api={api.portal} run={run} busy={busy} change={change} />)
@@ -113,7 +115,7 @@ export default function Person({ who, d, rules, asks, reload, from, busy, api, r
   return (
     <Drawer open={!!who} onClose={onClose} title={who.name} sub={sub} footer={foot}>
       <div className="t23-p t44-p" data-tracker-person={row?.id || ''} data-agent-drawer={a?.agent_id || ''} data-who={who.id}>
-        {part('what they wait for', () => p && <PersonTurns t={turns} id={p.id} />)}
+        {part('what they wait for', () => p && <PersonTurns t={turns} id={p.id} p={p} />)}
         {part('questions', () => p && asks && !who.guess && <PersonAsks t={asks} id={p.id} name={first} />)}
         {who.same.map(q => <SamePerson key={q.id} first={first} q={q} busy={busy} onAnswer={same => act.same(who, q, same)} />)}
         {p && who.guess && <CheckStep p={p} first={first} busy={busy} change={change} />}
@@ -281,6 +283,7 @@ export function Carriers({ p, rules }) {
   const waiting = waitingCarriers(p, rules)
   const done = p.carriers.filter(c => carrierState(c, rules) === 'done')
   const turned = p.carriers.filter(c => c.status === 'Rejected')
+  const slow = rules.eterna !== false && p.quiet !== true && waiting[0]?.days > rules.carrier_watch ? waiting[0] : null // P1301: a contract that doesn't move. (quiet: true = only in Eterna, not on the list)
   return (
     <section className="t23-sec" aria-labelledby="t23-car"><h3 id="t23-car">Carriers</h3>
       {p.eterna && <p className="t23-src" data-eterna-status>Eterna says {p.eterna.status}{p.eterna.at ? `, since ${shortDate(p.eterna.at)}` : ''}</p>}
@@ -288,7 +291,8 @@ export function Carriers({ p, rules }) {
         {waiting.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><small>{c.status}{c.days != null ? `, ${c.days} ${c.days === 1 ? 'day' : 'days'}` : ''}</small><Chip tone="warn">Waiting</Chip></li>)}
         {done.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span>{c.status !== 'Completed' && <small>{c.status}, counts</small>}<Chip tone="green">Done</Chip></li>)}
         {turned.map(c => <li key={c.name}><span className="tp-grow">{c.name}<From c={c} /></span><Chip tone="rose">Rejected</Chip></li>)}
-      </ul></section>
+      </ul>
+      {slow && <p className="t23-src" data-contract-call>{slow.name} hasn’t moved for {slow.days} days. {CONTRACT_CALL}</p>}</section>
   )
 }
 

@@ -1,6 +1,7 @@
 import { logWords } from './recruit1210.js'
 import { withCfg, withPrefs } from './athena1224.js'
 import { withPaths } from './path1234.js'
+import { withFixes } from './packet1301.js'
 import { portalApi, sendFile } from './recruitApi1246.js'
 import { withOwn } from './own1245.js'
 // P1120 — the Team tier, as plain logic (no React). The network only goes through the `db` handed in (the supabase
@@ -169,7 +170,7 @@ export const teamApi = db => ({
   tracker: {
     load: async () => {
       const d = await rpc(db, 'team_tracker')
-      return withOwn(withPaths({ ...d, people: (d?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) }))
+      return withOwn(withPaths({ ...withFixes(d), people: (withFixes(d)?.people || []).map(p => ({ ...p, states: p.states || null, log: (p.log || []).map(g => ({ ...g, text: g.kind === 'stage' || g.kind === 'invite' ? logWords({ ...g, note: g.text }) : g.text })).filter(g => g.text) })) }))
     },
     change: (id, c) => rpc(db, 'team_tracker_change', { p_id: id, p_change: Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'handler_name')) }),
     add: ({ name, phone, step }) => rpc(db, 'team_tracker_add', { p_name: name, p_phone: phone || null, p_step: step }),
@@ -190,7 +191,8 @@ export const teamApi = db => ({
     },
     // P1237: Eterna updates (migration 382, eterna-door). Admins only; doorAsk is a leader's answer to "Is that one of yours?"
     doorAsk: (id, person) => rpc(db, 'door_ask_answer', { p_ask: id, p_person: person }),
-    // P1289: everybody Eterna has (migration 416). One person's policies and numbers, Follow them / Take off the list, and the line leaders read once
+    uplineAnswer: (key, leader) => rpc(db, 'upline_answer', { p_key: key, p_leader: leader }), // P1301: who a name under Upline in Eterna is. null = nobody here
+    // P1289: everybody Eterna has (migration 416). One person's policies and numbers, Put on the list / Take off the list, and the line leaders read once
     eterna: { person: id => rpc(db, 'eterna_person', { p_id: id }), set: (id, what) => rpc(db, 'eterna_set', { p_id: id, p_what: what }), seen: () => rpc(db, 'eterna_line_seen') },
     door: {
       home: () => rpc(db, 'door_admin'),

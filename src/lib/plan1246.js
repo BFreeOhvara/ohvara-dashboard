@@ -209,7 +209,7 @@ export function todayWords(p, t, rules) {
   if (t.kind === 'held') return { title: n.key === 'contracts' ? 'Your contracts are on their way' : 'Your carriers are looking at it', line: n.waits }
   if (t.kind === 'done') return { title: 'You did all of it', line: `${lead} opens your agent portal next.` }
   const of = planRules(rules, p).days, past = ['course_exam', 'exam_booked'].includes(n?.key) && !p.dates?.exam_result && planDay(p) > of
-  return { title: n?.label, line: n?.does, late: past ? pastIt(of, lead) : null }
+  return { title: n?.label, line: [n?.why, n?.does].filter(Boolean).join(' '), late: past ? pastIt(of, lead) : null } // why (P1301): it's open again, and this says what Eterna shows
 }
 
 export { missingFor } from './path1234.js'

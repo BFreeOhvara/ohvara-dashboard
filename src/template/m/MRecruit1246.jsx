@@ -4,6 +4,7 @@ import { CHAPTERS, chaptersDone } from '../../lib/path1234.js'
 import { planRules } from '../../lib/plan1246.js'
 import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
 import { FormsNudge } from '../RecruitForms1239'
+import { MyLeft } from '../Packet1301'
 import { TABS, groupDone, groupWord, groupsOf, nextGroup, showCarriers, useRecruit } from '../recruitCtx1246.js'
 import { Lately, LeadBar } from '../Recruit1246'
 import { useTheme } from '../../hooks/useTheme'
@@ -37,7 +38,7 @@ const Card = ({ children, className = '' }) => <section className={`r46-card ${c
 function TodayPage() {
   const c = useRecruit(), { me, t, rules, run } = c, r = planRules(rules, me)
   const studying = !!me.dates.course_start && ['start', 'course', 'test'].includes(t.next?.stage)
-  return <><Top title="Today" sub={run > 1 ? `${run} days in a row` : c.where} /><Now /><FormsNudge />
+  return <><Top title="Today" sub={run > 1 ? `${run} days in a row` : c.where} /><Now /><FormsNudge /><MyLeft />
     {showCarriers(c) && <><H>Your carriers</H><Card><CarriersBox /></Card></>}
     <H side={t.view.step ? `${t.view.step.n} of ${t.view.step.of}` : 'All done'}>Your steps</H><Card><Line onPick={k => c.go('steps', k)} />{t.view.step && <p className="r46-here">You’re on <b>{t.view.step.label}</b></p>}</Card>
     <div className="r46-gap" /><Card><LeaderCard /></Card>

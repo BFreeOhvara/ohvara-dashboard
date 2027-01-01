@@ -1,9 +1,9 @@
 import { sampleEternaApi } from '../eternaSample1289.js'
 import { SAMPLE_TRACKER, putPerson, sampleTracker } from '../trackerSample1223.js'
 
-// Today's sample makes the buttons for people Eterna brought in (Follow them, Take off the list) only when the address already said eterna=on
+// Today's sample makes the buttons for people Eterna brought in (Put on the list, Take off the list) only when the address already said eterna=on
 // while the page loaded. look.js adds it a moment later, so both versions get the same buttons from here. Run once, by TemplateApp. Somebody
-// they follow also has a number of calls, so their panel doesn't say "undefined calls".
+// they put on it also has a number of calls, so their panel doesn't say "undefined calls".
 export function withTheirs() {
   const now = () => new Date().toISOString(), me = () => sampleTracker().leaders[0].name
   SAMPLE_TRACKER.eterna = sampleEternaApi({

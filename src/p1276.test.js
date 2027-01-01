@@ -3,7 +3,7 @@
 // early, and two payments. The database's own checks: supabase/tests/p1276_right_order.sql.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { CHECKLIST, STEPS, applyChange, checklist, courseOpen, examDay, isItemDone, statesOf, statusOf, stepIndex } from './lib/tracker1223.js'
 import { CHECKLIST as BOT } from '../ohvara-bot/src/tracker1223.js'
 import { LEADER_FORM, PATH, STAGES, bookEarly, courseTrouble, foldPath, forLeader, forState, licenseCost, liveSessions, messageReady, missingFor, needsOf, pathView, vtrRows } from './lib/path1234.js'
@@ -22,8 +22,9 @@ import { courseOf, dayOf } from './template/pathSample1234.js'
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8').replace(/\r/g, '')
 const name = st => US_STATES.find(s => s.code === st).name
 const SQL = read('../supabase/migrations/400_p1276_right_order.sql')
-// The database's list: [key, words, who, portal, tracker], in its order. P1300 wrote it out again, with whose step each one is.
-const ROWS = [...read('../supabase/migrations/419_p1300_start.sql').matchAll(/^ {4}\(\d+, '(\w+)', '([^']+)', (null|'\w+'), (null|\d+), (null|\d+), /gm)].map(m => ({ key: m[1], words: m[2], who: m[3].replace(/'/g, ''), portal: m[4] === 'null' ? 0 : +m[4], tracker: m[5] === 'null' ? 0 : +m[5] }))
+// The database's list: [key, words, who, portal, tracker], in its order: from the newest migration that wrote it out (P1300, then P1301 with Eterna's two).
+const NEWEST = readdirSync(new URL('../supabase/migrations', import.meta.url)).filter(f => /^\d+_.*\.sql$/.test(f)).sort().reverse().map(f => read(`../supabase/migrations/${f}`)).find((s, n) => s.includes('function public.team_steps_rows(') || n > 60)
+const ROWS = [...NEWEST.matchAll(/^ {4}\(\d+, '(\w+)', '([^']+)', (null|'\w+'), (null|\d+), (null|\d+), /gm)].map(m => ({ key: m[1], words: m[2], who: m[3].replace(/'/g, ''), portal: m[4] === 'null' ? 0 : +m[4], tracker: m[5] === 'null' ? 0 : +m[5] }))
 const all = v => v.stages.flatMap(s => s.items)
 const inOrder = (few, many) => { let at = -1; for (const k of few) { const n = many.indexOf(k); assert.ok(n > at, `${k} comes too early or too late: ${few.join(' ')}`); at = n } }
 const tkOf = i => i.tk || i.key
@@ -246,14 +247,15 @@ test('two payments, in plain words, with a price only where the state’s own pa
 test('Eterna stays in the background on what a recruit reads', () => {
   const p = forState({ ...R.day1 }), v = all(pathView(p)), named = v.filter(i => /Eterna/.test(`${i.label} ${i.does}`)).map(i => i.key)
   // the one line about who holds the contracts, signing them, the sign-in for Dialpad, and the form that opens orientation
-  assert.deepEqual(named, ['eterna', 'contracts', 'dialpad', 'upline']); assert.equal(v.find(i => i.key === 'eterna').label, 'We start your carrier contracts'); assert.equal(v.find(i => i.key === 'eterna').does, 'Eterna is the company that holds them.')
+  // P1301: and its own two steps, which are on Eterna's page and by email from there
+  assert.deepEqual(named, ['eterna', 'eterna_form', 'eterna_sign', 'contracts', 'dialpad', 'upline']); assert.equal(v.find(i => i.key === 'eterna').label, 'We start your carrier contracts'); assert.equal(v.find(i => i.key === 'eterna').does, 'Eterna is the company that holds them.')
   assert.equal(CHECKLIST.find(i => i.key === 'eterna').label, 'Onboard in Eterna', 'leaders keep the word')
 })
 
 test('somebody midway when it ships keeps every tick and never goes back', () => {
   // everything a portal could hold before today, step by step: the step they're on afterwards is never an earlier one, except for the new ones
   const old = ['info', 'new_email', 'course_start', 'course_exam', 'exam_booked', 'exam_passed', 'license', 'fingerprints_done', 'npn_issued', 'eo', 'aml', 'profile', 'groups', 'eterna', 'contracts', 'academy_exam', 'expectations', 'roleplay', 'crm', 'states', 'state_proof', 'orientation', 'mocks']
-  const stage = k => STAGES.findIndex(([s]) => s === PATH.find(i => tkOf(i) === k).stage), NEW = ['vtr', 'carrier_proof', 'upline', 'cleared', 'headshot']
+  const stage = k => STAGES.findIndex(([s]) => s === PATH.find(i => tkOf(i) === k).stage), NEW = ['eterna_form', 'eterna_sign', 'vtr', 'carrier_proof', 'upline', 'cleared', 'headshot']
   for (let n = 1; n <= old.length; n++) {
     const done = Object.fromEntries(old.slice(0, n).map(k => [k, { at: dayOf(-2) }])), was = old[n - 1]
     const p = person('TX', { step: n > 5 ? 'passed' : n > 4 ? 'exam' : 'studying', done, dates: { course_start: dayOf(-20), ...(done.exam_booked ? { exam_at: dayOf(-1) } : {}), ...(done.orientation ? { orientation_at: dayOf(1) } : {}) }, course: courseOf(Array(12).fill(5)), npn: done.npn_issued ? '1' : null })

@@ -9,6 +9,7 @@ import { carriersWord, findQuiet, quietLists, readEterna, sameInEterna, stageWor
 import { ap, liveOf } from '../../lib/team1120'
 import { licensingOf } from '../../lib/team1230'
 import { filterPeople, viewSteps } from '../../lib/team1244.js'
+import { readyOf, readyWord } from '../../lib/ready1301.js'
 import { stepWord, withRules } from '../../lib/tracker1223.js'
 import { Av, Dot, Tag } from './bits'
 import { Ringing } from './people'
@@ -16,7 +17,8 @@ import { WAY, wayOf } from './tones.js'
 import { Btn, Card, Stat } from './ui'
 
 // P1296 — everybody on the team: how many are at each part of the way (tap one for only them), then one list, who needs a leader first. Off track is on top without tapping anything, and a line opens that person (?person=, today's own page about them).
-// Whoever Eterna brought in and nobody follows yet is the last group (P1289); ?show=eterna is only them, and that's where the bell goes.
+// Whoever Eterna brought in and isn't on the list yet is the last group (P1289); ?show=eterna is only them, and that's where the bell goes.
+// P1301: a line also says what's left before that person's next door, or that they're ready (lib/ready1301.js).
 const GROUPS = [['off', 'Off track', 'red'], ['watch', 'Keep an eye on', 'gray'], ['none', 'Not tracked yet', 'gray'], ['on', 'On track', 'green'], ['lead', 'Team Leaders', 'blue']]
 const SHOW = [['all', 'Everyone'], ['new', 'Getting licensed'], ['lic', 'Licensed'], ['call', 'On a call now'], ['name', 'Needs a name']]
 const FIRST = 8, FEW = 5, CALM = { step: 'all', leader: 'all', way: null }
@@ -55,9 +57,9 @@ export default function Agents({ t, page, ll, listen, act }) {
           </section>)
       })}
       {theirs.length > 0 && (
-        <section className="nw-group" aria-label="From Eterna, not followed yet" data-team-group="eterna">
-          <h3 className="nw-kick"><Dot color="gray" />From Eterna, not followed yet<b>{theirs.length}</b></h3>
-          <p className="nw-quiet">They count on your team once you follow them. Their AP is what Eterna has.</p>
+        <section className="nw-group" aria-label="From Eterna, not on the list yet" data-team-group="eterna">
+          <h3 className="nw-kick"><Dot color="gray" />From Eterna, not on the list yet<b>{theirs.length}</b></h3>
+          <p className="nw-quiet">They count on your team once you put them on the list. Their AP is what Eterna has.</p>
           <ul className="nw-rows">{(few ? theirs.slice(0, FEW) : theirs).map(p => <Theirs key={p.id} p={p} e={e} phone={phone} onOpen={() => open(p)} />)}</ul>
           {few && <button type="button" className="nw-more nw-all-link" onClick={() => pickShow('eterna')} data-all-eterna>See all {theirs.length}</button>}
         </section>)}
@@ -71,14 +73,14 @@ function Person({ p, rules, listen, mark, gone, twin, onOpen }) {
   const step = p.leader ? (a?.you ? 'You' : null) : p.needsName ? 'Only a WhatsApp number' : r ? stepWord(r.step) : a ? 'Agent' : 'Sells in the team WhatsApp, no account yet'
   const tag = p.same.length || twin ? 'Same person?' : p.needsName ? 'Needs a name' : p.guess ? 'Check their step' : mark ? (mark === true ? 'Unconfirmed' : mark) : null, why = p.leader ? null : p.needsName ? 'Add a name to track them' : p.reason
   const course = x && (x.exam && /^(Passed|Retake|Not booked|No date)/.test(x.exam) === false && x.exam !== 'Not yet' ? `Exam ${x.exam}` : x.course != null && x.course < 100 ? `Course ${x.course}%` : null)
-  const color = { off: 'red', watch: 'gray' }[p.status], way = wayOf(p)
+  const color = { off: 'red', watch: 'gray' }[p.status], way = wayOf(p), door = r && !p.guess ? readyOf(r, rules) : null
   return (
     <li className="nw-row nw-person" data-person={p.id} data-status={p.status}>
       <button type="button" className="nw-cover tp-bare" onClick={onOpen} aria-label={`Open ${p.name}. ${step || ''}${why ? `. ${why}` : ''}`} />
       <Av name={p.name} color={color || (p.status === 'none' ? 'gray' : p.leader ? 'blue' : 'green')} />
       <span className="nw-row-t"><b>{p.name}{tag ? <Tag color="yellow">{tag}</Tag> : gone && <Tag>Gone from Eterna</Tag>}</b></span>
       <span className="nw-way"><i aria-hidden="true">{WAY.map((w, i) => <i key={w[0]} className={i <= way ? 'is-in' : ''} />)}</i><small>{step || (p.leader ? 'Team Leader' : '')}</small></span>
-      <span className={`nw-why is-${p.status}`}>{why && (color ? <Tag color={color}>{why}</Tag> : why)}</span>
+      <span className={`nw-why is-${p.status}`}>{why && (color ? <Tag color={color}>{why}</Tag> : !door && why)}{door && (door.ok ? <Tag color="green">{readyWord(door)}</Tag> : <small data-left={door.door}>{readyWord(door)}</small>)}</span>
       <span className="nw-rnow">{on ? (a.status === 'call' ? <Ringing word="on a call" /> : <span className={`nw-live is-${a.status}`}><i aria-hidden="true" />{liveOf(a.status).word}</span>) : course}
         {a?.call?.can_listen && (mine ? <Btn icon={Square} onClick={() => listen.stop()}>Stop</Btn> : <Btn icon={Ear} disabled={listen.busy} onClick={() => listen.start(a)} aria-label={`Listen to ${p.name}`}>Listen</Btn>)}</span>
       <span className="nw-num nw-ap">{p.view === 'lic' || p.ap > 0 ? ap(p.ap) : ''}</span>
@@ -100,7 +102,7 @@ function Way({ people, on, onPick }) {
   )
 }
 
-// Somebody Eterna has and nobody follows yet: the same line, without a status. Nobody judges them before a leader follows them.
+// Somebody Eterna has who isn't on the list yet: the same line, without a status. Nobody judges them before they're on it.
 function Theirs({ p, e, phone, onOpen }) {
   const w = standsOf(p), cars = carriersWord(p), s = subOf(e, p.id, 'month'), why = [w.word, w.small !== cars && w.small].filter(Boolean).join(' · ')
   return (

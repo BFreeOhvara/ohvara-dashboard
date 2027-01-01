@@ -63,7 +63,7 @@ export function SubmittedCard({ e, people, left, period, onPeriod, onOpen, phone
 // One person's number on their row, for the time picked on the card.
 export const SubCell = ({ s }) => <span className={`e89-cell${s.n ? '' : ' t44-none'}`}>{s.n ? <><b className="tp-money">{ap(s.ap)}</b><small>{policiesWord(s.n)}</small></> : '—'}</span>
 
-// Somebody who came in from Eterna: the same row as everybody's, without a status. Nobody judges them until a leader follows them.
+// Somebody who came in from Eterna: the same row as everybody's, without a status. Nobody judges them until they're on the list.
 export function QuietRow({ p, e, period, phone, onOpen }) {
   const subs = hasSubs(e), s = subOf(e, p.id, period), w = standsOf(p), cars = carriersWord(p), stage = `${stageWord(p)} · From Eterna`
   return (
@@ -91,7 +91,7 @@ export function QuietLists({ near, more, open, onToggle, e, period, phone, onOpe
   const list = l => { const s = full ? l : l.slice(0, first); return <><ul className="t30-rows t23-list30">{s.map(row)}</ul>{s.length < l.length && <button type="button" className="t30-all" onClick={() => setFull(true)}>Show all {l.length} people</button>}</> }
   return <div className="e89-at" ref={at} tabIndex={-1} role="group" aria-label="From Eterna" data-eterna-lists>
     {near.length > 0 && <div data-view-list="eterna" data-n={near.length}>
-      <h3 className="t30t-gh e89-gh">Also in Eterna<span className="tm-mono">{near.length}</span><small>Sold or moved a step in the last 60 days. They don’t count on the team until you follow them.</small></h3>{list(near)}</div>}
+      <h3 className="t30t-gh e89-gh">Also in Eterna<span className="tm-mono">{near.length}</span><small>Sold or moved a step in the last 60 days. They don’t count on the team until they’re on its list.</small></h3>{list(near)}</div>}
     {more.length > 0 && <div className="e89-more" data-view-list="more"><button type="button" className="t23-fold" aria-expanded={open} onClick={onToggle} data-more={more.length}>{more.length} more from Eterna<ChevronDown size={14} aria-hidden="true" /></button>{open && list(more)}</div>}
   </div>
 }
@@ -121,7 +121,7 @@ export function InEterna({ row, e, api, busy, onUndo }) {
   const [open, setOpen] = useState(false), n = hasSubs(e) ? subOf(e, row.id, 'all').n : 0, { d, err, load } = useEternaPerson(api, row.id, open, n)
   const gone = e.gone?.[row.id], facts = statesWord(row.program, row.states), fresh = (e.fresh || []).includes(row.id)
   return <>
-    {fresh && <p className="t23-src e89-fresh" data-followed>They came in from Eterna, and you follow them now. <button type="button" className="fx-pillbtn" disabled={busy} onClick={onUndo} data-follow-undo>Undo</button></p>}
+    {fresh && <p className="t23-src e89-fresh" data-followed>They came in from Eterna and are on the list now. <button type="button" className="fx-pillbtn" disabled={busy} onClick={onUndo} data-follow-undo>Undo</button></p>}
     {(n > 0 || gone) && <Submitted e={e} id={row.id} />}
     {(n > 0 || gone || facts.length > 0) && <section className="t23-sec e89-in" aria-label="In Eterna" data-in-eterna>
       {gone && <p className="t23-src" data-gone><Chip tone="mute">Gone from Eterna</Chip> Since {onDay(gone)}. Everything we had stays here.</p>}

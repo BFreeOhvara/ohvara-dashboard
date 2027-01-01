@@ -1,6 +1,6 @@
 // P1248: policies that need saving, and when an old policy is safe to cancel.
 import { nameFor } from '../lib.mjs'
-import { SHEET, Size, addClient, boss, dayOf, go, gone, inDays, kept, must, oldPolicy, phone, pick, read, sheet, sheetNow, shows, step, until, use } from './kit.mjs'
+import { SHEET, Size, addClient, boss, dayOf, go, gone, inDays, kept, must, oldPolicy, phone, pick, read, sheet, sheetNow, shows, small, step, until, use } from './kit.mjs'
 
 // ── policies that need saving ── they come from Eterna through a door, so the robot writes its own the way the door does.
 const row = id => `[data-saving-item="${id}"]`
@@ -193,7 +193,7 @@ const eternapeople = { area: 'team', does: 'as a leader, finds somebody who came
     })
     await step(page, 'followed them', async () => {
       await one.locator('[data-follow-them]').click(); await kept('that a leader follows them', row, r => r.out === null)
-      await shows(page, '[data-followed]', 'it never said that you follow them now')
+      await shows(page, '[data-followed]', 'it never said that they are on the list now')
     })
     await step(page, 'took that back', async () => {
       await page.locator('[data-follow-undo]').click(); await kept('that nobody follows them', row, r => r.out === 'eterna')
@@ -207,4 +207,16 @@ const eternapeople = { area: 'team', does: 'as a leader, finds somebody who came
   })
 } }
 
-export const jobs = { saving, savingpick, oldpolicy, oldpolicyours, eternapeople }
+// P1301: Eterna's name for who invited somebody isn't quite a leader's. One question on top of Agents, and whoever it is has them from then on.
+const whoinvited = { area: 'team', does: 'as a leader, says who invited somebody new in Eterna, and that\'s their leader from then on', async run(ctx, wide) {
+  const S = Size(wide).toLowerCase(), lead = await boss(ctx), name = nameFor(ctx.run, `newby${S}`), on = dayOf(new Date()), up = `${small(wide) ? 'Ro' : 'Rob'} ${lead.name.split(' ').pop()}`, ask = `[data-upline-ask="${up.toLowerCase()}"]`
+  const who = ctx.track('team_people', (await read(ctx.db.from('team_people').insert({ team_id: ctx.team, name, step: 'contracting', eterna: { status: 'Pending Agent Action', at: on, on }, eterna_kept: { onboarding: new Date().toISOString() }, eterna_more: { upline: up } }).select('id').single(), 'their row')).id)
+  await use(ctx, 'whoinvited', lead, { wide, allow: [{ rpc: ['upline_answer'] }], path: '/agent/team?tab=agents' }, page => step(page, 'said who invited somebody new in Eterna', async () => {
+    await shows(page, ask, 'it never asked who invited them'); must((await page.locator(ask).innerText()).includes(name), 'it doesn\'t say who it\'s about')
+    await page.locator(`${ask} [data-upline-pick="${lead.id}"]`).click()
+    await kept('that this leader has them now', () => read(ctx.db.from('team_people').select('handler').eq('id', who).single(), 'their row'), r => r.handler === lead.id)
+    await gone(page, ask, 'it still asks'); must(!(await read(ctx.db.from('notifications').select('id').ilike('title', `%${name}%`), 'alerts')).length, 'somebody got an alert about them')
+  }))
+} }
+
+export const jobs = { saving, savingpick, oldpolicy, oldpolicyours, eternapeople, whoinvited }

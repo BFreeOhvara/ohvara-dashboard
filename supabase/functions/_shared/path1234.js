@@ -2,8 +2,9 @@
 // Same person, same steps as the Tracker (lib/tracker1223.js): this file only says them in the recruit's words, adds the
 // course chapters (XCEL, 12 + the course exam) and works out the one next step, the countdown and who is stuck.
 // Sources: Nate's rules (win), then Quincy's flow. Every limit is a setting (PATH_RULES).
-import { CHECKLIST, OWN_CONTRACTS, checklist, daysSince, dayDate, examDay, failedExam, isItemDone, statesOf, stepIndex, toDate } from './tracker1223.js'
+import { CHECKLIST, NIPR, OWN_CONTRACTS, checklist, daysSince, dayDate, eternaSaysNo, examDay, failedExam, isItemDone, statesOf, stepIndex, toDate } from './tracker1223.js'
 import { anyReady, contractState, contractsSigned, inEterna } from './contracts1300.js'
+import { ORIENTATION, ORIENT_SIGN_UP, gotSureLC, lookingAt, whyOpen } from './packet1301.js'
 import { needsFor } from './need1300.js'
 import { US_STATES } from './usStates.js'
 import { STATES } from './states1234.js'
@@ -144,29 +145,32 @@ export function dayTime(v) {
 // settles, in the same order as there (CHECKLIST; src/p1276.test.js). daily, side and optional never hold up the step after them:
 // daily = goes on for weeks · side = a leader's form that has to be in before the end · optional = never asked for twice.
 // P1300: need = what the team fills in once (need1300.js) · eterna = only for a team that has Eterna (rules.eterna === false hides it).
+// P1301: also = a second page for the same step. Eterna’s form and the carrier contracts have no page of their own, so they say which email they come in.
 export const STAGES = [
   ['start', 'Get set'], ['course', 'The course'], ['test', 'The state test'], ['license', 'Your license'],
   ['join', 'Join the team'], ['train', 'Training'], ['calls', 'Taking calls'],
 ]
 export const PATH = [
   { key: 'info', stage: 'start', label: 'Your info', does: 'Fill it in once. We use it for the rest.', button: 'Add my info' },
-  { key: 'new_email', stage: 'start', label: 'A new email just for insurance', does: 'Something like your.name.vtr@gmail.com', button: 'Add my new email' },
+  { key: 'new_email', stage: 'start', label: 'A new email just for insurance', does: 'Something like your.name.vtr@gmail.com', button: 'Add my new email', also: [{ link: 'https://accounts.google.com/signup', word: 'Make one at Gmail' }] },
   { key: 'course_start', tk: 'course_start', stage: 'start', label: 'Start the course', does: 'It’s online, at XCEL.', button: 'I started the course', need: 'course_start' },
   { key: 'chapters', stage: 'course', label: '12 chapters', does: 'One a day. Today asks how each one went.' },
   { key: 'course_exam', stage: 'course', label: 'Course exam and certificate', does: 'Save the certificate. You can add it here.', button: 'I passed the course exam', up: 'Certificate' },
   { key: 'exam_booked', tk: 'exam_booked', stage: 'test', label: 'Book your state test', does: 'Book it by the end of week 2. That’s the team rule.', button: 'I booked my test', date: true, up: 'Test confirmation' },
   { key: 'fingerprints_booked', tk: 'fingerprints_booked', stage: 'test', label: 'Book fingerprints', does: 'The same day as your test, if you can.', button: 'I booked them', date: true, when: 'fingerprints' },
   { key: 'exam_passed', tk: 'exam_passed', stage: 'test', label: 'Pass the state test', does: 'What you paid covers only the test. Your license is a second payment, after you pass.' },
-  { key: 'license', tk: 'license', stage: 'license', label: 'Buy your state license', does: 'This is a second payment, to your state. Save the receipt and add it here.', button: 'I bought it', up: 'License receipt', link: 'https://nipr.com', linkWord: 'NIPR' },
+  { key: 'license', tk: 'license', stage: 'license', label: 'Buy your state license', does: 'This is a second payment, to your state. Save the receipt and add it here.', button: 'I bought it', up: 'License receipt', link: NIPR, linkWord: 'NIPR' },
   { key: 'fingerprints_done', tk: 'fingerprints_done', stage: 'license', label: 'Get your fingerprints done', does: 'Your license waits on these.', button: 'They’re done', when: 'fingerprints' },
   { key: 'npn_issued', tk: 'npn_issued', stage: 'license', label: 'Your license comes back', does: 'Usually up to 3 business days. Then you have an NPN, your agent number.', button: 'Add my NPN' },
-  { key: 'eo', stage: 'license', label: 'E&O insurance', does: 'Covers you if a client says you made a mistake.', button: 'I have it', up: 'E&O certificate', link: 'https://www.napa-benefits.org/errors-and-omissions-insurance#agent-life-and-health', linkWord: 'NAPA' },
-  { key: 'aml', stage: 'license', label: 'AML training', does: 'A short online class every agent takes.', button: 'I finished it', up: 'AML certificate', link: 'https://aml.surancebay.com/', linkWord: 'SuranceBay' },
+  { key: 'eo', stage: 'license', label: 'E&O insurance', does: 'Covers you if a client says you made a mistake. Pick newly licensed if you’ve had your license less than 2 years. Save the certificate, you need it for your contracts.', button: 'I have it', up: 'E&O certificate', link: 'https://www.napa-benefits.org/errors-and-omissions-insurance#agent-life-and-health', linkWord: 'NAPA' },
+  { key: 'aml', stage: 'license', label: 'AML training', does: 'A short online class every agent takes, about $15 at WebCE. Pick one made for insurance. Save the certificate, you need it for your contracts.', button: 'I finished it', up: 'AML certificate', link: 'https://www.webce.com/catalog/courses/aml-training/aml-training/aml-training', linkWord: 'WebCE' },
   { key: 'profile', stage: 'join', label: 'Finish your profile', does: 'Address, past carriers and when you can start.', button: 'Finish my profile' },
   { key: 'before', stage: 'join', label: 'Your last agency', does: 'So we know which carriers you already have.', button: 'Answer it', when: 'licensed' },
   { key: 'groups', stage: 'join', label: 'Join Discord and WhatsApp', does: 'Where the team talks every day.', button: 'I joined both', need: 'groups' },
   { key: 'eterna', tk: 'eterna', stage: 'join', label: 'We start your carrier contracts', does: 'Eterna is the company that holds them.', who: 'leader' },
-  { key: 'vtr', tk: 'vtr', stage: 'join', label: 'We register you with VTR', does: 'VTR is our bigger team.', who: 'leader', side: true, eterna: true },
+  { key: 'eterna_form', tk: 'eterna_form', stage: 'join', label: 'Fill in Eterna’s form', does: 'Eterna emails you a link. Look in spam too. Have these ready: driver’s license, a deposit form or voided check, your E&O and AML certificates. They go on Eterna’s page, never here.', button: 'I filled it in', eterna: true },
+  { key: 'eterna_sign', tk: 'eterna_sign', stage: 'join', label: 'Sign Eterna’s agreement', does: 'It comes by email from DocuSign, right after the form. Look in spam too. Only you can sign it.', button: 'I signed it', eterna: true },
+  { key: 'vtr', tk: 'vtr', stage: 'join', label: 'We register you with VTR', does: 'VTR is our bigger team. Their welcome email often lands in spam, so look there too.', who: 'leader', side: true, eterna: true },
   { key: 'contracts', stage: 'join', label: 'Sign your carrier contracts', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Your Social Security number and bank info go there, never here.', button: 'I signed them all' },
   { key: 'old_contracts', stage: 'join', label: 'End your old contracts', does: 'You have 30 days to end them and send the proof.', button: 'I ended them', when: 'past', link: 'https://signoff.eternaops.com/termination', linkWord: 'the form' },
   { key: 'lessons', tk: 'prework', stage: 'train', label: 'Do the Academy lessons', does: 'Online lessons. The expectations and the exam come right after them.', button: 'I finished them', link: 'https://academy.eternaops.com', linkWord: 'the Academy', eterna: true },
@@ -176,9 +180,9 @@ export const PATH = [
   { key: 'roleplay', tk: 'roleplay', stage: 'train', label: 'Daily live training and roleplay', does: 'With the agents taking calls now.', who: 'leader', daily: true, need: 'roleplay' },
   { key: 'dialpad', tk: 'crm', stage: 'train', label: 'Get Dialpad', does: 'Your phone line. Ask for it with your Eterna sign-in.', button: 'I have it', book: { link: 'https://portal.goeterna.com/home', word: 'Ask for Dialpad' }, eterna: true },
   { key: 'upline', tk: 'upline', stage: 'train', label: 'Your leader sends Eterna your form', does: 'It goes in the day you pass the Academy exam, and it opens orientation for you.', who: 'leader', eterna: true },
-  { key: 'orientation', tk: 'orientation', stage: 'train', label: 'New agent orientation', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', button: 'I’m signed up', date: true, session: 'orientation', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' }, eterna: true },
-  { key: 'states', stage: 'train', label: 'Get your states', does: 'More states means more people you can help.', button: 'I bought my states', picks: true, link: 'https://licensing.eternaops.com/', linkWord: 'Licensing' },
-  { key: 'state_proof', tk: 'state_proof', stage: 'train', label: 'Send your state proof', does: 'The receipt you got when you bought your states.', button: 'I sent it', up: 'NIPR receipt', picks: true, link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form', eterna: true },
+  { key: 'orientation', tk: 'orientation', stage: 'train', label: 'New agent orientation', does: ORIENT_SIGN_UP, button: 'I’m signed up', date: true, session: 'orientation', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' }, eterna: true },
+  { key: 'states', stage: 'train', label: 'Get your states', does: 'More states means more people you can help.', button: 'I bought my states', picks: true, link: NIPR, linkWord: 'NIPR' },
+  { key: 'state_proof', tk: 'state_proof', stage: 'train', label: 'Send your state proof', does: 'The official NIPR receipt, not a payment receipt like Klarna’s.', button: 'I sent it', up: 'NIPR receipt', picks: true, link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form', eterna: true },
   { key: 'mocks', tk: 'mocks', stage: 'train', label: 'Pass 8 practice calls', does: 'Practice until it feels easy.', who: 'leader', need: 'mocks' },
   { key: 'recordings', stage: 'train', label: '6 practice recordings', does: 'Record yourself doing each one. Audio is fine.', recs: true, eterna: true },
   { key: 'sign_off', or: 'signoff', stage: 'train', label: 'New Agent Sign Off', does: 'Add your 6 recordings to the form and pick one live session: Monday 9:30 AM or Friday 12 PM ET.', button: 'I’m signed up', date: true, session: 'signoff', book: { link: 'https://signoff.eternaops.com/orientation', word: 'Sign up' }, eterna: true, need: 'sign_off' },
@@ -197,7 +201,7 @@ export const RECORDINGS = [
 export const recsDone = p => RECORDINGS.filter(([k]) => p.done?.[`rec_${k}`]).length
 // at: weekday, hour, minute, New York time. on = hours it can still be picked after it starts: orientation runs Monday to Thursday,
 // and someone who signed up in time may only tell us on the Wednesday.
-const SESSIONS = { signoff: { at: [[1, 9, 30], [5, 12, 0]], on: 0 }, orientation: { at: [[1, 15, 0]], on: 75 } }
+const SESSIONS = { signoff: { at: [[1, 9, 30], [5, 12, 0]], on: 0 }, orientation: { at: [ORIENTATION.start], on: 75 } }
 const wall = (d, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(d).map(x => [x.type, x.value]))
 // The next few, as the recruit's own clock ("2026-12-28T08:30") with New York's time in the words. A leader picking one for them
 // gives the recruit's zone and name.
@@ -220,7 +224,8 @@ export function liveSessions(kind, now = new Date(), tz = Intl.DateTimeFormat().
 // Steps from an earlier Tracker step count as done, like on the Tracker: nobody already contracting sees the course.
 const LAST = { start: 'studying', course: 'studying', test: 'exam', license: 'npn', join: 'contracting', train: 'signoff', calls: 'signoff' }
 const ASK_ANYWAY = ['info', 'new_email', 'npn_issued', 'eo', 'aml', 'profile', 'groups'] // a later step doesn't prove these
-const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
+// P1301: and Eterna itself still waits for it = it isn't behind them, whatever step the list says.
+const settled = (p, i) => !ASK_ANYWAY.includes(i.key) && !eternaSaysNo(p, i.tk || i.key) && stepIndex(p.step) > stepIndex(i.key === 'fingerprints_booked' ? 'passed' : LAST[i.stage])
 export const hasNpn = p => !!(p.npn || p.info?.npn)
 // Licensed before they came, moved on by a leader, or ticked without it: nothing is on its way, we just don't have the number.
 // Their contracts need it.
@@ -249,7 +254,7 @@ function stateStep(p, i) {
   if (i.key === 'license') {
     const cost = licenseCost(p.st), wait = !!x.again && !p.done?.exam_passed && stepIndex(p.step) < stepIndex('passed')
     return { ...(x.first ? { label: 'Apply for your state license', button: 'I applied' } : null), ...(x.apply ? { link: x.apply.link, linkWord: x.apply.who } : null), ...(cost.src ? { src: cost.src } : null), ...(wait ? { closed: true } : null),
-      does: [x.first && `${name} wants this before your test.`, wait && `Wait until you pass. ${name} makes you pay again if you apply before that.`, x.applyIn && `Wait ${x.applyIn.wait} after you pass, so your result can reach the state.`, cost.does, 'Save the receipt and add it here.', x.report?.text].filter(Boolean).join(' ') }
+      does: [x.first && `${name} wants this before your test.`, wait && `Wait until you pass. ${name} makes you pay again if you apply before that.`, x.applyIn && `Wait ${x.applyIn.wait} after you pass, so your result can reach the state.`, cost.does, 'Have your Social Security number and a card ready. They go on that page, never here. Save the receipt and add it here.', x.report?.text].filter(Boolean).join(' ') }
   }
   if (i.key !== 'fingerprints_booked') return i.key === 'fingerprints_done' && x.fp?.need && x.fp.link && !x.fp.how ? { link: x.fp.link, linkWord: x.fp.who || 'booking' } : null
   if (x.fp?.need == null) return { label: 'Fingerprints, if you need them', does: 'Some states ask for them.', ask: `Ask ${lead} if ${name} needs them.`, skip: true }
@@ -258,33 +263,43 @@ function stateStep(p, i) {
 // P1300: a step that waits for somebody else right now, in the words their page says. It's skipped until then, so training goes on
 // while the carriers take their weeks. has = is that other step done?
 export function waitsOn(p, i, rules, has = k => !!isItemDone(p, PATH.find(x => x.key === k)?.tk || k)) {
-  if (i.key === 'contracts') return contractState(p, rules) === 'soon' ? 'Nothing to sign yet. Each carrier shows up here when it’s ready for you.' : ''
+  if (i.key === 'contracts') { const s = contractState(p, rules); return s === 'soon' ? 'Nothing to sign yet. Each carrier shows up here when it’s ready for you.' : s === 'hand' && rules?.eterna !== false ? lookingAt(p) : '' }
   if (i.key === 'carrier_proof') return anyReady(p, rules) ? '' : 'It opens when your first carrier says yes.'
   if (i.key === 'academy') return has('carrier_proof') || anyReady(p, rules) ? '' : 'The Academy asks for proof of a carrier contract first.'
   if (i.key === 'upline') return has('academy') ? '' : i.does
   return i.closed && i.key === 'orientation' ? i.does : ''
 }
 const NO_SSN = 'Your Social Security number and bank info go there, never here.'
+// P1301: what Eterna shows right now about its form, its agreement and the carriers they had before. lead = who can send something again.
+function eternaWords(p, i, lead) {
+  const st = p.packet?.st || '', n = p.packet?.outside
+  if (i.key === 'eterna_form') return /^Awaiting /.test(st) ? { does: `You started it. Eterna still waits for one part: ${st.slice(9).toLowerCase()}. Open the link in their email again and go through to the end. It goes on Eterna’s page, never here.` } : null
+  if (i.key === 'eterna_sign') return st === 'DocuSign Failed' ? { does: `DocuSign couldn’t send it. Ask ${lead} to send it again from Eterna.` } : st === 'DocuSign Generating' ? { does: 'Eterna is getting it ready. It comes by email from DocuSign, so look in spam too. Only you can sign it.' } : null
+  return i.key === 'old_contracts' && n ? { does: `Eterna shows ${n} ${n === 1 ? 'carrier' : 'carriers'} at your last agency. ${i.does}` } : null
+}
 export function pathItems(p, rules) {
   const licensed = p.path === 'licensed', lead = p.leader || 'your leader', eterna = rules?.eterna !== false
   const done = p.done || {}, st = statesOf(p, rules)
   const own = i => (i.key === 'contracts' ? contractsSigned(p, rules) : i.key === 'chapters' ? chaptersDone(p.course) === CHAPTERS : i.recs ? recsDone(p) === RECORDINGS.length || !!done.sign_off || !!isItemDone(p, 'signoff') : i.key === 'states' ? st.done
     : i.key === 'course_start' ? !!done.course_start : i.key === 'npn_issued' ? hasNpn(p) : [i.key, i.tk, i.or].some(k => k && isItemDone(p, k)))
   // What only this person can say about a step.
-  const words = i => (i.key === 'states' ? { label: `Get your first ${st.now} states`, does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`, from: st.from, ...(eterna ? null : { link: 'https://nipr.com', linkWord: 'NIPR' }) }
+  const words = i => (i.key === 'states' ? { label: `Get your first ${st.now} states`, does: `${st.now} to start, ${st.later} within 30 days. ${i.does}`, from: st.from, ...(eterna ? { also: [{ link: 'https://licensing.eternaops.com/', word: 'Pay for them over time' }] } : null) }
+    : i.key === 'aml' && (p.before?.had || p.past_carriers) ? { also: [{ link: 'https://aml.surancebay.com/', word: 'I already have a SureLC account' }] }
     : i.key === 'orientation' && !isItemDone(p, 'upline') ? { does: `${LEADER_FORM} ${i.does.replace('Sign up', 'Then sign up')}`, closed: true }
       : i.key === 'npn_issued' && licensed ? { label: 'Your license number and states', does: 'Your license number is called an NPN, and it’s on your license. We need it to start your contracts.', button: 'Add them', pair: true }
         : i.key === 'npn_issued' && askNpn(p) ? { label: 'Add your NPN', does: 'It’s your agent number, on your license. We need it to start your contracts.' }
           : i.key === 'contracts' ? inEterna(p) ? { list: true, button: null, does: `Each one comes by email${eterna ? ', from Eterna or SureLC' : ''}. Only you can sign it. ${NO_SSN}` } : eterna ? null : { does: `They come by email. Only you can sign them. ${NO_SSN}` }
             : i.key === 'eterna' && !eterna ? { own: true, does: `${lead} sets them up. Then they come to you by email.` }
               : i.key === 'old_contracts' && !eterna ? { link: null, linkWord: null }
+              : ['eterna_form', 'eterna_sign', 'old_contracts'].includes(i.key) ? eternaWords(p, i, lead)
                 : i.key === 'cleared' && p.way ? { does: 'It’s the last one before your first call.' }
                 : i.key === 'lessons' ? { does: `${i.does} It opens once your contracts are started. If it doesn’t let you in, ask ${lead}.` } : null)
   const mine = PATH.filter(i => !(licensed && ['course', 'test', 'license'].includes(i.stage) && !['npn_issued', 'eo', 'aml'].includes(i.key)) && !(licensed && i.key === 'course_start'))
-    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers : i.when === 'licensed' ? licensed : true) && (eterna || !i.eterna))
+    .filter(i => (i.when === 'fingerprints' ? p.fingerprints !== false : i.when === 'past' ? !!p.past_carriers || p.packet?.outside > 0 : i.when === 'licensed' ? licensed : true) && (eterna || !i.eterna))
     .map(i => {
       const mail = i.key === 'new_email' && insuranceMail(p.name || 'your name', eterna), need = i.need ? needsFor(i.need, rules) : null
-      const x = { ...i, ...(mail ? { does: `Something like ${mail}` } : null), ...words(i), ...stateStep(p, i), done: own(i) || settled(p, i) }
+      const x = { ...i, ...(mail ? { does: `Something like ${mail}` } : null), ...words(i), ...stateStep(p, i), done: own(i) || settled(p, i) }, why = x.done ? '' : whyOpen(p, i.tk || i.key, rules)
+      if (why) x.why = why // P1301: open again, and one plain line says so
       return need ? { ...x, does: [x.does, need.say].filter(Boolean).join(' '), links: need.links, asks: need.asks, later: need.later } : x
     })
   const has = k => { const i = mine.find(x => x.key === k); return !i || i.done }
@@ -380,7 +395,7 @@ export const oldContracts = b => !!b?.had && b.release !== 'yes' && (b.carriers 
 
 // Quincy's message for the VTR group, exactly as he wrote it.
 // Filled in from what we know; they read it over before it's pasted.
-export const groupMessage = p => completeMessage({ name: [p.info?.first, p.info?.last].filter(Boolean).join(' ') || p.name, states: p.states?.length ? p.states : [p.st].filter(Boolean), npn: p.npn || p.info?.npn || '', surelc: !!p.done?.contracts })
+export const groupMessage = p => completeMessage({ name: [p.info?.first, p.info?.last].filter(Boolean).join(' ') || p.name, states: p.states?.length ? p.states : [p.st].filter(Boolean), npn: p.npn || p.info?.npn || '', surelc: gotSureLC(p) })
 // It shows from the moment only the leader's own clearing is left.
 export const messageReady = (p, rules) => rules?.eterna !== false && missingFor(p, rules).every(m => m.key === 'cleared') // it's for the VTR group
 export function completeMessage({ name, states = [], npn, surelc }) {

@@ -14,7 +14,7 @@
 // P1300: pages → what goes out by itself right after somebody signed up: their page, and "Is this your insurance email?". The database asks for it in the same
 // moment (path_post), and sweep looks again every ten minutes. From that second email: mail_ok { t } → it's theirs. It never signs anybody in.
 // No texts. Nothing here removes anyone. Making someone an agent is $0, unless the leader pays for their team's Dialer and says yes to that price.
-import { LINK, MAILS, dueMail, mailFrom, mailKey, signDue, writer } from '../_shared/pathMails1234.js'
+import { FIX_LINE, LINK, MAILS, dueMail, fixDue, mailFrom, mailKey, signDue, writer } from '../_shared/pathMails1234.js'
 import { firstName, forState, missingFor } from '../_shared/path1234.js'
 
 const ALLOWED = [
@@ -34,9 +34,11 @@ export const homeLink = site => `${site.replace(/\/+$/, '')}/agent/overview` // 
 
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
 // Reads like a person wrote it: no banner, no button, one plain link on its own line, signed by the leader.
-export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null, page = null }) {
+export function mailFor(kind, me, rules, { to, token, stop, site, fn, leader = me.leader, reply = null, page = null, also = null }) {
   const [subject, words] = MAILS[kind](me, rules)
-  const lines = words.includes(LINK) || words.some(l => l.id) ? words : [...words, LINK] // P1245: { id, label } = an answer, its own link
+  const own = words.includes(LINK) || words.some(l => l.id) ? words : [...words, LINK] // P1245: { id, label } = an answer, its own link
+  // P1301: one line more, right before the link to their page. An email with only answers in it gets that link too.
+  const lines = !also ? own : own.includes(LINK) ? own.flatMap(l => (l === LINK ? [LINK, also] : [l])) : [...own, also, LINK]
   // P1300: somebody who came with a license gets the one about a contract too, so theirs can be stopped like a recruit's. "Is this your email?" may have gone to a stranger: no link to anybody's reminders.
   const mail = kind !== 'confirm' && (kind !== 'agent' || !!me.auto), link = page || (kind === 'confirm' ? mailLink : pageLink)(site, token), off = stopLink(site, stop), by = writer(leader)
   const to_ = l => `${link}.${l.id}`
@@ -65,7 +67,9 @@ export function whichMail(row, now) {
   const wall = new Date(at(now)); me.now = wall
   me.sign = me.flow ? signDue(me, sent, wall) : null // P1300: the contracts that wait for their signature
   const kind = dueMail(me, row.rules, { now: wall, hour: wall.getHours(), sent, own: row.own || null })
-  return kind && { kind, key: mailKey(kind, me), me }
+  // P1301: what Eterna wants fixed goes along with whatever is due today. Both are marked as sent.
+  const fix = kind && kind !== 'fix' ? fixDue(me, row.rules, sent) : null
+  return kind && { kind, key: [mailKey(kind, me), fix].filter(Boolean).join(' '), me, also: fix ? FIX_LINE : null }
 }
 
 export async function sweep(d, now = new Date()) {
@@ -79,7 +83,7 @@ export async function sweep(d, now = new Date()) {
       const page = m.me.agent ? homeLink(d.site) : null; let ok = false
       try {
         const token = page ? null : await d.admin('recruit_link_new', { p_person: row.person_id, p_how: 'mail', p_by: null })
-        ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, page, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id) }))
+        ok = await d.send(mailFor(m.kind, m.me, row.rules, { to: row.email, page, token, stop: row.stop, site: d.site, fn: d.fn, reply: await replyTo(d, row.person_id), also: m.also }))
       } catch (e) { d.log(`sweep: ${e?.raw || e?.message}`) }
       // one that didn't go, for whatever reason, doesn't count as sent: it's tried again
       if (ok) { n.sent++; if (m.kind === 'ask') await d.admin('team_own_told', { p_person: row.person_id, p_key: m.me.ask.key }) } else await d.admin('my_path_mail_back', { p_person: row.person_id, p_mail: m.key })

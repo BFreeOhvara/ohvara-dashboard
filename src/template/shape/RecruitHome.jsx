@@ -9,6 +9,7 @@ import { usePhone } from '../m/phone'
 import { paths } from '../paths'
 import { sampleMine, sayForms } from '../formsSample1239.js'
 import { FormsNudge } from '../RecruitForms1239'
+import { MyLeft } from '../Packet1301'
 import { Hello, Lately, LeadBar, OldLink } from '../Recruit1246'
 import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now, Step } from '../RecruitParts1246'
 import { Ctx, TABS, groupDone, groupWord, groupsOf, nextGroup, portalOf, showCarriers, stepsTitle, stuckOn, useRecruit, whoWord } from '../recruitCtx1246.js'
@@ -74,7 +75,7 @@ function Today() {
   return (
     <Page title="Today" n={me.name.split(' ')[0]} className="nw-r-today">
       <div className="nw-two"><div className="nw-stack"><Now />{n.length > 0 && <div className="nw-stats is-4 nw-r-n" aria-label="Where you are" style={{ '--n': n.length }}>{n.map(([color, k, v, small]) => <Stat key={k} color={color} title={k} fig={v} small={small} />)}</div>}<Card title={stepsTitle(t)} sub={t.view.step ? 'Tap any step to look' : 'All done'}><Line onPick={k => c.go('steps', k)} /></Card></div>
-        <div className="nw-side is-flat"><FormsNudge /><Card title="Your leader"><LeaderCard /></Card>{showCarriers(c) && <Card title="Your carriers"><CarriersBox /></Card>}{studying ? <Card title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}><Days /></Card> : <Card title="Done so far"><Lately /></Card>}</div></div>
+        <div className="nw-side is-flat"><FormsNudge /><MyLeft /><Card title="Your leader"><LeaderCard /></Card>{showCarriers(c) && <Card title="Your carriers"><CarriersBox /></Card>}{studying ? <Card title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}><Days /></Card> : <Card title="Done so far"><Lately /></Card>}</div></div>
     </Page>
   )
 }

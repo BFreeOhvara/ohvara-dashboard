@@ -47,7 +47,7 @@ export const TOOLS = [
 // Could this change come from these words? Only asked when a message names several people and says "he" or "she".
 // The word(s) a leader would use for each checklist item. If neither the message nor the chat just before it has one, the AI
 // ticked the wrong box ("got her license" is not "Upload state proof").
-const ITEM_SAID = { npn_applied: /npn|n p n/, npn_issued: /npn|n p n/, license: /li[cs]/, fingerprints_booked: /print|prnt|finger/, fingerprints_done: /print|prnt|finger/, eterna: /eterna|onboard/, vtr: /vtr|v t r/, state_proof: /proof|state/, prework: /pre ?-?work/, expectations: /expect/, carrier_proof: /proof|carrier/, academy_exam: /academy|exam|exm|test/, roleplay: /role/, upline: /upline|form|submission|inbound/, cleared: /clear|calls|phones/, crm: /crm|dial ?pad/, orientation: /orient/, mocks: /mock/, signoff: /sign/ }
+const ITEM_SAID = { npn_applied: /npn|n p n/, npn_issued: /npn|n p n/, license: /li[cs]/, fingerprints_booked: /print|prnt|finger/, fingerprints_done: /print|prnt|finger/, eterna: /eterna|onboard/, eterna_form: /form|eterna/, eterna_sign: /sign|agreement|eterna/, vtr: /vtr|v t r/, state_proof: /proof|state/, prework: /pre ?-?work/, expectations: /expect/, carrier_proof: /proof|carrier/, academy_exam: /academy|exam|exm|test/, roleplay: /role/, upline: /upline|form|submission|inbound/, cleared: /clear|calls|phones/, crm: /crm|dial ?pad/, orientation: /orient/, mocks: /mock/, signoff: /sign/ }
 const low = s => String(s || '').toLowerCase()
 // "hector is done with his" names no item at all, so the whole message counts for it.
 const wrongBox = (c, desk) => {

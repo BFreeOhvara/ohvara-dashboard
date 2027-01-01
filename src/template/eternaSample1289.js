@@ -18,8 +18,8 @@ function make(count) {
     const kind = i < 9 ? 'sells' : i < 13 ? 'onboards' : i < 24 ? 'sold' : i < 40 ? 'contracts' : i < 44 ? 'old' : i === 44 ? 'gone' : i === 45 ? 'invalid' : 'contracts'
     const days = kind === 'sells' ? spread(i, 2 + (i % 5), 2 + i * 3, 11) : kind === 'sold' ? spread(i, 1 + (i % 3), 70 + i, 24) : kind === 'gone' ? [140, 171] : []
     const done = kind === 'onboards' || kind === 'invalid' ? 0 : 6 + (i % 7), sent = kind === 'contracts' && i % 3 === 0 ? 2 : kind === 'onboards' ? 3 : 0
-    const status = kind === 'onboards' ? ['Awaiting Appointments', 'DocuSign Sent to Agent', 'Apps Submitted to Carriers', 'Awaiting Carrier Questions'][i - 9] : kind === 'invalid' ? 'Invalid' : kind === 'old' ? 'Pending Agent Action' : null
-    const pol = book(id, i + 1, days), at = status ? iso(kind === 'onboards' ? 6 + i : 120) : null
+    const status = kind === 'onboards' ? ['Needs Agent Correction', 'DocuSign Sent to Agent', 'Apps Submitted to Carriers', 'Awaiting Carrier Questions'][i - 9] : kind === 'invalid' ? 'Invalid' : kind === 'old' ? 'Pending Agent Action' : null
+    const pol = book(id, i + 1, days), at = status ? iso(kind === 'onboards' ? 27 + i : 120) : null // P1301: with a move in the last 30 days they'd be on the list by themselves
     return { id, name, npn: kind === 'onboards' && i % 2 ? null : `2009${String(1000 + i)}`, email: i % 4 === 1 ? null : `${name.toLowerCase().replace(' ', '.')}${i}@example.com`, step: days.length ? 'selling' : 'contracting', program: 'Spark', at, status,
       done, sent, part: i === 24 ? ['Mutual of Omaha'] : i === 25 ? ['Foresters'] : undefined, no: kind === 'contracts' && i % 4 === 2 ? 2 : 0, sold: pol.length ? pol[0].sold : null, gone: kind === 'gone' ? iso(1) : null, only: kind === 'onboards' || kind === 'invalid' || kind === 'old' || undefined, close: kind === 'sells' ? 9 + (i * 5) % 17 : null, m3: kind === 'sells' ? 70 + (i * 7) % 25 : null, pol,
       moved: kind === 'invalid' ? null : [pol[0]?.sold, at].filter(Boolean).sort().at(-1) || null, st: kind === 'onboards' ? null : STATES.slice(0, 5 + (i % 10)) }
@@ -44,7 +44,8 @@ const carsOf = p => { if (!p) return []; const l = CARS.filter(n => !p.part?.inc
 export const sampleEternaApi = ({ changed, join, out }) => ({
   async person(id) {
     await wait(); const s = get(), p = s.list.find(x => x.id === id)
-    return { id, quiet: !!p, carriers: carsOf(p), states: p?.st || null, program: p?.program || null, stats: statsOf(p), eterna: p?.status ? { status: p.status, at: p.at } : null,
+    return { id, quiet: !!p, carriers: carsOf(p), states: p?.st || null, program: p?.program || null, stats: statsOf(p), eterna: p?.status ? { status: p.status, at: p.at } : null, upline: p?.status ? 'Marcus Taylor' : null,
+      packet: p?.status ? { st: p.status, at: p.at, ...(p.status === 'Needs Agent Correction' ? { fix: 'Your E&O certificate has run out. Send the new one.', asked: p.at } : {}) } : null,
       calls: null, npn: p?.npn || null, email: p?.email || null, gone: p?.gone || null, since: new Date(Date.now() - 3 * 3600000).toISOString(), policies: p?.pol || s.team[id] || [], log: p ? [{ at: new Date(Date.now() - 3 * 3600000).toISOString(), by: null, text: 'Came in from Eterna' }] : null }
   },
   async set(id, what) {

@@ -21,7 +21,7 @@ html[data-look='new'] .nw .nw-filter .nw-b.is-on { background: var(--nl-quiet-ho
 .nw-way { min-width: 0; } .nw-way > i { display: flex; gap: 4px; margin-bottom: 6px; } .nw-way > i > i { flex: 1; height: 6px; border-radius: 4px; background: var(--nl-soft-2); } .nw-way > i > .is-in { background: var(--nl-acc); }
 .nw-way small { display: block; font-size: 13.5px; line-height: 18px; color: var(--nl-ink-2); }
 .nw-why { min-width: 0; font-size: 13.5px; line-height: 18px; color: var(--nl-ink-2); }
-.nw-app .nw-why { color: var(--nl-ink); }
+.nw-app .nw-why { color: var(--nl-ink); } .nw-person .nw-why > small { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--nl-ink-2); } .nw-person .nw-why > small:first-child { margin-top: 0; }
 .nw-rnow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; font-size: 13px; color: var(--nl-ink-2); }
 html[data-look='new'] .nw .nw-rnow .nw-b { height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; }
 .nw-person > .nw-cover ~ .nw-rnow button { pointer-events: auto; }

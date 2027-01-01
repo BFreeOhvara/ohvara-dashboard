@@ -10,6 +10,7 @@ import { eternaForm, firstName, forLeader, listItem, messageReady, pathView, vtr
 import { wayOf } from '../lib/way1300.js'
 import { missingFor, notInYet, planRules, quietDays } from '../lib/plan1246.js'
 import { BeforeCard, NewFile } from './RecruitParts1246'
+import { WhatsLeft } from './Packet1301'
 import { paths } from './paths'
 import './recruit1246.css'
 
@@ -53,6 +54,7 @@ export function TheirPortal({ p: row, rules, me, api, run, busy, change }) {
       <h3 id="l46-h">{f}’s portal</h3>
       <div><ol className="l46-line" aria-hidden="true">{view.stages.map(s => <li key={s.key} className={`is-${s.state}`} />)}</ol>
         <p className="l46-word" data-same-step>{view.step ? `Step ${view.step.n} of ${view.step.of} · ${view.step.label}` : 'All 7 steps done'} <small>{view.next ? `Next: ${view.next.who === 'leader' ? mineName(listItem(view.next) || view.next, f) : view.next.label}` : ''}</small></p></div>
+      <WhatsLeft p={p} rules={rules} />
       {unopened && <div className="l46-card is-quiet" data-unopened><b>{f} hasn’t opened their portal yet</b><p>{l.mailed === false ? unsent : `Emailed to ${l.email} ${dayDate(l.sent_at)}. Email it again, or ask them to look in Promotions and spam.`}</p>{tel && <div className="l46-acts"><a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a></div>}</div>}
       {isQuiet && <div className="l46-card is-quiet" data-quiet={quiet}><b>{f} hasn’t checked in for {many(quiet, 'day')}</b><p>{l?.reminders === false ? `${f} turned emails off, so call or text.` : `We email ${f} at 7 PM on a day with no check-in.`}</p><div className="l46-acts"><button type="button" className="tp-primary fx-accent" disabled={busy} onClick={nudge} data-nudge><BellRing size={16} aria-hidden="true" />Nudge</button>{tel && <a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a>}</div></div>}
       {!l ? (email == null && (row.guess || !['none', 'unsent'].includes(p.own?.how)) && <button type="button" className="tp-primary fx-accent is-wide" disabled={busy} onClick={() => ask('email')} data-send><Mail size={17} aria-hidden="true" />Send {f}’s portal</button>)
@@ -99,6 +101,7 @@ export function TheirWay({ p: row, rules, me, api, run, busy, change }) {
     <h3 id="l46-w">{f}’s way to the first sale</h3>
     <div><ol className="l46-line is-5" aria-hidden="true">{w.steps.map(s => <li key={s.key} className={`is-${s.state}`} />)}</ol>
       <p className="l46-word" data-same-step>Step {w.steps.indexOf(now) + 1} of {w.of} · {now.label} {then && <small>Next: {then}</small>}</p></div>
+    <WhatsLeft p={p} rules={rules} />
     <NoPass p={p} f={f} api={api} run={run} busy={busy} />
     {unopened && <div className="l46-card is-quiet" data-unopened><b>{f} hasn’t been in yet</b><p>Their steps are on their Overview. They sign in at portal.ohvara.com{p.path_link?.email ? ` with ${p.path_link.email}` : ''}.</p>{tel && <div className="l46-acts"><a className="r46-soft" href={`tel:${tel}`}><Phone size={15} aria-hidden="true" />Call</a></div>}</div>}
     {missing.length > 0 && <Left p={p} f={f} me={me} rules={rules} mine={mine} missing={missing} busy={busy} change={change} way />}

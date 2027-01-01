@@ -2,9 +2,10 @@
 // The rule: nobody is asked something a system, a file or the person themselves can tell us. Order: automatic (site, deal bot,
 // Eterna, XCEL), then the person's own tap or file, then a leader, only by choice.
 // Pure: no React, no network, no AI. supabase/functions/_shared/own1245.js is a copy (npm run sync:athena; a test checks it).
-import { CHECKLIST, carrierNeeds, carriersMet, daysSince, dayDate, examDay, failedExam, isItemDone, shortDate, statesOf, stepIndex, withRules } from './tracker1223.js'
+import { CHECKLIST, carrierNeeds, carriersMet, daysSince, dayDate, eternaSays, examDay, failedExam, isItemDone, shortDate, statesOf, stepIndex, withRules } from './tracker1223.js'
 import { pathView, waitsOn, withPaths } from './path1234.js'
 import { contractState, contractsSigned, toSign } from './contracts1300.js'
+import { ORIENT_SIGN_UP, lookingAt, withFixes } from './packet1301.js'
 import { turnLines, waitingList, waitingWords } from './turns1300.js'
 import { addDays, clock, firstOf, inZone, localParts, quietNow, withCfg, withPrefs } from './athena1224.js'
 import { named } from './athenaWho1224.js'
@@ -64,16 +65,19 @@ const isDone = (p, k) => !!p.done?.[k]
 // The steps a licensed person does themselves. The same order as the leader's list and the recruit's portal (CHECKLIST), and
 // each from the same step on: src/p1276.test.js fails when they disagree. key = what is saved as done. when = not before that.
 // P1300: eterna = only for a team that has Eterna. What waits for a carrier is passed over, like on the portal (waitsOn).
+// P1301: Eterna’s form and its agreement aren't asked about: Eterna itself says it (HOMES). While it's their turn there or Eterna looks at it, nobody
+// gets a question in its place either, so this sends nobody anything new.
+const atEterna = (p, r) => r.eterna !== false && contractState(p, r) === 'hand' && !p.done?.contracts && (eternaSays(p, 'eterna_sign') === false || !!lookingAt(p))
 const ACADEMY = { link: 'https://academy.eternaops.com', linkWord: 'the Academy' }
 export const LICENSED = [
-  { key: 'contracts', from: 'contracting', text: 'Sign your carrier contracts', ask: 'Did you sign your carrier contracts?', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Check your spam folder too.', yes: 'I signed them all', met: (p, r) => contractsSigned(p, r), wait: (p, r) => contractState(p, r) === 'soon' },
+  { key: 'contracts', from: 'contracting', text: 'Sign your carrier contracts', ask: 'Did you sign your carrier contracts?', does: 'They come by email, from Eterna and SureLC. Only you can sign them. Check your spam folder too.', yes: 'I signed them all', met: (p, r) => contractsSigned(p, r), wait: (p, r) => contractState(p, r) === 'soon' || atEterna(p, r) },
   { key: 'prework', from: 'academy', text: 'Do the Academy lessons', ask: 'Did you finish the Academy lessons?', does: 'Eterna’s online lessons. The expectations and the exam come right after them.', yes: 'I finished them', eterna: true, ...ACADEMY },
   { key: 'expectations', from: 'academy', text: 'Sign the expectations', ask: 'Did you sign the expectations?', does: 'What we expect, and what you can expect from us. It’s in the Academy, after the lessons.', yes: 'I signed it', eterna: true, ...ACADEMY },
   { key: 'carrier_proof', from: 'academy', text: 'Show proof of your carrier contracts', ask: 'Did you upload proof of your carrier contracts?', does: 'Upload it in the Academy. It asks for this before the exam.', yes: 'I sent it', eterna: true, wait: (p, r) => !!waitsOn(p, { key: 'carrier_proof' }, r), ...ACADEMY },
   { key: 'academy_exam', from: 'academy', text: 'Pass the Academy exam', ask: 'Did you pass the Academy exam?', does: 'It comes after every lesson. You need 80% or better.', yes: 'I passed', file: 'Academy certificate', eterna: true, wait: (p, r) => !!waitsOn(p, { key: 'academy' }, r), ...ACADEMY },
   { key: 'crm', from: 'signoff', text: 'Get Dialpad', ask: 'Do you have Dialpad?', does: 'Your phone line. Ask for it with your Eterna sign-in.', yes: 'I have it', eterna: true, link: 'https://portal.goeterna.com/home', linkWord: 'Eterna' },
-  { key: 'orientation', from: 'signoff', when: p => !!isItemDone(p, 'upline'), text: 'Sign up for orientation', ask: 'Did you sign up for orientation?', does: 'Sign up by 9 AM Eastern Monday. Come all four days, Monday to Thursday, 3 to 6 PM Eastern.', date: 'orientation', eterna: true, link: 'https://signoff.eternaops.com/orientation', linkWord: 'the sign-up form' },
-  { key: 'states', from: 'signoff', text: 'Get your states', ask: 'Did you buy your states?', does: r => `${r.states_now} to start, ${r.states_later} within 30 days. More states means more people you can help.`, yes: 'I bought them', link: 'https://licensing.eternaops.com/', linkWord: 'Licensing', met: (p, r) => statesOf(p, r).done },
+  { key: 'orientation', from: 'signoff', when: p => !!isItemDone(p, 'upline'), text: 'Sign up for orientation', ask: 'Did you sign up for orientation?', does: ORIENT_SIGN_UP, date: 'orientation', eterna: true, link: 'https://signoff.eternaops.com/orientation', linkWord: 'the sign-up form' },
+  { key: 'states', from: 'signoff', text: 'Get your states', ask: 'Did you buy your states?', does: r => `${r.states_now} to start, ${r.states_later} within 30 days. More states means more people you can help.`, yes: 'I bought them', link: 'https://nipr.com/licensing-center/apply-for-a-license', linkWord: 'NIPR', met: (p, r) => statesOf(p, r).done },
   { key: 'state_proof', from: 'signoff', text: 'Send your state receipt', ask: 'Did you send your state receipt?', does: 'Add the NIPR receipt here, and send it on the form.', yes: 'I sent it', file: 'NIPR receipt', eterna: true, link: 'https://signoff.eternaops.com/stateproof', linkWord: 'the form' },
 ]
 // The one thing next for somebody licensed, or null: done, or it's the leader's or Eterna's turn. What belongs to a step they
@@ -92,7 +96,7 @@ export function nextStepOf(p, rules) {
 // ask: it’s their leader’s or a carrier’s turn, or a contract waits for their signature (that’s on top of their page, with an email of its own).
 function flowStep(p, r, now) {
   const next = toSign(p, now).length ? null : pathView({ ...p, leader: null }, r).next; if (!next || next.waits || next.who === 'leader') return null
-  const k = next.tk || next.key; return LICENSED.find(x => x.key === k) || { key: k, label: next.label }
+  const k = next.tk || next.key; return ['eterna_form', 'eterna_sign'].includes(k) ? null : LICENSED.find(x => x.key === k) || { key: k, label: next.label }
 }
 // ── One reminder about states (P1276): 10 to start, 15 within 30 days ──
 // Two weeks after they said they have the first ten. Asked once, never nudged, and no answer never counts as gone quiet.
@@ -155,7 +159,7 @@ function asksIn(p, rules, cfg, now, tz) {
   // to Eterna's word, never in its place. Somebody who signed up since then (p.flow) has it on top of their page and gets one email about all of them.
   if (stepIndex(p.step) >= stepIndex('contracting') && !p.flow) for (const x of p.carriers || []) if (x.status === 'Sent to Producer' && since(x.at) >= 2 && !x.signed) add(4, `carriers:${x.name}:${x.at}`, `Did you sign your ${x.name} contract?`, `the ${x.name} contract`, { carrier: { name: x.name, status: x.status } }, [say('yes', 'I signed it', [{ carrier: { name: x.name, signed: true } }]), later('Not yet', 2), stuck])
   // Nothing else, and nobody has said a word in a week: their next step, once a week.
-  if (!out.length) {
+  if (!out.length && (p.flow || !atEterna(p, r))) {
     const flow = p.flow && stepIndex(p.step) >= stepIndex('contracting')
     const seen = since(on(p.confirmed_at || p.step_at)); const i = flow ? flowStep(p, r, now) : nextStepOf(p, r)
     if ((i || !flow) && seen != null && seen >= Math.min(c.stale, i ? 3 : c.stale) && !p.checkins?.length) {
@@ -315,7 +319,7 @@ export function saysOf(p, rules) {
 export const withOwn = d => (d?.own ? { ...d, people: (d.people || []).map(p => ({ ...p, own: d.own.people?.[p.id] || { how: 'none' } })) } : d)
 // The same for the server (Athena): each person with their own portal's steps on (P1276: so she and the page say the same), what
 // they were asked and whether they've gone quiet.
-export const trackerOwn = (t0, now = new Date()) => { const t = withPaths(t0); return t?.own ? { ...t, people: withOwn(t).people.map(p => ({ ...p, quiet: quietOf(p, p.own, t.rules, now) })) } : t }
+export const trackerOwn = (t0, now = new Date()) => { const t = withFixes(withPaths(t0)); return t?.own ? { ...t, people: withOwn(t).people.map(p => ({ ...p, quiet: quietOf(p, p.own, t.rules, now) })) } : t }
 export function ownRows(rows, own, rules, now = new Date()) {
   if (!own) return rows
   return rows.map(p => {
@@ -335,7 +339,7 @@ export function withTurns(t, home) {
   const by = new Map(turnLines(home?.rows, t?.rules).map(l => [l.person_id, l]))
   return by.size ? { ...t, people: t.people.map(p => (by.has(p.id) ? { ...p, waits: by.get(p.id) } : p)) } : t
 }
-export const waitWord = (p, now = new Date()) => (p.waits ? `WAITS FOR ${p.waits.who || 'A LEADER'}: ${p.waits.all.map(x => `${x.text} (since ${sinceDay(x.since, now)})`).join('; ')}` : null)
+export const waitWord = (p, now = new Date()) => (p.waits ? `WAITS FOR ${p.waits.who || 'A LEADER'}: ${p.waits.all.map(x => `${x.text}${x.says ? `: “${String(x.says).replace(/\s+/g, ' ')}”` : ''} (since ${sinceDay(x.since, now)})`).join('; ')}` : null)
 
 // ── What the person's own card shows ───────────────────────────────────────────────────────────────────────────────
 // m = my_next_step(): { on, me: the person, ask, rules, last }. → { kind: 'ask' | 'step', ... } or null (nothing to do: no card).

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CheckCheck, ChevronLeft, History, Megaphone } from 'lucide-react'
 import { BellIcon } from '../../components/notifications/DeskBell'
 import { EternaAsk } from '../Eterna1237'
+import { UplineAsk } from '../Packet1301'
 import { Drawer } from '../kit'
 import { useBellAsks } from '../useBellAsks1233'
 import { Btn } from './ui'
@@ -11,7 +12,7 @@ import { Btn } from './ui'
 // agency's news to read right here, and Activity at the end of it instead of a tab of its own.
 const DAYS = [['today', 'Today'], ['yesterday', 'Yesterday'], ['earlier', 'Earlier']]
 export default function Bell({ open, onClose, rings, names }) {
-  const asks = useBellAsks(onClose), waits = (asks?.count || 0) + names.asks.length, go = useNavigate(), [news, setNews] = useState(null), { items: own, unread, markRead } = rings
+  const asks = useBellAsks(onClose), waits = (asks?.count || 0) + names.asks.length + names.uplines.length, go = useNavigate(), [news, setNews] = useState(null), { items: own, unread, markRead } = rings
   const items = asks?.rows.length ? [...own, ...asks.rows].sort((a, b) => new Date(b.at) - new Date(a.at)) : own
   const shut = () => { onClose(); setNews(null) }
   const pick = it => { if (it.unread) markRead([it.id]); if (it.news) { setNews(it); return } if (it.to) { shut(); go(it.to) } }
@@ -23,7 +24,7 @@ export default function Bell({ open, onClose, rings, names }) {
   return (
     <Drawer open={open} onClose={shut} title="Notifications" sub={[waits > 0 && `${waits} ${waits === 1 ? 'needs' : 'need'} an answer`, unread && `${unread} new`].filter(Boolean).join(' · ') || 'You’re all caught up'}
       footer={<Btn icon={CheckCheck} onClick={() => markRead(null)} disabled={!unread} data-read-all>Mark all read</Btn>}>
-      <EternaAsk asks={names.asks} busy={names.busy} onAnswer={names.answer} />
+      <EternaAsk asks={names.asks} busy={names.busy} onAnswer={names.answer} /><UplineAsk asks={names.uplines} busy={names.busy} onAnswer={names.pick} />
       {asks?.top}
       {DAYS.map(([key, label]) => {
         const rows = items.filter(i => i.group === key)

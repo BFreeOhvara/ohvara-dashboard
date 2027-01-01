@@ -37,6 +37,24 @@ const TIER = 'commissiontier'
 const SSN = /(^|[^\d-])\d{3}[- ]\d{2}[- ]\d{4}(?![\d-])/
 const LONG = /(?:\d[ -]?){13,}/   // a card or bank number
 export const leaks = v => SSN.test(v) || LONG.test(v)
+// ── P1301: "Fix", what Eterna wants changed (only with Needs Agent Correction) ──
+// Eterna's own words, for that one person and their leaders. Raven's call: one with a phone number, an email, an address or a long number in it is left
+// out, and the rest of the run is kept. In every other cell that refuses the whole run.
+export const FIX = 'Needs Agent Correction'
+const MAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i, PHONE = /(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}/, NUMBER = /\d(?:[ .-]?\d){4,}/
+const STREET = /\b\d{1,6}\s+(?:[\p{L}.'’]+\s+){1,4}(?:st|street|ave|avenue|rd|road|dr|drive|ln|lane|blvd|boulevard|ct|court|way|pl|place|cir|circle|hwy|highway|pkwy|parkway|ter|terrace)\b|\bp\.?\s?o\.?\s+box\b/iu
+const HELLO = /^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))(?:\s+[\p{L}'’.]+){0,3}\s*[,!:;]+\s*/iu, BYE = /([.!?])\s+(?:thank you|thanks|best regards|kind regards|regards|sincerely)\b[^.!?]{0,40}[.!]?$/i
+// → the words, '' when there's nothing in it, or null when it has to stay out.
+export function fixIn(v, name = '') {
+  const s = text(v)
+  if (!s || /^[-–—]+$/.test(s)) return ''
+  if (leaks(s) || MAIL.test(s) || PHONE.test(s) || NUMBER.test(s) || STREET.test(s)) return null
+  const call = String(name).trim().split(/\s+/)[0].toLowerCase(), own = w => (call && w.toLowerCase().startsWith(call) && /^\s*[,!:]/.test(w.slice(call.length)) ? w.slice(call.length).replace(/^\s*[,!:]\s*/, '') : w)   // "Dana, your check is blurry"
+  const t = own(s.replace(/https?:\/\/\S+|\bwww\.\S+/gi, '(link)').replace(HELLO, '')).replace(BYE, '$1').trim()
+  if (!/\p{L}{2}/u.test(t)) return ''
+  const cut = t.length > 600 ? `${t.slice(0, 600).replace(/\s+\S*$/, '')}…` : t
+  return cut[0].toUpperCase() + cut.slice(1)
+}
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 export function dayOf(v, today) {
@@ -77,15 +95,18 @@ const READ = {
       else cars.push({ name, status, at: dayOf(r[`${k}date`], day) || dayOf(cell, day) })
     }
     const states = statesIn(first(r, ['licensedstatesdetail', 'licensedstates', 'states']))
-    const program = first(r, ['programtype', 'program'])
-    return { cars, states: states.length ? states : null, program: /^[\p{L}\d &'.+-]{2,40}$/u.test(program) ? program : null, odd }
+    const program = first(r, ['programtype', 'program']), away = first(r, ['outsidecarriers', 'outsidecarrier'])
+    const outside = /^(none|no)$/i.test(away) ? 0 : /^\D*\d{1,2}\D*$/.test(away) ? number(away, 0, 60) : null   // P1301: how many they still have with their last agency. 0 = none left
+    return { cars, ...(outside != null ? { outside: Math.round(outside) } : {}), states: states.length ? states : null, program: /^[\p{L}\d &'.+-]{2,40}$/u.test(program) ? program : null, odd }
   },
-  onboarding(r, day) {
+  onboarding(r, day, name) {
     const cell = first(r, ['status']), status = wordIn(cell, ONBOARD_WORDS)
     let at = dayOf(r.lastupdated, day)
     const n = number(r.daysinstatus, 0, 2000)
     if (n != null) at = new Date(Date.parse(`${day}T12:00:00Z`) - Math.floor(n) * 86400000).toISOString().slice(0, 10)   // the day this status began, not the last edit
-    return { onb: status ? { status, at } : null, odd: cell && !status ? ['Status'] : [] }
+    // P1301: who invited them, and what Eterna wants fixed. noFix = a note came and had to stay out.
+    const upline = nameOf(first(r, ['upline', 'uplinename'])), fix = status === FIX && r.fix != null ? fixIn(r.fix, name) : ''
+    return { onb: status ? { status, at } : null, ...(upline ? { upline } : {}), ...(fix ? { fix } : fix === null ? { noFix: true } : {}), odd: cell && !status ? ['Status'] : [] }
   },
   calls(r) {
     const c = { calls: number(first(r, CALL.calls), 0, 20000), close: number(first(r, CALL.close), 0, 100), ap_call: number(first(r, CALL.ap_call), 0, 100000), hours: number(first(r, CALL.hours), 0, 168), subs: number(first(r, CALL.subs), 0, 5000), m3: number(first(r, CALL.m3), 0, 100), d30: number(first(r, CALL.d30), 0, 100), rcb: number(first(r, CALL.rcb), 0, 100) }
@@ -122,6 +143,7 @@ export function readDrop(b, day) {
       if (NEVER.test(k)) return no(`Refused, nothing was kept: “${text(h).slice(0, 40).replace(/[^\p{L}\d %/#-]/gu, '')}” is private. Never send that column.`, 422)
       if (type === 'contracting' && k === TIER) { o[TIER] = levelOf(v); continue }
       if (type === 'contracting' && k === 'you') { if (v === true || /^(y|yes|true|1)$/i.test(text(v))) o.you = true; continue }
+      if (type === 'onboarding' && k === 'fix') { o.fix = v; continue }   // P1301: its own checks, one row at a time (fixIn)
       if (SKIP.test(k)) { left.add(k); continue }
       if (leaks(text(v))) return no('Refused, nothing was kept: a cell looks like a Social Security, card or bank number.', 422)
       heads.add(k); o[k] = v
@@ -134,7 +156,7 @@ export function readDrop(b, day) {
   for (const r of rows0) {
     const cell = first(r, NAME), name = nameOf(cell)
     if (!name) { bad++; continue }
-    const { odd: o, ...x } = READ[type](r, day)
+    const { odd: o, ...x } = READ[type](r, day, name)
     for (const k of o) odd[k] = (odd[k] || 0) + 1
     const email = first(r, ['email', 'emailaddress']).toLowerCase(), phone = digits(first(r, ['phone', 'phonenumber', 'cell'])).slice(-10)
     rows.push({ name, npn: npnOf(first(r, ['npn', 'agentnpn'])) || npnOf((/\d{4,}/.exec(cell) || [''])[0]), email: /^[^\s@<>"]{1,80}@[^\s@<>"]{1,80}\.[a-z]{2,20}$/.test(email) ? email : null, phone: phone.length === 10 ? phone : null, ...x, ...(r[TIER] ? { tier: r[TIER] } : {}), ...(r.you === true ? { you: true } : {}) })
@@ -142,6 +164,8 @@ export function readDrop(b, day) {
   const notes = []
   if (bad) notes.push(`${bad} ${bad === 1 ? 'row' : 'rows'} skipped: no name we could read`)
   for (const [k, n] of Object.entries(odd)) notes.push(`${k}: ${n} with a word we don’t know, left as it was`)
+  const shut = rows.filter(r => r.noFix).length
+  if (shut) notes.push(`${shut === 1 ? 'One note' : `${shut} notes`} about what to fix left out: a phone number, an email, an address or a long number was in it`)
   if (left.size) notes.push('Pay, client and policy columns were left out')
   const total = Number.isInteger(b.total) && b.total >= 0 && b.total <= 5000 ? b.total : null
   return { type, run, day, rows, got: raw.length, total, notes }
@@ -161,9 +185,10 @@ function together(type, list) {
   const win = type === 'onboarding' ? top(list, (a, b) => stepNo(a.onb) - stepNo(b.onb) || later(a.onb?.at, b.onb?.at))
     : type === 'calls' ? top(list, (a, b) => (a.calls?.calls ?? -1) - (b.calls?.calls ?? -1) || (a.calls?.subs ?? -1) - (b.calls?.subs ?? -1)) : top(list, (a, b) => later(newest(a), newest(b)))
   const out = { ...win }, order = [win, ...list.filter(r => r !== win)], fill = k => { for (const r of order) if (out[k] == null && r[k] != null) out[k] = r[k] }
-  for (const k of ['npn', 'email', 'phone']) fill(k)
+  for (const k of ['npn', 'email', 'phone', 'upline']) fill(k)
+  if (win.onb?.status === FIX && !win.noFix) fill('fix')
   if (type === 'contracting') {
-    fill('states'); fill('program'); const by = new Map()
+    fill('states'); fill('program'); fill('outside'); const by = new Map()
     for (const c of order.flatMap(r => r.cars || [])) { const o = by.get(c.name); if (!o || (later(c.at, o.at) || CAR_ORDER.indexOf(c.status) - CAR_ORDER.indexOf(o.status)) > 0) by.set(c.name, c) }
     out.cars = [...by.values()]
     const tiers = [...new Set(order.map(r => r.tier).filter(Boolean))]; delete out.tier   // P1284: two different ones say nothing
@@ -197,6 +222,7 @@ export function changesOf(type, row, p, day) {
     const old = Object.fromEntries((p.carriers || []).map(c => [c.name, c]))
     if (row.program && row.program !== p.program) words.push(`Program: ${row.program}`)
     if (row.states && row.states.join() !== [...(p.states || [])].sort().join()) words.push(`${row.states.length} ${row.states.length === 1 ? 'state' : 'states'}`)
+    if (row.outside != null && row.outside !== (p.more?.outside ?? null)) words.push(row.outside ? `${row.outside} outside ${row.outside === 1 ? 'carrier' : 'carriers'}` : 'No outside carriers')
     for (const c of row.cars) {
       const o = old[c.name]
       if (o && !isLead(o)) { seen++; if (o.status !== c.status) moved++ }
@@ -211,6 +237,9 @@ export function changesOf(type, row, p, day) {
     if (p.eterna?.status) { seen++; if (p.eterna.status !== row.onb.status) moved++ }
     if (p.eterna?.status !== row.onb.status) words.push(`Onboarding: ${row.onb.status}${p.eterna?.status ? ` (was ${p.eterna.status})` : ''}`)
     else if (row.onb.at && !p.eterna.at) words.push('Onboarding: since when')   // P1289: somebody who came in before the date did
+    // P1301: never the note itself here, only that there is one
+    if (row.fix ? row.fix !== (p.eterna?.status === FIX ? p.eterna.fix : null) : row.noFix && p.eterna?.status === FIX && p.eterna.fix) words.push('What Eterna wants fixed')
+    if (row.upline && nameKey(row.upline) !== nameKey(p.more?.upline || '')) words.push(`Invited by ${row.upline}`)
   } else if (type === 'calls' && row.calls) {
     const c = row.calls
     words.push([c.calls != null && `${c.calls} calls this month`, c.close != null && `closes ${c.close}%`, c.ap_call != null && `$${Math.round(c.ap_call)} AP a call`, c.hours != null && `${c.hours} hours a week`, c.d30 != null && `${c.d30}% at 30 days`, c.m3 != null && `${c.m3}% at 3 months`, c.rcb != null && `${c.rcb}% charged back`].filter(Boolean).join(', ') || 'Numbers')
@@ -276,7 +305,7 @@ export function readIdeas(b) {
     const x = { title: g('title', 120), saw: g('saw', 600), where: g('where', 200), why: g('why', 300), fix: g('fix', 600) }
     if (x.title.length < 4 || x.saw.length < 4) return no('Each idea needs title and saw (what you saw). where, why and fix help.')
     const all = Object.values(x).join(' ')
-    if (leaks(all) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(all) || /(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}/.test(all)) return no('Refused, nothing was kept: no phone numbers, emails or private numbers in an idea.', 422)
+    if (leaks(all) || MAIL.test(all) || PHONE.test(all)) return no('Refused, nothing was kept: no phone numbers, emails or private numbers in an idea.', 422)
     out.push(x)
   }
   return { ideas: out }

@@ -2,7 +2,7 @@
 // fake AI. db = the database and functions AS THE SIGNED-IN PERSON; admin = the service role: her words, the cost, the
 // record of what was done, a leader's ideas and bug reports (P1238), and two checks (is this number opted out, what does the
 // first text say). Nothing else.
-import { faqFor, wayText } from './portal.js'
+import { faqFor, fixText, wayText } from './portal.js'
 import { peopleOf, wall, whenWord, dayWord, calendarOf, plain, sub, named, isOut, opted, nextUp, ask } from './desk.js'
 import { CARDS, print, sameWeek, say as sayErr } from './cards.js'
 import { sent, runTool, out, PAGES, LOOK_ONLY } from './tools.js'
@@ -110,6 +110,7 @@ To-dos: ${(f.todos || []).slice(0, 12).map(t => `${plain(t.text, 100)}${t.due ? 
 Counts: ${n('hot')} hot, ${n('live')} live, ${n('booked')} booked, ${n('follow')} follow up, ${n('no_show')} no show, ${n('team')} our team is calling, ${n('sold')} sold not yet a client, ${n('client')} clients (${people.filter(p => p.C?.stage === 'needs_attention').length} need attention). Live transfers: ${f.products?.leads ? (f.live?.on ? 'on' : 'off') : 'not on their plan'}.`,
     ...(about.length ? [`OPTED OUT: ${about.map(p => p.name).join(', ')} asked not to be contacted. If this message is about reaching them, say that and offer the next lead to call.`] : []),
     ...(f.way ? [`THEIR WAY TO THE FIRST SALE (on top of their Overview until they sold once; they tick things there, you can’t)\n${f.way.split('\n').map(l => plain(l, 1500)).join('\n')}`] : []),
+    ...(f.fix ? [`ETERNA SENT THEIR FORM BACK (on top of their Overview; they change it on Eterna's page, then tap "I fixed it" there. You can't do either)\n${plain(f.fix, 1500)}`] : []),
     ...(desk.ideas ? [ideasText(desk.ideas)] : []),
     ...(hist.length ? [`EARLIER IN THIS CHAT\n${hist.join('\n')}`] : []),
     desk.pick ? 'They just tapped one of your "which one" buttons. Carry on with what they asked before, for that person.' : '',
@@ -128,7 +129,8 @@ export async function deskOf({ me, db, admin, wake, log, now, page = null, text 
   f.retention = ['team', 'own'].includes(keeps) ? keeps : null
   f.handbook = handbook && f.ghost ? { ...handbook, live: false, quiet: true } : handbook || null; if (handbook && talk?.length > history.length) history = talk
   f.ideas = !!ideas
-  f.way = wayText(way, now) || null
+  f.way = wayText(way, now) || null; f.fix = fixText(way) || null
+  f.packet = !!(way?.on ? way.me?.packet : way?.fix); f.door = !!T?.door   // P1301: Eterna's onboarding is on their page, and their team has Eterna: which Help answers are true for them
   f.portal = !!T?.paths   // P1278: their team has the recruit portal (team_tracker only sends `paths` where it's on)
   const desk = { f, ideas, me, db, admin, wake, log, now, text, history, msg, pick, voice, people: peopleOf(f, now, T?.people || []), cards: [], goes: new Set(), did: new Set(), open: null }
   desk.page = pageOf(desk, page)

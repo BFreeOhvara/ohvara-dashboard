@@ -208,7 +208,8 @@ const emailtap = { area: 'recruits', does: 'answers "Did you book your test?" fr
       await step(page, 'opened the bell after a recruit answered', async () => {
         await go(page, '/agent'); await page.locator('button[aria-label^="Notifications"]:visible').first().click()
         await shows(page, '.is-notif, [role="dialog"]:has-text("Notifications")', 'the bell never opened'); await settle(page)
-        must(!await page.locator('.tn-needs, [data-ask][data-status="open"]').count(), 'the bell asks the leader a question')
+        // P1300: the bell also has who waits for this leader, like somebody from another job who asked for help. Only this recruit counts.
+        must(!await page.locator(`.tn-needs:not([data-turns]), [data-ask][data-status="open"], [data-turn-person="${who.person}"], [data-turn-line="${who.person}"]`).count(), 'the bell asks the leader a question')
       })
       await go(page, LIST)
     }
@@ -406,4 +407,33 @@ const forms = { area: 'recruits', does: 'the recruit says yes to their forms, th
   }))
 } }
 
-export const jobs = { send, marcus, emailtap, dayone, laststeps, makeagent, leaderfile, forms }
+// P1301: Eterna sent their form back. Their leader reads what Eterna wants, they read the same words on top of their page, and once they say it's fixed
+// the leader's line is gone.
+const fixit = { area: 'recruits', does: 'has something to fix for Eterna: their leader reads what, they read it on their own page and tap I fixed it', async run(ctx, wide) {
+  const lead = await boss(ctx), who = await ctx.fresh('recruit', { as: as('fixer', wide) }), says = 'The voided check is blurry. Upload a new one.', today_ = dayOf(new Date())
+  await setPerson(ctx, who, { handler: lead.id, step: 'contracting', npn: `2004${String(Date.now()).slice(-6)}`, states: ['OK', 'TX'], done: doneOf(PATH.slice(0, PATH.findIndex(i => i.key === 'eterna_form')), lead), dates: { exam_result: 'passed', course_start: dayOf(inDays(-30)) },
+    eterna: { status: 'Needs Agent Correction', at: today_, on: today_, asked: now(), fix: says }, eterna_kept: { onboarding: now() } })
+  await setPortal(ctx, who, { sent_at: ago(30), opened_at: ago(30), hello_at: ago(30), course: { at: now(), final: 'passed', list: Array.from({ length: CHAPTERS }, (_, i) => ({ n: i + 1, end: today_ })) } })
+  const line = `[data-turn-line="${who.person}"]`, open = `[data-turn="fix"][data-turn-person="${who.person}"]`, sees = async (page, css) => page.locator(css).first().isVisible()
+  const fixed = on => kept(on ? 'that they fixed it' : 'that it isn\'t fixed yet', () => read(ctx.db.from('team_people').select('fixed_at').eq('id', who.person).single(), 'recruit'), r => !!r.fixed_at === on)
+  const told = await use(ctx, 'fixit', lead, { wide, path: LIST }, page => step(page, 'as their leader, read what Eterna wants fixed', async () => {
+    await until(page, 'it isn\'t under "Needs you"', async () => { if (!await sees(page, line) && !await sees(page, open) && await sees(page, '.tn-else')) await page.locator('.tn-else').first().click(); return await sees(page, line) || sees(page, open) })
+    if (!await sees(page, open)) await page.locator(line).first().click()
+    await shows(page, open, 'the line doesn\'t open'); must((await page.locator(open).first().innerText()).includes(says), 'it isn\'t in Eterna\'s own words')
+  }))
+  const did = told && await use(ctx, 'fixit', who, { wide, allow: [{ rpc: ['recruit_save'] }], path: '/recruit' }, async page => {
+    const note = '[data-fix="open"]', said = '[data-fix="said"]'
+    await step(page, 'read what Eterna wants fixed', async () => { await shows(page, note, 'it isn\'t on top of their page'); must((await page.locator(note).innerText()).includes(says), 'it isn\'t in Eterna\'s own words') })
+    await step(page, 'tapped I fixed it, took it back and tapped it again', async () => {
+      await page.locator('[data-fixed]').click(); await shows(page, said, 'it doesn\'t say that Eterna looks at it now'); await fixed(true)
+      await page.locator('[data-fixed-undo]').click(); await shows(page, note, 'Not fixed yet didn\'t bring it back'); await fixed(false)
+      await page.locator('[data-fixed]').click(); await shows(page, said, 'the second time it didn\'t save'); await fixed(true)
+    })
+  })
+  if (did) await use(ctx, 'fixit', lead, { wide, path: LIST }, page => step(page, 'as their leader, looked again after they fixed it', async () => {
+    await find(page, who); await settle(page)   // another line about them is fine: with this out of the way, the leader's next turn shows
+    must(!(await page.locator(`${line}, ${open}`).allInnerTexts()).some(t => /needs something/.test(t)), 'it still says that Eterna needs something from them')
+  }))
+} }
+
+export const jobs = { send, marcus, emailtap, dayone, laststeps, makeagent, leaderfile, forms, fixit }

@@ -57,6 +57,7 @@ moved.to = inNewPlaces // Help says where things are in this look
 
 // The sample team is made on the real day, so it moves with the clock. What Eterna has about them is made when it's first asked for, after that.
 moveToSampleDay([sampleTracker(), RECRUITS46, WAY46, NEWS46]) // in one go: they share pieces, and each moves once
+WAY46.sells.leader = 'Marcus Taylor'   // the agent of this look is on Marcus's team
 if (SERVICING) document.documentElement.dataset.servicing = 'on'   // reused.css and team.css hide its plan and its words without this
 else noServicing()
 setClock()

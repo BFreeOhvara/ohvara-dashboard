@@ -9,6 +9,7 @@ import { STEP_MOVED } from '../lib/team1120.js'
 import { useWayPage } from './useWayPage1300.js'
 import { Ctx, groupDone, groupWord, groupsOf, nextGroup, showCarriers, useRecruit } from './recruitCtx1246.js'
 import { CarriersBox, Group, HelpSheet, Now, One, Sheet, Step } from './RecruitParts1246'
+import { MyLeft } from './Packet1301'
 
 // P1300 (Brayden, Dec 31: "Take someone, freshly licensed, and get the ball moving for them. Their contracts should be over here.") — what's next in one
 // card, the five steps to the first sale, and their carriers. It's the recruit portal's own pieces and the same steps (path1234.js), small: what a tap
@@ -29,6 +30,7 @@ function Way({ w, phone }) {
         <div className="w13-way"><header><b>Your way to the first sale</b>{!me.turns?.stuck && <button type="button" className="r46-text" onClick={() => setHelping(true)} data-way-stuck>I’m stuck</button>}</header>
           <ol className="w13-line">{way.steps.map((s, n) => <li key={s.key} className={`is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><button type="button" onClick={() => setOpen({ step: s.key })} aria-label={`${s.label}: ${s.line}`} data-way-step={s.key} data-state={s.state}>
             <i aria-hidden="true">{s.state === 'done' ? <Check size={16} /> : n + 1}</i><span><b>{s.label}</b><small>{s.line}</small></span></button></li>)}</ol></div>
+        <MyLeft />
       </section>
       {cars && <section className={`${box(phone)} w13-cars`} aria-label="Your carriers"><h2>Your carriers</h2><CarriersBox max={phone ? 3 : 4} /></section>}
     </div>

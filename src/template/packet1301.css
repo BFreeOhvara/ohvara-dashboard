@@ -1,0 +1,26 @@
+/* P1301 — the onboarding packet's own pieces: what Eterna wants fixed, and what's left before the next door. Colours are the portal's own. */
+
+/* What Eterna wants fixed: the note on top of the page (.p13-note), with Eterna's words in it. */
+.p13-note.pk-fix { align-items: flex-start; }
+.p13-note.pk-fix > svg { margin-top: 1px; }
+.p13-note.pk-fix > button { align-self: center; }
+.p13-note blockquote, .tu-says { margin: 8px 0 0; padding: 2px 0 2px 12px; border-left: 3px solid var(--sh-f-apricot); font-size: 15px; line-height: 1.5; color: var(--ov-hi); overflow-wrap: anywhere; white-space: pre-line; }
+.p13-note.pk-fix blockquote + p { margin-top: 8px; }
+.is-phone .p13-note.pk-fix > button { width: 100%; }
+
+/* What's left: one small card. */
+.pk-left { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; border-radius: 20px; background: color-mix(in srgb, var(--sh-f-sky) 20%, transparent); color: var(--ov-hi); }
+.pk-left.is-ok { background: color-mix(in srgb, var(--sh-f-sage) 26%, transparent); }
+.pk-left > i { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--sh-f-sky); color: var(--sh-fi-sky); }
+.pk-left.is-ok > i { background: var(--sh-f-sage); color: var(--sh-fi-sage); }
+.pk-left > div { flex: 1; min-width: 0; }
+.pk-left b { display: block; font-size: 15.5px; font-weight: 650; line-height: 1.35; }
+.pk-left p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--ov-hi); overflow-wrap: anywhere; }
+.is-phone > .pk-left, .ma-page > .pk-left { margin-bottom: 12px; }
+
+/* A step that's open again: why, in one line over what to do. */
+.pk-again { padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sh-f-apricot) 24%, transparent); color: var(--ov-hi) !important; }
+
+/* On Overview by itself, for somebody who sells already: the note fills its card. */
+.pk-alone.pk-alone { padding: 0; margin-bottom: 14px; overflow: hidden; }
+.pk-alone.pk-alone > .p13-note { margin: 0; border-radius: inherit; }

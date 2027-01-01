@@ -54,7 +54,7 @@ export default function Frame() {
   const loc = useLocation(), { pathname, search } = loc, outlet = useOutlet(), goTo = useNavigate(), phone = usePhone()
   const [theme, setTheme] = useTheme(), [panel, setPanel] = useState(null), [at, setAt] = useState(null), [helpAsk, setHelpAsk] = useState(null)
   const account = useAccount(), note = useNote(), teamTab = useTeamTab(), sheets = useCallSheets(), deals = useDeals(), { data: threads } = useSampleThreads(), today = useToday(), lines = useLines(today)
-  const asks = useTrackerAsks(), bell = useRings(asks.on), names = useNames(asks.on), rings = bell.unread + asks.needs.length + names.asks.length + useMyStep().count + useTurns().mine.length // P1300: what's the leader's turn
+  const asks = useTrackerAsks(), bell = useRings(asks.on), names = useNames(asks.on), rings = bell.unread + asks.needs.length + names.asks.length + names.uplines.length + useMyStep().count + useTurns().mine.length // P1300: what's the leader's turn
   const unread = threads.reduce((n, t) => n + t.unread, 0), box = useRef(null), page = usePage(pageOf(pathname), outlet, box), lit = lineOf(pathname), reaching = page.key === 'outreach'
 
   // ?bell=1, ?app=1 and ?s=help open their panel, then leave the address (alerts and emails use them).

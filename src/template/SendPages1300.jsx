@@ -32,7 +32,7 @@ export function SendPages({ people, api, onOpen, reload }) {
   if ((!can.length || later === who) && !open) return null
   const rows = [...new Map([...can, ...list].map(p => [p.id, p])).values()]
   return <>
-    {can.length > 0 && later !== who && <section className="t44-card" aria-label="People without their page" data-no-page={can.length}><p><b>{many(can.length)} {can.length === 1 ? 'doesn’t' : 'don’t'} have their page yet</b><small>It shows them what’s next, one step at a time. Anyone new gets theirs by itself. For the people from before, you decide.</small></p>
+    {can.length > 0 && later !== who && <section className="t44-card" aria-label="People without their page" data-no-page={can.length}><p><b>{many(can.length)} {can.length === 1 ? 'doesn’t' : 'don’t'} have their page yet</b><small>It shows them what’s next, one step at a time. Anyone who signs up gets theirs by itself. For everybody else, you decide.</small></p>
       <div className="t44-two"><button type="button" className="tp-primary fx-accent" onClick={() => setOpen(true)} data-pages-open><Mail size={15} aria-hidden="true" />{can.length === 1 ? 'Send their page' : 'Send everybody their page'}</button><button type="button" className="tp-btn ov-ghost" onClick={hide} data-pages-later>Not now</button></div></section>}
     <Drawer open={open} onClose={shut} title="Send everybody their page" sub="One email each, from you" footer={<button type="button" className="tp-primary fx-accent" disabled={busy || !go.length} onClick={send} data-pages-send>{busy ? 'Sending' : go.length ? `Send ${go.length === 1 ? '1 page' : `${go.length} pages`}` : 'Nobody is ticked'}</button>}>
       <div data-pages>

@@ -54,6 +54,18 @@ const PEOPLE = [
   ['w2', 'Sadie Lorne', 'selling', 30, null, { sender_keys: ['+15125550903'], phone: '+15125550903', npn: '20010112', carriers: FULL, sales: { week: { ap: 4883, deals: 2 }, month: { ap: 4883, deals: 2 }, last: back(0.2) } }],
   ['w3', 'Renee 🌸', 'selling', 18, null, { sender_keys: ['+15125550906'], phone: '+15125550906', confirmed_at: null, confirmed_by: null, log: [], sales: { week: { ap: 0, deals: 0 }, month: { ap: 1440, deals: 1 }, last: back(8) } }],
 ]
+// P1301 (?eterna=on): what Eterna shows about somebody's start. {} = nothing yet, kept = the last update. Two more people with something open: Eterna
+// wants something fixed from Nina, and Hugo never filled in the form. Grace is ready for orientation. ?upline=two or one asks who invited somebody.
+const SHOWS = (st, ago, x) => ({ st, at: day(-ago), kept: back(0.1), read: back(0.1), ...x }), IN = (ago, x) => SHOWS('Onboarding Complete', ago, { signed: day(-ago - 4), outside: 0, ...x })
+const STARTING = (npn, ago) => ({ path: 'licensed', st: 'TX', npn, before: { had: false, at: back(ago) }, states: ['TX'], dates: { eterna_at: day(-ago) }, done: mark(['before', 'info', 'new_email', 'eo', 'aml', 'profile', 'groups', 'eterna'], ago) })
+const OPEN_NOW = [
+  ['p1', 'Nina Salcedo', 'contracting', 8, 's-own', { ...page('Nina Salcedo', 9, { npn: '20010021' }), ...STARTING('20010021', 8) }],
+  ['p2', 'Hugo Lindqvist', 'contracting', 14, 's-own', { ...page('Hugo Lindqvist', 15, { npn: '20010022' }), ...STARTING('20010022', 13) }],
+]
+const PACKET = { p1: SHOWS('Needs Agent Correction', 1, { asked: back(1), fix: 'Your voided check is blurry. Upload a clear photo of it, or the deposit form from your bank.' }), p2: SHOWS('Pending Agent Action', 12), t2: IN(19), t7: IN(8), t13: IN(16), t14: IN(30), a6: IN(6) }
+const packetOf = (id, p, e) => ({ packet: PACKET[id] || (e ? SHOWS(e.status, 4) : {}), ...(e && PACKET[id] ? { eterna: { ...e, status: PACKET[id].st, at: PACKET[id].at } } : null), ...(id === 't13' ? { done: { ...p.done, ...mark(['carrier_proof', 'academy_exam', 'crm', 'upline'], 1) } } : null) })
+const UPLINES = { two: { n: 2, who: ['Nina Salcedo', 'Hugo Lindqvist'], options: [{ id: 's-marcus', name: 'Marcus Taylor', end: '1188' }, { id: 's-marcus2', name: 'Marcus Taylor', end: '4402' }] }, one: { n: 1, who: ['Hugo Lindqvist'], options: [{ id: 's-marcus', name: 'Marcus Taylor' }] } }
+const uplines = () => { const k = new URLSearchParams(globalThis.location?.search || '').get('upline'), a = UPLINES[k]; return a ? [{ upline: 'marcustaylor', name: k === 'two' ? 'Marcus Taylor' : 'Mark Taylor', ...a }] : [] }
 // P1244: in a crowd the first half has portal accounts, so N on the page is N people.
 const AGENT_IDS = ['s-own', 's-ana', 's-ben', 's-cara', 's-dev', 's-eli', 's-fay', 's-gus', 's-hana']
 const crowdIds = (list, n) => list.map((p, i) => ({ ...p, sender_keys: [], agent_id: i < Math.ceil(n / 2) ? AGENT_IDS[i] || `crowd${i}` : null }))
@@ -73,12 +85,12 @@ const get = () => {
   if (!store) {
     const marcus = marcusRow(); if (marcus) LEADERS[0] = { ...LEADERS[0], name: 'Casey Rivers' }
     store = {
-      ...(doorOn() ? { door: { stopped: false, asks: [...(/[?&]eterna=lead/.test(globalThis.location?.search || '') ? [{ id: 'da0', name: 'Marcuss Webb', options: [{ id: 's-own', name: 'Marcus Webb' }] }] : []), { id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park', typed: true }] }, { id: 'da2', name: 'Abel Ashby', which: true, pages: ['policies'], options: [{ id: 'et0', name: 'Abel Ashby', end: '1000' }, { id: 'et21', name: 'Abel Ashby', end: '1021' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
-      people: PEOPLE.map(([id, name, step, n, handler, x], i) => ({
+      ...(doorOn() ? { door: { stopped: false, uplines: uplines(), asks: [...(/[?&]eterna=lead/.test(globalThis.location?.search || '') ? [{ id: 'da0', name: 'Marcuss Webb', options: [{ id: 's-own', name: 'Marcus Webb' }] }] : []), { id: 'da1', name: 'Vanesa Parks', options: [{ id: 't15', name: 'Vanessa Park', typed: true }] }, { id: 'da2', name: 'Abel Ashby', which: true, pages: ['policies'], options: [{ id: 'et0', name: 'Abel Ashby', end: '1000' }, { id: 'et21', name: 'Abel Ashby', end: '1021' }] }] } } : null), ...(formsOn ? { forms: { on: true, practice: true, seen: back(0.1) } } : null), paths: true, me: LEADERS[0].id, leaders: LEADERS, rules: DEFAULT_RULES, imports: { contracting: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() }, agent360: { at: back(doorOn() ? 0 : 3), by: 'Brayden', door: doorOn() } },
+      people: [...PEOPLE, ...(doorOn() ? OPEN_NOW : [])].map(([id, name, step, n, handler, x], i) => ({
         id, name, step, step_at: back(n), step_dates: {}, handler, handler_name: LEADERS.find(l => l.id === handler)?.name || null,
         phone: `+1512555${pad(30 + i)}${pad(i)}`, npn: null, program: null, states: null, carriers: [], done: {}, training: [], out: null, blocker: null, course_pct: null,
         sales: null, stats: null, check_at: null, confirmed_at: back(Math.min(n, 3)), confirmed_by: by, log: [{ at: back(n), by, kind: 'step', text: `Moved here` }], ...x,
-        imported_at: x.carriers ? back(3) : null, portal: !x.agent_id, ...(doorOn() ? sampleDoorFor(id, step, x) : null),
+        imported_at: x.carriers ? back(3) : null, portal: !x.agent_id, ...(doorOn() ? { ...sampleDoorFor(id, step, x), ...packetOf(id, x, sampleDoorFor(id, step, x).eterna) } : null),
       })).map(sampleForms).concat(marcus || []),
     }
   }
@@ -93,6 +105,7 @@ export const SAMPLE_TRACKER = {
   ...(formsOn ? { forms: sampleFormsApi(id => get().people.find(p => p.id === id), (id, p) => putPerson(id, p)), formsAdmin: SAMPLE_FORMS_ADMIN } : null), // P1239: ?forms=1
   book: SAMPLE_BOOK,
   async doorAsk(id, person) { await wait(); const x = get().door, a = x?.asks.find(q => q.id === id); if (x) put({ door: { ...x, asks: x.asks.filter(q => q.id !== id) } }); return { ok: true, new: !person && !a?.which } },
+  async uplineAnswer(upline, leader) { await wait(); const x = get().door, a = x?.uplines.find(q => q.upline === upline), l = a?.options.find(q => q.id === leader); if (x) put({ door: { ...x, uplines: x.uplines.filter(q => q !== a) }, people: get().people.map(p => (l && a?.who.includes(p.name) ? { ...p, handler: l.id, handler_name: l.name } : p)) }); return { ok: true } }, // P1301
   // P1289: the people Eterna has who came in by themselves
   ...(doorOn() ? { eterna: sampleEternaApi({ changed: () => put({}), join: p => put({ people: [...get().people, { id: p.id, name: p.name, npn: p.npn, email: p.email, program: p.program, states: p.st, step: p.step, step_at: back(0), step_dates: {}, dates: {}, done: {}, training: [], carriers: p.carriers, stats: p.stats, sales: p.sold ? { week: { ap: 0, deals: 0 }, month: { ap: 0, deals: 0 }, last: p.sold, from: 'eterna' } : null, handler: null, handler_name: null, confirmed_at: back(0), confirmed_by: meName(), out: null, log: [{ at: back(0), by: meName(), kind: 'note', text: 'Follows them now' }] }] }), out: id => put({ people: get().people.filter(p => p.id !== id) }) }) } : null),
   // P1234: the picture of an XCEL report after matching; the reader waits for a real sample file

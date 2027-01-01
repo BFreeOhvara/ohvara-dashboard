@@ -4,6 +4,8 @@ import { CalendarClock, ChevronRight, CircleHelp, FileSignature, PhoneCall, Tren
 import { oldCallTo } from '../../lib/oldCall1281.js'
 import { DEFAULT_TIMEZONE } from '../../lib/timezones.js'
 import { NextStep } from '../Own1245'
+import EternaFix from '../Packet1301'
+import { useWay } from '../useWay1300'
 import { SavingLine } from '../Saving1240'
 import { PastNews, TeamNews } from '../Announce1242'
 import { GoLiveNote } from '../GoLive1135'
@@ -52,17 +54,17 @@ import Worked from './Worked'
 
 // P1298 — Overview: three numbers (the next pay day is the blue one), then what needs them beside what they sold. P1299: Submit a deal is on what they sold,
 // and that card says what's next. Everything else is one tap deeper: later today, who isn't in force yet, how the leads are going, the leaderboard or the team. Somebody who hasn't sold yet sees their way
-// to the first sale instead (FirstSale.jsx).
+// to the first sale instead (FirstSale.jsx). P1301: when Eterna wants something fixed from somebody who sells already, that's on top (?way=sells).
 const MOST = 5
 const chev = <ChevronRight size={18} aria-hidden="true" className="nw-chev" />
 const greet = h => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
 
 export default function Overview() {
   const phone = usePhone(), me = useAccount(), today = useToday(), book = useBook(), w = useWork(today), team = useTeamTab(), { fresh, mode } = useCampaign(), { data: s } = useSampleSettings(), tz = s?.timeZone || DEFAULT_TIMEZONE
-  const starting = useStarting(book), start = !starting && mode === 'none' && today.leads.length === 0, first = me.name.split(' ')[0], date = new Date(`${book.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }))
+  const way = useWay(), starting = useStarting(book), start = !starting && mode === 'none' && today.leads.length === 0, first = me.name.split(' ')[0], date = new Date(`${book.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }))
   return (
     <Page title={starting ? `Welcome, ${first}` : `${greet(hour)}, ${first}`} sub={date} className="nw-over" tools={<Clock tz={tz} />}>
-      <NextStep phone={phone} /><SavingLine phone={phone} />
+      {!starting && way.data?.fix && <div className="r46"><EternaFix w={way} phone={phone} /></div>}<NextStep phone={phone} /><SavingLine phone={phone} />
       {starting ? <FirstSale /> : <>
         {start && <StartCard phone={phone} />}
         <Numbers book={book} today={today} team={team} />

@@ -129,8 +129,31 @@ function stepStatus(p, r, now) {
     if (closeRateLow(p, r)) return S('watch', `Close rate ${p.stats.close}%, goal ${r.close_goal}%`)
     return S('on', p.sales?.last ? `Last deal ${agoWord(n)}` : `Live ${n <= 0 ? 'since today' : days(n)}`)
   }
+  // P1301: Eterna sent their form back. That comes first, whichever carrier moved already.
+  const k = r.eterna !== false && p.packet?.st === 'Needs Agent Correction' ? p.packet : null
+  if (k) return saidFixed(k) ? S('on', 'Eterna is looking at their fix') : S('watch', 'Eterna wants something fixed', Math.max(0, daysSince(k.at, now) ?? 0))
+  const at = p.step === 'contracting' && startSays(p, r, now)
+  if (at) return at
   if (p.step === 'contracting' && !(p.carriers || []).length) return S('none', NO_DATA(r))
   return slow()
+}
+// P1301: new at Eterna, and no carrier has moved for them yet: it waits for their form, their agreement or Eterna itself, so nobody is asked about carriers.
+export const beforeCarriers = (p, rules) => rules?.eterna !== false && !!p.packet?.st && !p.done?.contracts && !anyMoved(p)
+// When they said "I fixed it" about what Eterna asks now. null = not said, Eterna asked for something after that, or it still shows it three days later.
+export const AGAIN_DAYS = 3
+export const saidFixed = k => { const s = k?.fixed && !(k.asked && Date.parse(k.asked) > Date.parse(k.fixed)) ? k.fixed : null; return s && !(k.kept && Date.parse(k.kept) - Date.parse(s) >= AGAIN_DAYS * 86400000) ? s : null }
+// What My Requests says about their start, instead of "No Eterna data yet". Watch once the link may have run out, or once something waits longer than a
+// carrier may. null = nothing to say here.
+function startSays(p, r, now) {
+  const k = p.packet
+  if (!beforeCarriers(p, r)) return null
+  const since = v => Math.max(0, daysSince(v, now) ?? 0), n = since(k.at)
+  const open = (what, late, max) => (n >= max ? S('watch', `${late} ${days(n)}`, n) : S('on', `${what}, ${n ? `day ${n}` : 'since today'}`))
+
+  if (FORM_OPEN.includes(k.st)) return isItemDone(p, 'eterna_form') ? null : open('Eterna’s form is open', 'Eterna’s form open for', LINK_DAYS)
+  if (SIGN_OPEN.includes(k.st)) return isItemDone(p, 'eterna_sign') ? null : open('Eterna’s agreement to sign', 'Eterna’s agreement not signed in', r.carrier_watch + 1)
+  if (ETERNA_OK.includes(k.st)) { const s = since(k.signed || k.at); return s > r.carrier_watch ? S('watch', `No carrier has moved in ${days(s)}`, s) : S('on', 'In at Eterna, no carrier yet') }
+  return SIGNED.includes(k.st) ? open('Eterna is checking their form', 'Eterna still checking after', r.carrier_watch + 1) : S('none', `Eterna says “${k.st}”`)
 }
 
 // P1244: a Team Leader who sells is on the list but is never judged, counted or asked about.
@@ -182,16 +205,19 @@ export function dailyLine(rows) {
 // P1276: this is the one order. The recruit's portal (path1234.js), an agent's own next step (own1245.js), Athena, the emails and
 // the bot follow it, and src/p1276.test.js fails when one of them doesn't. Orientation waits for the upline form, and the
 // clearing for everything before it.
+export const NIPR = 'https://nipr.com/licensing-center/apply-for-a-license' // where a license is bought, the first one and every next state
 export const CHECKLIST = [
   { key: 'course_start', step: 'studying', label: 'Start the course', date: 'course_start' },
   { key: 'exam_booked', step: 'studying', label: 'Book the exam', date: 'exam_at', ahead: true, time: true, link: 'https://www.pearsonvue.com', linkWord: 'Pearson VUE' },
   { key: 'exam_passed', step: 'exam', label: 'Pass the exam' },
   { key: 'fingerprints_booked', step: 'passed', label: 'Book fingerprints', date: 'fingerprints_at', ahead: true },
-  { key: 'license', step: 'passed', label: 'Buy the state license', date: 'license_at', link: 'https://nipr.com', linkWord: 'NIPR' },
+  { key: 'license', step: 'passed', label: 'Buy the state license', date: 'license_at', link: NIPR, linkWord: 'NIPR' },
   { key: 'npn_applied', step: 'passed', label: 'Apply for the NPN', date: 'npn_applied_at', link: 'https://nipr.com', linkWord: 'NIPR' },
   { key: 'fingerprints_done', step: 'npn', label: 'Get fingerprints done' },
   { key: 'npn_issued', step: 'npn', label: 'NPN issued', date: 'npn_at' },
   { key: 'eterna', step: 'contracting', label: 'Onboard in Eterna', date: 'eterna_at', link: 'https://agent.goeterna.com/onboard', linkWord: 'Eterna' },
+  { key: 'eterna_form', step: 'contracting', label: 'Fill in Eterna’s form', hint: 'Eterna emails them a link, and it runs out', link: 'https://agent.goeterna.com/my-requests', linkWord: 'My Requests' },
+  { key: 'eterna_sign', step: 'contracting', label: 'Sign Eterna’s agreement', hint: 'It comes to them from DocuSign', link: 'https://agent.goeterna.com/my-requests', linkWord: 'My Requests' },
   { key: 'vtr', step: 'contracting', label: 'Fill out VTR’s form', hint: 'At least 7 days before training', link: 'https://vtrcontracting.netlify.app', linkWord: 'VTR’s form' },
   { key: 'program', step: 'contracting', auto: true },
   { key: 'tier1', step: 'contracting', auto: true }, { key: 'tier2', step: 'contracting', auto: true }, { key: 'third', step: 'contracting', auto: true },
@@ -209,13 +235,48 @@ export const CHECKLIST = [
   { key: 'signoff', step: 'signoff', label: 'Final sign-off', date: 'signoff_at' },
   { key: 'cleared', step: 'signoff', label: 'Clear them for calls' },
 ]
+// ── P1301: what Eterna itself shows ──
+// Some steps answer themselves from Eterna. p.packet = the bare facts the server sends (packet_json in the database, which has the same rules as
+// here: scripts/p1300-fuzz.mjs compares them): st = their word on My Requests · at = since when · kept = the last Onboarding update that was kept and had them ·
+// read = the same for Contracting · signed = the first day it was signed · outside = carriers they still have somewhere else · call = their first day in
+// Agent 360 · mail = their email is on My Requests · npn = Eterna has their license number.
+export const FORM_OPEN = ['Pending Agent Action', 'Awaiting Common Questions', 'Awaiting Appointments', 'Awaiting Carrier Questions', 'Awaiting Financial Info']
+export const SIGN_OPEN = ['DocuSign Generating', 'DocuSign Sent to Agent', 'DocuSign Failed']
+export const SIGNED = ['DocuSign Signed', 'Apps Submitted to Carriers', 'Pending Admin Review', 'Agent Creation Failed', 'Needs Agent Correction', 'Approved', 'Onboarding Complete']
+export const ETERNA_OK = ['Approved', 'Onboarding Complete']
+export const LINK_DAYS = 10 // the link to Eterna's form may have run out by then. "Resend invite" gives it five more days
+const MOVED = ['sent to producer', 'sent to carrier', 'partial', 'completed', 'rejected']
+export const anyMoved = p => (p?.carriers || []).some(c => MOVED.includes(String(c?.status || '').trim().toLowerCase()))
+// true = done, false = not yet, null = it says nothing: they aren't there, or the word (Deferred Agents, Invalid) is about something else.
+export function eternaSays(p, key) {
+  const k = p?.packet || {}
+  if (key === 'old_contracts') return k.outside == null ? null : k.outside === 0
+  if (key !== 'eterna_form' && key !== 'eterna_sign') return null
+  return anyMoved(p) || SIGNED.includes(k.st) ? true : SIGN_OPEN.includes(k.st) ? key === 'eterna_form' : FORM_OPEN.includes(k.st) ? false : null
+}
+// A tick by hand counts, until an update that was kept and came in later still says no. In hours: Eterna shows its own form and signature the same
+// day, and a carrier somewhere else takes about a week to let go. No update, or one that's held = nothing changes.
+export const BELIEVE = { eterna_form: 12, eterna_sign: 12, old_contracts: 168 }
+export function eternaSaysNo(p, key) {
+  if (!(key in BELIEVE) || eternaSays(p, key) !== false) return false
+  const tick = p.done?.[key], read = key === 'old_contracts' ? p.packet.read : p.packet.kept
+  return !tick || (!!tick.at && Date.parse(read) - Date.parse(tick.at) >= BELIEVE[key] * 3600000)
+}
+function packetDone(p, key) {
+  if (eternaSays(p, key) || (p.done?.[key] && !eternaSaysNo(p, key))) return 'yes'
+  // Eterna says nothing, and they have contracts there or said they signed them: then the two before it are behind them
+  return key !== 'old_contracts' && eternaSays(p, key) === null && (p.carriers?.length || p.has_carriers || p.done?.contracts) ? 'shown' : ''
+}
+const onFile = (p, key) => (key === 'npn_issued' ? p.npn : key === 'license' ? p.packet?.npn && p.states?.length : key === 'fingerprints_done' ? p.packet?.npn && ETERNA_OK.includes(p.packet.st)
+  : key === 'eterna' ? p.packet?.st && p.packet.st !== 'Invalid' : key === 'crm' ? p.packet?.call : key === 'new_email' ? p.packet?.mail : null)
 // Is it done? One answer for the leader's list, the recruit's portal, Athena and the bot. 'yes' = ticked, dated or on file.
 // 'shown' = a later thing proves it: the Academy gives the exam only after the lessons and the carrier proof, and Eterna takes
 // nobody for orientation before the leader's form.
 const SHOWN_BY = { prework: ['expectations', 'carrier_proof', 'academy_exam'], carrier_proof: ['academy_exam'], upline: ['orientation', 'signoff', 'cleared'] }
 export function isItemDone(p, key) {
+  if (key in BELIEVE) return packetDone(p, key)
   const date = CHECKLIST.find(i => i.key === key)?.date
-  if (p.done?.[key] || (date && p.dates?.[date]) || (key === 'npn_issued' && p.npn) || (['eterna', 'vtr'].includes(key) && (p.carriers?.length || p.has_carriers))) return 'yes'
+  if (p.done?.[key] || (date && p.dates?.[date]) || onFile(p, key) || (['eterna', 'vtr'].includes(key) && (p.carriers?.length || p.has_carriers))) return 'yes'
   return (SHOWN_BY[key] || []).some(k => isItemDone(p, k)) ? 'shown' : ''
 }
 // How many states somebody starts with and has to get to, and how many they have. The portal's own rules carry `states` as the number.
@@ -227,7 +288,7 @@ export function statesOf(p, rules) {
 const CONTRACT_LINK = { link: 'https://agent.goeterna.com/contracting', linkWord: 'Eterna' }
 // P1300: a team without Eterna (rules.eterna === false): nothing that's only Eterna's or VTR's on its list, and nothing says Eterna. The same
 // keys as team_steps_rows in the database and the lines with eterna: true in path1234.js.
-const ETERNA_ONLY = ['vtr', 'program', 'prework', 'expectations', 'carrier_proof', 'academy_exam', 'crm', 'upline', 'orientation', 'state_proof']
+const ETERNA_ONLY = ['eterna_form', 'eterna_sign', 'vtr', 'program', 'prework', 'expectations', 'carrier_proof', 'academy_exam', 'crm', 'upline', 'orientation', 'state_proof']
 export const OWN_CONTRACTS = { key: 'eterna', step: 'contracting', date: 'eterna_at', label: 'Start their carrier contracts' }
 const listFor = rules => (rules?.eterna !== false ? CHECKLIST : CHECKLIST.filter(i => !ETERNA_ONLY.includes(i.key)).map(i => (i.key === 'eterna' ? OWN_CONTRACTS : i)))
 function NO_DATA(r) { return r.eterna === false ? 'No carriers yet' : 'No Eterna data yet' }
@@ -235,14 +296,15 @@ const orList = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} o
 
 function autoItem(key, p, r, now) {
   const seen = !!p.imported_at || (p.carriers || []).length > 0
-  const need = carrierNeeds(p, r), none = NO_DATA(r), link = r.eterna === false ? {} : CONTRACT_LINK
+  const need = carrierNeeds(p, r), link = r.eterna === false ? {} : CONTRACT_LINK
+  const none = r.eterna === false || !p.packet?.st ? NO_DATA(r) : ETERNA_OK.includes(p.packet.st) ? 'Nothing from a carrier yet' : 'Starts once Eterna says yes' // P1301
   const on = list => { const w = waitingCarriers(p, r, now).find(c => !list || list.includes(c.name)); return w ? `${w.name}: ${String(w.status).toLowerCase()}${w.days != null ? `, ${days(w.days)}` : ''}` : null }
   if (key === 'program') return { done: !p.program || p.program === r.program || !!p.done?.program, skip: !p.program, tick: true, label: 'Confirm program', hint: `Eterna says ${p.program}, we use ${r.program}`, ...CONTRACT_LINK }
   if (key === 'tier1') return { done: need.tier1, label: `Tier 1 carrier: ${orList(r.tier1)}`, hint: seen ? on(r.tier1) : none, ...link }
   if (key === 'tier2') return { done: need.tier2, label: `Tier 2 carrier: ${orList(r.tier2)}`, hint: seen ? on(r.tier2) : none, ...link }
   if (key === 'third') return { done: need.total, label: `${r.carriers_total} carriers in total`, hint: seen ? [`${need.done.length} done`, on(null)].filter(Boolean).join('. ') : none, ...link }
   const s = statesOf(p, r)
-  return { done: s.done, label: `${s.now}+ lead states licensed`, hint: p.states ? `${s.have} of ${s.now} now, ${s.later} within 30 days` : r.eterna === false ? 'No states yet' : none, link: 'https://nipr.com', linkWord: 'NIPR' }
+  return { done: s.done, label: `${s.now}+ lead states licensed`, hint: p.states ? `${s.have} of ${s.now} now, ${s.later} within 30 days` : r.eterna === false ? 'No states yet' : NO_DATA(r), link: NIPR, linkWord: 'NIPR' }
 }
 export function checklist(p, rules, now = new Date()) {
   const r = withRules(rules)
@@ -254,7 +316,8 @@ export function checklist(p, rules, now = new Date()) {
     const known = isItemDone(p, i.key)
     const again = i.key === 'exam_booked' && failedExam(p)
     if (again) return { ...i, label: 'Book the retake', date: 'retake_at', done: !!p.dates.retake_at, later: false }
-    return { ...i, done: !!known || s < at, by: mark?.by, at: mark?.at, assumed: known !== 'yes' && (!!known || s < at), later: s > at }
+    const past = s < at && !eternaSaysNo(p, i.key) // a later step proves it, unless Eterna itself still waits for it (P1301)
+    return { ...i, done: !!known || past, by: mark?.by, at: mark?.at, assumed: known !== 'yes' && (!!known || past), later: s > at }
   }).filter(Boolean)
   const is = k => items.find(i => i.key === k)
   if (is('upline') && !is('upline').done) is('orientation').later = true

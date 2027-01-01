@@ -43,12 +43,12 @@ export function useHelp(phone = false) {
   const dl = useDeals(), deals = dl.on && (placesOf(dl) || true), alone = dl.on && dl.team === false
   const news = useNews(false, on), saving = !!useMySaving(on).data, olds = !!useOldPolicies(on).data, oldCall = !!useDeals().old_on, old = olds && oldCall ? 'call' : olds, pay = usePayOn()
   const retention = useRetentionOn(on && kind === 'house').data || null // P1270: 'team' | 'own'
-  const own = useMyStep().on, asks = useTrackerAsks(), way = useWay().on
+  const own = useMyStep().on, asks = useTrackerAsks(), { on: way, data: mine } = useWay(), packet = !!(way ? mine?.me?.packet : mine?.fix) // P1301: their team has Eterna, or Eterna wants something fixed
   const { on: newsOn, recruits } = news
   const house = kind === 'house', athena = her ? 'all' : teamAthena ? 'team' : null
   const ideas = her && !!herData?.ideas, eterna = her && !!herData?.thumbs, theirs = !!asks.home?.own
-  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own, way })),
-    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, theirs, own, way])
+  const list = useMemo(() => (!on ? OLD_HELP : helpFor({ phone, native: isNativeApp(), leads, serve, serveOpen, known: !loading, leader, house, member, news: newsOn, portal: !!recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, own: leader ? theirs : own, way, packet })),
+    [on, phone, leads, serve, serveOpen, loading, leader, house, member, newsOn, recruits, sheets, deals, alone, athena, eterna, ideas, saving, old, pay, retention, theirs, own, way, packet])
   return { on, list: useMemo(() => (moved.to ? moved.to(list) : list), [list]) }
 }
 // What the box in Help finds, best first; with nothing typed, everything in its groups: [[title, rows]].

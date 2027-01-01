@@ -392,7 +392,7 @@ select ok(pg_temp.mailme('n2', pg_temp.ten()) -> 'me' @> '{"agent":true,"flow":t
 select ok(pg_temp.mailme('n2', pg_temp.ten()) -> 'me' -> 'carriers' @> '[{"name":"Americo","status":"Sent to Producer","at":"2026-12-20"}]', 'with her contracts in it');
 update public.team_path set mails = mails || jsonb_build_object('sign:2026-12-24', now() - interval '6 days', 'sign:2026-12-27', now() - interval '3 days') where user_id = pg_temp.u('n2');
 select is(pg_temp.turns(pg_temp.pid('n2')), 'sign=Americo and TransAmerica', 'two emails didn''t help: now it''s her leader''s, all of them in one line');
-select is(pg_temp.bells('m1', 'Lena still', 'leader_turn'), 'leader_turn: Lena still hasn’t signed Americo and TransAmerica | ', 'who hears it once');
+select is(pg_temp.bells('m1', 'Lena still', 'leader_turn'), 'leader_turn: Lena still hasn’t signed Americo and TransAmerica | Bring them to Eterna’s contracting call.', 'who hears it once');
 select pg_temp.way('n2', '{"signed":{"name":"Americo","on":true}}');
 select is(pg_temp.turns(pg_temp.pid('n2')) || (select count(*) from public.notifications where profile_id = pg_temp.u('m1') and title like 'Lena still%'), 'sign=TransAmerica1', 'she signed one: the line gets shorter, and nobody rings again');
 select pg_temp.way('n2', '{"signed":{"name":"TransAmerica","on":true}}');
@@ -605,9 +605,9 @@ select is((select string_agg(key, ' ' order by key) from public.path_turns where
 update public.team_people set carriers = '[{"name":"Americo","status":"Completed","at":"2026-12-31","src":"eterna"}]' where id = pg_temp.pid('u7');
 select is((select r.k from public.team_steps_rows(pg_temp.row_(pg_temp.pid('u7'))) r where not r.waits order by r.i limit 1), 'carrier_proof', 'Americo says yes, so the Academy comes first again');
 select is((select string_agg(key, ' ' order by key) from public.path_turns where person_id = pg_temp.pid('u7') and key not like 'need:%'), 'mocks', 'and her practice calls don''t vanish from her leader''s list');
-update public.team_people set done = done - 'crm' where id = pg_temp.pid('u7');
+update public.team_people set done = done - 'state_proof' where id = pg_temp.pid('u7');
 select is((select count(*) from public.path_turns where person_id = pg_temp.pid('u7') and key = 'mocks'), 0::bigint, 'they do when something she needs for them isn''t done after all');
-update public.team_people set done = done || '{"crm":{"at":"2026-12-31T10:00:00Z"}}' where id = pg_temp.pid('u7');
+update public.team_people set done = done || '{"state_proof":{"at":"2026-12-31T10:00:00Z"}}' where id = pg_temp.pid('u7');
 select is((select count(*) from public.path_turns where person_id = pg_temp.pid('u7') and key = 'mocks'), 0::bigint, 'and with a yes from a carrier the exam comes first');
 select * from finish();
 rollback;

@@ -20,8 +20,9 @@ const con = (g, x = {}) => C(g.name, '95', { 'Agent NPN': g.npn, 'Licensed State
 const CON = [C('ana', '100'), C('ben', '100'), C('cy', '110'), C('dot', '90'), C('gus', '95', { 'Agent Name': 'Gus Noaccount', 'Agent NPN': '24000050' }), ...M.map(m => con(m)), con(REM), ...G.slice(0, 33).map((g, i) => con(g, i < 30 ? {} : { 'Mutual of Omaha': `Completed ${us(day(-20))}` })), ...TWIN.map(g => con(g)), ...G.slice(33, 39).map(g => con(g))]
 while (CON.length < 60) { const i = CON.length; const g = { name: `${F[i % 24]} Extra${String.fromCharCode(97 + i % 26)}ton`, npn: String(23000200 + i), mail: `p1289_x${i}@example.invalid` }; G.push(g); CON.push(con(g)) }
 const NEW = [{ name: 'Una Newling', npn: '23000301', mail: 'p1289_n1@example.invalid' }, { name: 'Tor Newfield', npn: '', mail: 'p1289_n2@example.invalid' }], BAD = { name: 'Inga Invalidson', npn: '23000401', mail: 'p1289_bad@example.invalid' }
+// P1301: a start that moved in the last 30 days goes on the list by itself (scripts/p1301-door.mjs), so the two new ones here are from before that
 const onb = (g, x = {}) => O(g.name, { NPN: g.npn || '', Email: g.mail || '', Status: 'Onboarding Complete', 'Last Updated': us(day(-100)), ...x })
-const ONB = [O('ana', { 'Last Updated': us(day(-200)) }), ...G.slice(0, 20).map(g => onb(g)), ...TWIN.map(g => onb(g)), ...NEW.map(g => onb(g, { Status: 'Awaiting Appointments', 'Last Updated': us(day(-4)) })), onb(BAD, { Status: 'Invalid' }), onb(G[38], { Status: 'Invalid' })]
+const ONB = [O('ana', { 'Last Updated': us(day(-200)) }), ...G.slice(0, 20).map(g => onb(g)), ...TWIN.map(g => onb(g)), ...NEW.map(g => onb(g, { Status: 'Awaiting Appointments', 'Days in Status': 34, 'Last Updated': us(day(-34)) })), onb(BAD, { Status: 'Invalid' }), onb(G[38], { Status: 'Invalid' })]
 const cal = (n, x = {}) => ({ '#': 1, Agent: n, Comp: '110', Grade: 'B', 'Inbound calls': 40, Subs: 4, Closing: '10%', 'AP/Call': '$41.50', 'Hrs/wk': '22.5', '3-Mo Persist.': '81%', ...x })
 const CAL = [cal(NAME.ana), ...G.slice(0, 12).map(g => cal(g.name)), cal('Calls Onlyone')]
 // 99 policies: 35 of people on the page, 39 the owner's own, 25 of people who weren't there
@@ -54,7 +55,7 @@ ok('a5 somebody a leader took off stays off', (await row('Rem Oved')).length ===
 let t = await call(U.nate, 'team_tracker'); ok('a6 one question: the same name in Ohvara and no number there', t.door.asks.length === 1 && t.door.asks[0].name === 'Gus Noaccount' && t.door.asks[0].options.length === 1, t.door.asks)
 ok('a7 two people with one name are two rows', (await row('Pat Twinley')).length === 2 && new Set((await row('Pat Twinley')).map(p => p.npn)).size === 2)
 r = await send('onboarding', ONB); q = await quiet(); ok('a8 Onboarding: the new ones come in, an Invalid one never does', r.body.result === 'saved' && !!q.find(p => p.name === 'Una Newling') && !!q.find(p => p.name === 'Tor Newfield') && !q.some(p => p.name === BAD.name), [r.body, q.length])
-ok('a9 their email from Eterna is on the row', q.find(p => p.name === G[0].name).email === G[0].mail && q.find(p => p.name === G[0].name).eterna.status === 'Onboarding Complete' && q.find(p => p.name === 'Una Newling').eterna.at === day(-4), q.find(p => p.name === G[0].name))
+ok('a9 their email from Eterna is on the row', q.find(p => p.name === G[0].name).email === G[0].mail && q.find(p => p.name === G[0].name).eterna.status === 'Onboarding Complete' && q.find(p => p.name === 'Una Newling').eterna.at === day(-34), q.find(p => p.name === G[0].name))
 r = await send('calls', CAL); const g0 = (await row(G[0].name))[0]; ok('a10 calls and persistency are on their rows; somebody only on that page isn’t made up', r.body.result === 'saved' && g0.stats?.m3 === 81 && !(await row('Calls Onlyone')).length && (await sql(`select count(*)::int c from door_others where name = 'Calls Onlyone'`))[0].c === 1, [r.body, g0.stats])
 r = await send('policies', POL); const sp = await sql('select s.*, p.name who, p.out from save_policies s join team_people p on p.id = s.person_id where s.team_id = $1', [T])
 ok('a11 all the policies are in, the owner’s own aside', r.body.result === 'saved' && sp.length === 60 && !sp.some(s => /^OW/.test(s.num)) && sp.filter(s => s.out === 'eterna').length === 25 && !r.body.notes.some(x => /left out/.test(x)), [r.body, sp.length])
@@ -62,7 +63,7 @@ ok('a12 with their status and product', sp.filter(s => s.out === 'eterna').every
 q = await quiet(); const N = q.length; console.log(`   ${N} came in, ${sp.length} of 99 policies (39 are the owner's own)`)
 
 // ── b. the same read again ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const still = async () => JSON.stringify([await sql(`select to_jsonb(p) - 'eterna_seen' - 'updated_at' - 'imported_at' p from team_people p order by id`), await sql(`select to_jsonb(s) - 'updated_at' s from save_policies s order by id`), await sql('select count(*) from team_people_log'), await sql('select count(*) from save_log')])
+const still = async () => JSON.stringify([await sql(`select to_jsonb(p) - 'eterna_seen' - 'eterna_kept' - 'updated_at' - 'imported_at' p from team_people p order by id`), await sql(`select to_jsonb(s) - 'updated_at' s from save_policies s order by id`), await sql('select count(*) from team_people_log'), await sql('select count(*) from save_log')])
 const b0 = await still(); for (const [k, rows] of [['contracting', CON], ['onboarding', ONB], ['calls', CAL], ['policies', POL]]) { r = await send(k, rows); ok(`b1 ${k} again: nothing changes`, r.body.result === 'saved' && (k === 'calls' || r.body.changes === 0), r.body) }
 ok('b2 not one row, policy or log line is different', b0 === await still(), [b0.length, (await still()).length])
 

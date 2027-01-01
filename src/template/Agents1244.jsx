@@ -33,6 +33,8 @@ import EternaPerson from './EternaPerson1289'
 import { CameLine, QuietLists, QuietRow, SubCell, SubmittedCard } from './EternaPeople1289'
 import { Part } from './Part1234'
 import { EternaAsk, EternaDrawer } from './Eterna1237'
+import { UplineAsk } from './Packet1301'
+import { readyOf, readyWord } from '../lib/ready1301.js'
 import { HandbookAsk, HandbookDrawer } from './Handbook1229'
 import { PayAdminDrawer } from './PayAdmin1243'
 import { SAMPLE_PAY_ADMIN } from './paySample1243.js'
@@ -141,7 +143,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     remove: act ? a => { setOpen(null); act.remove(a) } : null,
     lead: act ? (a, on) => { setOpen(null); act.lead(a, on) } : null,
     // P1289: somebody from Eterna is on the team's list from now on, or stays off it
-    follow: q => run(() => tr.api.eterna.set(q.id, 'follow'), `You follow ${firstOf(q.name)} now`),
+    follow: q => run(() => tr.api.eterna.set(q.id, 'follow'), `${firstOf(q.name)} is on the list now`),
     off: async q => { if (await run(() => tr.api.eterna.set(q.id, 'off'), `${firstOf(q.name)} is off the list`)) setOpen(null) },
     quiet: p => run(() => tr.api.eterna.set(p.row.id, 'quiet'), `${firstOf(p.name)} is back under Eterna`),
   }
@@ -156,6 +158,7 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
     <section className={`t23 t30t t44${phone ? ' is-phone' : ''}`} aria-label="Agents" data-tab="agents" data-view={view} data-people={people.length}>
       {steps && ll && <LeaderCallAsks ll={ll} real={real} onDone={tr.reload} />}
       {steps && <EternaAsk asks={d.door?.asks} busy={busy} onAnswer={(a, o) => { let r = null; return run(async () => { r = await tr.api.doorAsk(a.id, o?.id || null) }, () => (o ? `Got it. ${a.name} is ${o.name}` : r?.new ? `Got it. ${a.name} has their own row now` : a.which ? 'Got it. We left it out' : 'Got it. Not one of yours')) }} />}
+      {steps && <UplineAsk asks={d.door?.uplines} busy={busy} onAnswer={(a, o) => run(() => tr.api.uplineAnswer(a.upline, o?.id || null), o ? `Got it. ${o.name} is their leader` : 'Got it. They stay with the team’s owner')} />}
       {steps && !admin && <HandbookAsk api={tr.api?.book} />}
       {steps && turns.on && <TurnsNeed t={turns} lines={notTheBots(admin ? turns.lines : turns.mine, d, rules)} card />}
       {steps && d.forms?.on && <FormsNeed people={d.people} rules={rules} onOpen={setOpen} />}
@@ -234,7 +237,8 @@ function Row({ p, view, rules, house, phone, pw, mark, sub = null, gone = false,
   const lead = p.leader ? leaderWord(p.agent || { leader: true }, house) : null
   const step = !r ? (p.needsName ? 'WhatsApp number' : p.agent ? '' : 'WhatsApp only') : view === 'lic' && r.step === 'npn' ? 'NPN done' : stepWord(r.step)
   const know = r?.know && !p.guess && r.know.tone !== 'quiet' ? r.know.text : null // P1245: how we know, and when
-  const next = know || (r?.next && !r.reason.includes(r.next.text) ? r.next.text : null)
+  const door = r && !p.guess ? readyWord(readyOf(r, rules)) : '', wait_ = ['none', 'wait'].includes(r?.know?.tone) // P1301: what's left before their next door. Somebody nobody can reach comes first
+  const next = (wait_ && know) || door || know || (r?.next && !r.reason.includes(r.next.text) ? r.next.text : null)
   const x = view === 'new' && r ? licensingOf(r, rules) : null
   const wait = view === 'lic' && r ? waitingCarriers(r, rules).length : 0
   const close = p.row?.stats?.close

@@ -5,7 +5,7 @@ import { looksLike } from './names1289.js'
 
 // P1289 — everybody in Eterna, on the Agents page. e = team_tracker()'s `eterna` (migration 416), null where Eterna updates are off.
 // The people in it came in by themselves and quietly: they're never in teamPeople(), so no count, status, filter, off-track number or team
-// size has them. They have their own rows here until a leader taps Follow them, or they sign up.
+// size has them. They have their own rows here until a leader taps Put on the list, they sign up, or (P1301) their start in Eterna moves.
 
 export const SUB_PERIODS = [['month', 'This month'], ['last', 'Last month'], ['all', 'All time']]
 const AT = { month: 0, last: 2, all: 4 }

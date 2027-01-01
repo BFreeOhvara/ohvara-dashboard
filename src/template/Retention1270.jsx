@@ -50,7 +50,7 @@ export default function Retention({ phone = false }) {
   return (
     <section className={`r70${phone ? ' is-phone' : ''}`} aria-label="Retention" data-tab="retention" data-month={d.month} aria-busy={r.turning}>
       <div className="fx-tile r70-top">
-        <header className="r70-h"><div><h2>Retention</h2><p>Who’s keeping their policies, and who needs help.{v.rows.some(p => p.quiet) && ' It counts everybody in Eterna, also people you don’t follow yet.'}</p></div>
+        <header className="r70-h"><div><h2>Retention</h2><p>Who’s keeping their policies, and who needs help.{v.rows.some(p => p.quiet) && ' It counts everybody in Eterna, also people who aren’t on your list yet.'}</p></div>
           <div className="r70-tools">
             {!bare && <div className="r70-month" role="group" aria-label="Month"><button type="button" onClick={() => turn(-1)} disabled={d.month <= d.from || r.turning} aria-label="Month before"><ChevronLeft size={18} aria-hidden="true" /></button><b aria-live="polite">{monthWord(d.month)}</b><button type="button" onClick={() => turn(1)} disabled={now || r.turning} aria-label="Next month"><ChevronRight size={18} aria-hidden="true" /></button></div>}
             <button type="button" className="tp-btn ov-ghost r70-goals" onClick={() => setGoals(true)} data-goals-open><Target size={15} aria-hidden="true" />Goals</button></div></header>
@@ -124,7 +124,7 @@ function Person({ p, d, onClose, onMoved }) {
     <Drawer open onClose={onClose} title={p.name} sub={p.risk.n ? `${policies(p.risk.n)} about to fall off, ${ap(p.risk)}` : counted(d) ? 'Nothing about to fall off' : 'No policies from Eterna yet'}>
       <div className="t23-p r70-person" data-retention-person={p.id}>
         {/* P1289: they came in from Eterna, so their policies are here to read and ring nobody */}
-        {p.quiet && (q.set('tab', /^\/(preview\/)?admin/.test(loc.pathname) ? 'tracker' : 'agents'), q.set('person', p.id), <p className="r70-read" data-quiet>They came in from Eterna, so nobody gets told about these. <Link to={`${loc.pathname}?${q}`}>Follow them on the Agents page</Link></p>)}
+        {p.quiet && (q.set('tab', /^\/(preview\/)?admin/.test(loc.pathname) ? 'tracker' : 'agents'), q.set('person', p.id), <p className="r70-read" data-quiet>They came in from Eterna, so nobody gets told about these. <Link to={`${loc.pathname}?${q}`}>Put them on the list, on Agents</Link></p>)}
         <Policies p={p} d={d} onMoved={onMoved} /></div>
     </Drawer>
   )

@@ -61,6 +61,7 @@ begin
   delete from pending_signups where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);
   delete from rep_invites where invited_email like 'robot.%@notices.ohvara.com' and split_part(invited_email, '.', 2) = any (i.runs);
   delete from team_applications where email like 'robot.%@notices.ohvara.com' and split_part(email, '.', 2) = any (i.runs);   -- and the call it booked
+  update door_teams d set uplines = coalesce((select jsonb_object_agg(u.key, u.value) from jsonb_each(d.uplines) u where u.key !~ ('\m(' || array_to_string(i.runs, '|') || ')\M')), '{}') where d.uplines::text ~ ('\m(' || array_to_string(i.runs, '|') || ')\M');   -- P1301: who a robot leader said that somebody is
   delete from pay_rates where source = 'robot'; delete from pay_rules where source = 'robot'; delete from pay_carriers where note = 'robot';   -- P1284: the made-up comp grid the Pay job brings
   delete from copy.caught where to_whom ~ 'robot\.\w+\.\w+@notices\.ohvara\.com';
 

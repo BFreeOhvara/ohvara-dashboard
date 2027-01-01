@@ -3,6 +3,7 @@ import { BadgeDollarSign, Check, CircleHelp, FileSignature, GraduationCap, Messa
 import { Link, useLocation } from 'react-router-dom'
 import { useAccount } from '../kit'
 import { usePhone } from '../m/phone'
+import { MyLeft } from '../Packet1301'
 import { CarriersBox, Now } from '../RecruitParts1246'
 import { Ctx, showCarriers } from '../recruitCtx1246.js'
 import { WAY46, sampleChange } from '../recruitSample1246.js'
@@ -18,7 +19,8 @@ import { CARRIERS, TRAINING } from './where'
 // P1298 — somebody on our team who hasn't sold yet: the way from their license to the first sale. The same steps as the recruit's own page and the
 // Tracker (lib/path1234.js), so nobody keeps two lists. The next step is the blue card. It goes by itself with the first deal.
 // P1300: the same five steps, the same next thing to do and the same carriers as today's Overview (lib/way1300.js, WayCard1300.jsx), in this look.
-// ?way=start, sign, leader, train, call or sale shows another day of it.
+// P1301: what Eterna wants fixed is on top of what's next (Now has it), and the next door with what's left for it is its own card on the right.
+// ?way=start, form, agree, fix, sign, leader, train, orient, ready, call or sale shows another day of it.
 const ICON = { start: UserRound, join: FileSignature, train: GraduationCap, call: PhoneCall, sale: BadgeDollarSign }
 const newcomer = (name, key) => { const f = WAY46[key] || WAY46.sign, [first, ...rest] = name.split(' '); return { ...f, name, leader: 'Marcus Taylor', turn_who: 'Marcus', info: { ...f.info, first, last: rest.join(' ') } } }
 
@@ -39,6 +41,7 @@ export default function FirstSale() {
         </Card>
       </div>
       <div className="nw-stack" data-pieces="">
+        {!last && <div className="r46"><MyLeft /></div>}
         {cars && <Card title="Your carriers" className="nw-cars"><div className="r46"><CarriersBox max={phone ? 3 : 5} /></div></Card>}
         <Card title="Your Team Leader"><ul className="nw-rows"><li className="nw-row"><span className="tp-av" aria-hidden="true">MT</span><span className="nw-row-t"><b>{p.leader}</b><small>Ask anything. No question is too small</small></span><span className="nw-row-e"><Btn icon={MessageSquare} to="/messages">Message</Btn></span></li></ul></Card>
         <Card title="Trainings this week"><ul className="nw-rows">{trainings.map(t => <li key={t.id} className="nw-row"><Link to={TRAINING} className="nw-cover" aria-label={`Open ${t.who}`} /><span className="tp-av" aria-hidden="true"><GraduationCap size={18} /></span><span className="nw-row-t"><b>{t.who}</b><small>{soonOf(wall(t))}, with {t.by}</small></span></li>)}</ul></Card>
