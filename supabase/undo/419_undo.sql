@@ -200,6 +200,7 @@ begin
     execute d;
   end loop;
 end $do$;
+drop table p1300;
 
 CREATE OR REPLACE FUNCTION public.team_steps_open(p team_people)
  RETURNS text[]

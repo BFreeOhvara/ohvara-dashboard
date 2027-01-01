@@ -30,8 +30,7 @@ create index if not exists team_path_due_idx on public.team_path (page_due) wher
 -- 'screen' = the link that opens on the website right after signing up. It shows nothing about the email, and it's gone in two hours.
 alter table public.recruit_links drop constraint if exists recruit_links_how_check;
 alter table public.recruit_links add constraint recruit_links_how_check check (how in ('email', 'copy', 'again', 'mail', 'agent', 'screen'));
-alter table public.app_settings  add column if not exists start_at timestamptz;
-update public.app_settings set start_at = now() where start_at is null;                             -- P1300 is live since
+alter table public.app_settings  add column if not exists start_at timestamptz not null default now();   -- P1300 is live since. A default and no update: nobody changed a setting, so the admin log says nothing
 
 -- What waits for a leader, one row a person and a thing. Worked out by path_turns_now(); this keeps since when, and who heard it.
 create table if not exists public.path_turns (
@@ -1047,6 +1046,7 @@ begin
     execute d;
   end loop;
 end $do$;
+drop table p1300;
 -- 12. Rights: the page asks for its own things only. The rest is for the functions above, and for the server ------------------------
 do $$
 declare f text;
