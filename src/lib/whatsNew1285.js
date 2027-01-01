@@ -11,8 +11,8 @@
 //   name  what it's called on the page; text = one plain sentence
 // No React, no imports: it runs under node --test (src/p1285.test.js checks every row).
 export const WHATS_NEW = [
-  { id: 'way', at: '2026-12-31T23:50-06:00', has: 'path', to: '/?way=sign', name: 'The way to the first sale', text: 'A new licensed agent sees what’s next on Overview, with every carrier contract, until they sell.' },
-  { id: 'turns', at: '2026-12-31T23:49-06:00', has: 'path', to: '/team?agency=house&tab=agents', name: 'Team Leaders know it’s their turn', text: 'Who waits for them, in the bell and on Agents, with the button that does it.' },
+  { id: 'way', at: '2026-12-31T23:40-06:00', has: 'path', to: '/?way=sign', name: 'The way to the first sale', text: 'A new licensed agent sees what’s next on Overview, with every carrier contract, until they sell.' },
+  { id: 'turns', at: '2026-12-31T23:39-06:00', has: 'path', to: '/team?agency=house&tab=agents', name: 'Team Leaders know it’s their turn', text: 'Who waits for them, in the bell and on Agents, with the button that does it.' },
   { id: 'old-call', at: '2026-12-31T12:05-06:00', has: 'oldcall', to: '/?deals=new', name: 'Calls to cancel an old policy', text: 'Submit a deal asks if there’s an old policy to cancel, and puts that call on the calendar.' },
   { id: 'pay-team', at: '2026-12-31T01:58-06:00', has: 'pay', to: '/pay?pay=lead&who=team', name: 'Team Leaders see pay', text: 'Every agent’s comp level, deals and pay, with or without an account. Their own page says so.' },
   { id: 'eterna-all', at: '2026-12-30T20:05-06:00', has: 'eterna', to: '/team?agency=house&tab=agents&eterna=on', name: 'Everybody in Eterna', text: 'Everyone there is on the Agents list, with their contracts, every policy and what they submitted.' },
