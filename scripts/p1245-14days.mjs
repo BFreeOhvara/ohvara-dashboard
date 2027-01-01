@@ -17,6 +17,7 @@ const ok = (what, pass, more = '') => { n++; if (!pass) { bad++; console.log(`BA
 const w = await stage({ site: 'https://t.invalid' })
 await w.sql(`insert into public.team_ai (team_id, is_on, cfg) values ($1, true, '{"tracker_notes":true}') on conflict (team_id) do update set is_on = true, cfg = excluded.cfg`, [TEAM])
 await w.sql(`delete from public.team_people where team_id = $1`, [TEAM])
+await w.sql('insert into public.door_teams (team_id, is_on) values ($1, true) on conflict (team_id) do update set is_on = true', [TEAM])   // jo’s contracts come from Eterna
 const lead = w.client(await w.session(CASEY)), team = teamApi(lead).tracker, portal = portalApi(lead)
 const day = (d, t = '') => { const x = new Date(2026, 11, 28 + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}${t}` }
 
@@ -31,7 +32,7 @@ async function add(k, name, x) {
   }
   p.id = (await w.sql(`insert into public.team_people (team_id, agent_id, name, step, dates, npn, email, carriers, done, step_at, confirmed_at) values ($1, $2, $3, $4, $5, $6, $7, $8, '{}', now(), now()) returning id`,
     [TEAM, p.uid || null, name, x.step, JSON.stringify(x.dates || {}), x.npn || null, x.email || null, JSON.stringify(x.carriers || [])]))[0].id
-  if (x.portal) { await portal.send(p.id, x.portal); p.db = w.client(); await linkApi(p.db).enter(w.linkIn(w.mails.at(-1))); p.api = myPortal(p.db) }
+  if (x.portal) { await portal.send(p.id, x.portal); p.db = w.client(); await linkApi(p.db).enter(w.linkIn(w.mails.at(-1))); p.api = myPortal(p.db); await p.api.home() }   // the page opens right behind the link (P1300: never opened is its own kind of quiet)
   else if (x.account) { p.db = w.client(await w.session(p.uid)) }
 }
 const exam = (d, h = '10:00') => ({ course_start: day(-9), exam_at: day(d, `T${h}`) })
@@ -99,7 +100,7 @@ ok('cal: asked, two nudges, then left alone', got('cal').length === 3, JSON.stri
 ok('eli: the same by email', got('eli').filter(x => /go\?$|test/i.test(x[4]) && !/Good luck|Tomorrow/.test(x[4])).length === 3, JSON.stringify(got('eli')))
 ok('flo and gus: nothing', !got('flo').length && !got('gus').length)
 ok('ivy: still says passed, no NPN', (await row('ivy')).says.some(s => s.key === 'exam_passed'), JSON.stringify((await row('ivy')).says)); ok('ivy: asked every 3 days, not every day', P.ivy.waits >= 2 && P.ivy.waits <= 5, P.ivy.waits)
-ok('jo: signed, then the steps', (await row('jo')).carriers[0].status === 'Sent to Carrier' && P.jo.taps >= 3, `${P.jo.taps}`)
+const jo = (await row('jo')).carriers[0]; ok('jo: signed, next to what Eterna says, then the steps', jo.status === 'Sent to Producer' && !!jo.signed && P.jo.taps >= 3, `${P.jo.taps} ${JSON.stringify(jo)}`)
 ok('the leader: never a question', !got('LEADER').some(x => /\?$/.test(x[4]) || x[3] === 'tracker_question'), JSON.stringify(got('LEADER').filter(x => /\?$/.test(x[4]))))
 ok('the leader: told who went quiet', got('LEADER').some(x => /gone quiet/.test(x[4])))
 ok('no question for a leader in the database', (await w.sql(`select count(*)::int n from team_ai_asks where status in ('open','unconfirmed')`))[0].n === 0)
