@@ -10,7 +10,7 @@ import './leaderLink1225.css'
 // Add on the Team page (P1244). Leaders only, each their own (leader_link*, migration 357); an admin has none.
 
 // "Marcus still has a call booked": the leader met them, so does the call go? Never decided for him.
-export function LeaderCallAsks({ ll, real, onDone }) {
+export function LeaderCallAsks({ ll, real, onDone, Line = null }) {
   const note = useNote()
   const [busy, setBusy] = useState(false)
   const asks = ll.link?.asks || []
@@ -24,6 +24,7 @@ export function LeaderCallAsks({ ll, real, onDone }) {
     } catch (e) { note.bad(e.message || 'That didn’t work. Try again.'); ll.load() }
     setBusy(false)
   }
+  if (Line) return asks.map((a, n) => <Line key={a.id} a={a} n={n} when={askWhen(a.at)} busy={busy} yes={() => answer(a, true)} no={() => answer(a, false)} />) // the new look draws its own line (P1302)
   return (
     <ul className="t25-asks" aria-label="Calls to cancel or keep">{asks.map(a => (
       <li key={a.id} data-call-ask={a.id}>

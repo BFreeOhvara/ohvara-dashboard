@@ -176,13 +176,6 @@ button.nw-st-go { width: 100%; text-align: left; cursor: pointer; color: inherit
 .nw-quick a { display: inline-block; padding: 0 2px; border-radius: 8px; } .nw-quick a:is(:hover, .is-on) { color: var(--nl-ink); text-decoration: underline; text-decoration-color: var(--nl-ring); text-decoration-thickness: 2px; text-underline-offset: 6px; }
 
 /* What's one tap deeper */
-.nw-deep { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--nw-gap); }
-.nw-deep > * { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 62px; padding: 10px 14px 10px 16px; border-radius: 16px; text-align: left; color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-edge); transition: background-color .15s; }
-.nw-deep > *:hover { background: var(--nl-soft-2); }
-.nw-deep > *:focus-visible { outline: 2px solid var(--nl-ring); outline-offset: 2px; }
-.nw-deep svg { flex: none; color: var(--nl-ink-2); } .nw-deep > * > svg:first-child { color: var(--nl-accink); }
-.nw-deep span { flex: 1; min-width: 0; } .nw-deep b { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; line-height: 21px; }
-.nw-deep small { display: block; font-size: 15px; line-height: 20px; color: var(--nl-ink-2); text-wrap: pretty; }
 
 /* A row: who, what about them, when, and one button */
 .nw-rows > * + * { border-top: 1px solid var(--nl-hair); }
@@ -286,7 +279,6 @@ html[data-look='new'] .nw-menu .fx-mrow b { font-size: 15.5px; font-weight: 500;
   .nw-st .nw-fig { font-size: 29px; line-height: 35px; }
   .nw-quick { gap: 4px 22px; } .nw-quick a { min-height: 40px; }
   .nw-grid.is-3 { grid-template-columns: minmax(0, 1fr); }
-  .nw-deep { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   html[data-look='new'] .tp .nw-tabs { display: flex; align-self: stretch; }
   html[data-look='new'] .tp .nw-tabs :is(.nw-tabi, .fx-pt) { flex: 1 1 auto; justify-content: center; height: 40px; padding: 0 10px; font-size: 15.5px; }
   html[data-look='new'] .tp .tp-seg.tp-seg > * { height: 40px; min-height: 40px; font-size: 15px; }
@@ -345,3 +337,8 @@ html[data-look='new'] body .tn-two > .tn-btn.is-good svg { color: var(--nl-good)
 html[data-look='new'] .tp .nw-page:has(.nw-rows .nw-b.fx-accent) .nw-head .tp-primary.fx-accent.fx-accent { color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: none; }
 html[data-look='new'] .tp .nw-page:has(.nw-rows .nw-b.fx-accent) .nw-head .tp-primary.fx-accent.fx-accent:is(:hover, [aria-expanded='true']):not(:disabled) { background: var(--nl-soft-2); }
 html[data-look='new'] .tp .nw-tabs .nw-tabi > small { font-size: 14.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.nw-st-do { display: flex; padding: 0 20px 18px 22px; } .nw-st-do .nw-b { flex: none; }
+@media (max-width: 767.98px) { .nw-st-do { padding: 0 16px 16px; } .nw-st-do > * { flex: 1; } }
+/* P1302: things beside a list are one box with hairlines, never a pile of boxes */
+.nw-side.is-flat, .nw-stack.is-one { gap: 0; align-self: start; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); }
+html[data-look='new'] .nw :is(.nw-side.is-flat, .nw-stack.is-one) > .nw-card.nw-card { border: 0; border-radius: 0; background: none; box-shadow: none; } html[data-look='new'] .nw :is(.nw-side.is-flat, .nw-stack.is-one) > .nw-card + .nw-card { border-top: 1px solid var(--nl-hair); }

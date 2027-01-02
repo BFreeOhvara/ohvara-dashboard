@@ -40,3 +40,6 @@ html[data-look='new'] .nw .r46-bar { flex: none; margin: 0; width: var(--w); pad
 .is-recruit .nw-lines { margin-top: 18px; }
 /* Nothing under 14, also in what's reused */
 html[data-look='new'] .r46 :is(small, em, .r46-access, .r46-never, .r46-src, .r46-menu span small, .r46-acc span small, .r46-row span small, .l46-card li em) { font-size: 14.5px; line-height: 1.45; }
+.nw-r-today > .nw-body { display: flex; flex-direction: column; gap: var(--nw-gap); } .nw-r-left:not(:empty) { margin-top: 14px; }
+html[data-look='new'] .r46 .r46-days .is-done b { color: var(--nl-si-green); background: var(--nl-s-green); }
+html[data-look='new'] .r46-gate > .fx-tile.fx-tile { background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); backdrop-filter: none; -webkit-backdrop-filter: none; } /* P1302: nothing see-through, also before they're in */

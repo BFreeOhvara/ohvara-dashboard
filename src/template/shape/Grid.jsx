@@ -38,7 +38,7 @@ function boxOf(e, leads, rc) {
   return { ...box, mark: l.mark }
 }
 
-export default function Grid({ view, next, side, trainings, onTraining }) {
+export default function Grid({ view, top: numbers, trainings, onTraining }) {
   const week = useWeek(), phone = usePhone(), [wk, setWk] = useState('this'), [params, setParams] = useSearchParams(), [call, setCall] = useState(null), [panel, setPanel] = useState(null), [at, setAt] = useState(null)
   const { data: raw } = useSampleAppointments(), { data: leads } = useSampleLeads(), { data: settings } = useSampleSettings(), { data: blocked } = useSampleBlocks(), tz = settings.timeZone || AGENT_TZ
   const house = useIsHouseLeader(), [layer, setLayer] = useRecruitLayer(), rc = useRecruitCalls(house), appts = raw.filter(a => a.kind !== 'training')
@@ -64,12 +64,12 @@ export default function Grid({ view, next, side, trainings, onTraining }) {
         <Btn className="is-icon" aria-label="Hours and days off" aria-haspopup="menu" aria-expanded={panel === 'more'} onClick={e => { setAt(beside(e, 'below')); setPanel('more') }}><Ellipsis size={18} aria-hidden="true" /></Btn>
       </>}
       main={<Btn blue icon={CalendarPlus} onClick={() => setPanel('book')} data-book>Book a call</Btn>}>
-      {next}
+      {numbers}
       <div className="nw-bar-t">
         <Tabs label="Calendar" value={view} items={[{ key: 'week', label: 'Week', to: '/calendar' }, { key: 'month', label: 'Month', to: '/calendar?view=month' }, { key: 'training', label: 'Trainings', to: TRAINING }]} />
         {view === 'week' && <span className="nw-bar-r"><PillTabs label="Which week" className="nw-tabs nw-weeks" itemClass="nw-tabi" value={wk} onChange={go} items={[{ key: 'this', label: 'This week', count: count('this') }, { key: 'next', label: 'Next week', count: count('next') }]} /></span>}
       </div>
-      {view === 'training' ? trainings : view === 'month' ? <Month events={events} today={clockNow().slice(0, 10)} onOpen={pick} /> : <div className="nw-two">
+      {view === 'training' ? trainings : view === 'month' ? <Month events={events} today={clockNow().slice(0, 10)} onOpen={pick} /> : <>
         {phone ? <Day {...{ here, today, on: shown[0], of, name, openDay, pick, blocked, long }} />
           : <Card className="nw-week" aria-label={picked ? long(picked) : wk === 'next' ? 'Next week' : 'This week'} data-week={wk} style={{ '--days': shown.length }}>
             <div className="nw-week-h"><span className="nw-mini">{zoneAbbr(tz, clockIso(today))}</span>{shown.map(iso => <button key={iso} type="button" className={`tp-bare${iso === today ? ' is-today' : ''}`} aria-pressed={iso === picked} aria-label={iso === picked ? 'Back to the whole week' : `Only ${long(iso)}${iso === today ? ', today' : ''}`} onClick={() => openDay(Number(iso.slice(8)))}>{name(iso)} <b>{Number(iso.slice(8))}</b>{blocked.includes(name(iso)) && wk === 'this' && <small>blocked</small>}</button>)}</div>
@@ -83,8 +83,7 @@ export default function Grid({ view, next, side, trainings, onTraining }) {
             </div>
             <Key events={events.filter(e => shown.includes(e.on))} />
           </Card>}
-        {side}
-      </div>}
+      </>}
       <CallDrawer open={call?.kind === 'recruit' ? null : call} onClose={() => setCall(null)} />
       {house && <RecruitCallDrawer id={rcId} rc={rc} tz={tz} onClose={() => { setCall(null); if (urlRc) setParams(p => { const q = new URLSearchParams(p); q.delete('recruit'); return q }, { replace: true }) }} />}
       <Menu open={panel === 'more'} at={at} onClose={shut} label="Hours and days off" rows={menu} />

@@ -15,7 +15,7 @@ import { Board, CarriersBox, Days, Group, HelpSheet, LeaderCard, Line, News, Now
 import { Ctx, TABS, groupDone, groupWord, groupsOf, nextGroup, portalOf, showCarriers, stepsTitle, stuckOn, useRecruit, whoWord } from '../recruitCtx1246.js'
 import { CLASS46, NEWS46, RECRUITS46, sampleChange } from '../recruitSample1246.js'
 import { beside } from './beside'
-import Side, { Bird, You } from './Side'
+import Side, { Bird, Me, You } from './Side'
 import { Card, Menu, Page, Stat } from './ui'
 
 // P1299 — what a recruit sees, in the same frame as everybody: Today, My steps, My info and My team on the left and them at the bottom of it (light or
@@ -44,17 +44,19 @@ function Portal({ who }) {
 function Desk() {
   const c = useRecruit(), { me, tab, by, signOut } = c, phone = usePhone(), [theme, setTheme] = useTheme(), dark = theme === 'dark', [at, setAt] = useState(null), [open, setOpen] = useState(false), page = { today: Today, steps: Steps, info: Info, team: Team }, P = page[tab]
   const lines = TABS.map(([k, label]) => ({ k, label, to: c.to(k), icon: ICON[k] })), show = e => { setAt(beside(e, 'above')); setOpen(true) }, you = { name: me.name, two: initials(me.name), role: whoWord(me), 'aria-expanded': open }
-  const mine = [
-    { key: 'theme', icon: dark ? SunMedium : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: () => setTheme(dark ? 'light' : 'dark') }, { key: 'l1', line: true },
+  const flip = () => setTheme(dark ? 'light' : 'dark'), mine = [
+    phone && { key: 'theme', icon: dark ? SunMedium : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: flip }, phone && { key: 'l1', line: true },
     by ? { key: 'close', icon: LogOut, label: 'Close their portal', onClick: c.leave } : { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
-  ]
+  ].filter(Boolean)
   return (
     <div className={`tp tp-app fx nw r46 is-recruit${by ? ' is-lead' : ''}`} data-recruit={tab}>
       {!phone && <Side lines={lines} lit={tab} home={false} you={<You {...you} onClick={show} />} />}
       <div className="nw-rt">
         <header className="nw-top">
           {phone ? <span className="nw-brand"><Bird size={24} /><b>ohvara</b></span> : <p className="nw-crumb"><span>Ohvara</span><ChevronRight size={15} aria-hidden="true" /><b>{lines.find(l => l.k === tab)?.label}</b></p>}
-          <div className="nw-mine"><button type="button" className="nw-help" onClick={c.help} data-act="help"><CircleHelp size={18} aria-hidden="true" />I need help</button></div>
+          <div className="nw-mine"><button type="button" className="nw-help" onClick={c.help} data-act="help"><CircleHelp size={18} aria-hidden="true" />I need help</button>
+            {!phone && <button type="button" className="nw-ib" aria-label={dark ? 'Light mode' : 'Dark mode'} data-tip={dark ? 'Light mode' : 'Dark mode'} onClick={flip} data-act="theme">{dark ? <SunMedium size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}</button>}
+            <Me {...you} onClick={e => { setAt(beside(e, 'below')); setOpen(true) }} /></div>
         </header>
         <div className="nw-deck"><div className="nw-col">
           {by && <LeadBar />}
@@ -74,8 +76,8 @@ function Today() {
   const n = [t.view.step && [null, 'Step', t.view.step.n, `of ${t.view.step.of}, ${t.view.step.label.toLowerCase()}`], day && day <= r.days && [null, 'Day', day, `of ${r.days}`], me.course && [null, 'Chapters done', chaptersDone(me.course), `of ${CHAPTERS}`], run > 1 && [null, 'Days in a row', run, 'keep it going']].filter(Boolean)
   return (
     <Page title="Today" n={me.name.split(' ')[0]} className="nw-r-today">
-      <div className="nw-two"><div className="nw-stack"><Now />{n.length > 0 && <div className="nw-stats is-4 nw-r-n" aria-label="Where you are" style={{ '--n': n.length }}>{n.map(([color, k, v, small]) => <Stat key={k} color={color} title={k} fig={v} small={small} />)}</div>}<Card title={stepsTitle(t)} sub={t.view.step ? 'Tap any step to look' : 'All done'}><Line onPick={k => c.go('steps', k)} /></Card></div>
-        <div className="nw-side is-flat"><FormsNudge /><MyLeft /><Card title="Your leader"><LeaderCard /></Card>{showCarriers(c) && <Card title="Your carriers"><CarriersBox /></Card>}{studying ? <Card title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}><Days /></Card> : <Card title="Done so far"><Lately /></Card>}</div></div>
+      <Now />{n.length > 0 && <div className="nw-stats is-4 nw-r-n" aria-label="Where you are" style={{ '--n': n.length }}>{n.map(([color, k, v, small]) => <Stat key={k} color={color} title={k} fig={v} small={small} />)}</div>}<div className="nw-two"><Card title={stepsTitle(t)} sub={t.view.step ? 'Tap any step to look' : 'All done'}><Line onPick={k => c.go('steps', k)} /><div className="nw-r-left"><FormsNudge /><MyLeft /></div></Card>
+        <div className="nw-side is-flat"><Card title="Your leader"><LeaderCard /></Card>{showCarriers(c) && <Card title="Your carriers"><CarriersBox /></Card>}{studying ? <Card title={r.days === 14 ? 'Your two weeks' : `Your ${r.days} days`}><Days /></Card> : <Card title="Done so far"><Lately /></Card>}</div></div>
     </Page>
   )
 }

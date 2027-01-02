@@ -85,3 +85,5 @@ html[data-look='new'] .tp .nw-row.is-done .tp-av.tp-av.tp-av.tp-av { color: var(
   .nw-leg a { min-height: 44px; font-size: 15.5px; }
 }
 .nw-worked .is-line.is-no_show { stroke-dasharray: 2 6; }
+/* P1302: what's next on top, then the steps beside one box with who to ask and what's on */
+.nw-grid.is-first > :first-child { grid-column: 1 / -1; }

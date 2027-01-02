@@ -31,6 +31,7 @@ export default function FirstSale() {
   const x = useWayPage(w, false), { c, setOpen, setHelping } = x, { way } = c, last = { call: { go: 'Start calling', to: '/outreach?show=calls' }, sale: { go: 'Submit a deal', onClick: () => deals.store.open() } }[way.t.kind], cars = showCarriers(c)
   return <Ctx.Provider value={c}>
     <div className="nw-grid is-first" data-way={way.t.kind} data-pieces="">
+      {last ? <Stat one className="is-words" title="What’s next" fig={way.words.title} small={way.words.line} {...last} data-next-step={way.t.kind} /> : <div className="r46"><Now /></div>}
       <Card title="Your way to the first sale" aside={<span className="nw-mini">{way.n} of {way.of} done</span>} className="nw-way">
         <i className="nw-track" role="progressbar" aria-label={`${way.n} of ${way.of} done`} aria-valuenow={way.n} aria-valuemin={0} aria-valuemax={way.of}><b data-wide="" style={{ width: `${(way.n / way.of) * 100}%` }} /></i>
         <ol className="nw-rows">{way.steps.map(s => { const I = ICON[s.key]; return (
@@ -39,8 +40,7 @@ export default function FirstSale() {
         {!last && <div className="r46 nw-left"><MyLeft /></div>}
         <div className="nw-foot nw-foot-b"><Btn icon={FileSignature} {...(cars ? { onClick: () => setCarry(true) } : { to: CARRIERS })} data-way-carriers>Your carriers</Btn>{!p.turns?.stuck && <Btn icon={CircleHelp} onClick={() => setHelping(true)} data-way-stuck>I’m stuck</Btn>}</div>
       </Card>
-      <div className="nw-stack" data-pieces="">
-        {last ? <Stat one className="is-words" title="What’s next" fig={way.words.title} small={way.words.line} {...last} data-next-step={way.t.kind} /> : <div className="r46"><Now /></div>}
+      <div className="nw-stack is-one">
         <Card title="Your Team Leader"><ul className="nw-rows"><li className="nw-row"><Av name={p.leader} color="blue" /><span className="nw-row-t"><b>{p.leader}</b><small>Ask anything. No question is too small</small></span><span className="nw-row-e"><Btn icon={MessageSquare} to="/messages">Message</Btn></span></li></ul></Card>
         <Card title="Trainings this week"><ul className="nw-rows">{trainings.map(t => <li key={t.id} className="nw-row"><Link to={TRAINING} className="nw-cover" aria-label={`Open ${t.who}`} /><span className="tp-av" aria-hidden="true"><GraduationCap size={19} /></span><span className="nw-row-t"><b>{t.who}</b><small>{soonOf(wall(t))}, with {t.by}</small></span></li>)}</ul></Card>
       </div>

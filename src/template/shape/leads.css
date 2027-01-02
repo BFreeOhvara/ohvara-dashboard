@@ -13,11 +13,6 @@
 .nw-bar-r { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
 
 /* The blue strip: who's ringing, or who to call next */
-html[data-look='new'] .nw .nw-callup.nw-callup { display: flex; flex-direction: row; align-items: center; gap: 20px; min-height: 84px; }
-.nw-callup-t { flex: 1; min-width: 0; }
-.nw-callup h2 { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 26px; overflow-wrap: anywhere; }
-.nw-callup p { margin-top: 2px; font-size: 16px; line-height: 23px; text-wrap: pretty; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-.nw-callup .nw-b.nw-b { height: 42px; padding: 0 18px; font-size: 16px; }
 .nw-wave.is-big { flex: none; width: auto; height: 34px; gap: 3px; } .nw-wave.is-big i { width: 3px; background: currentColor; }
 .nw-livesw { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 4px; font-size: 16px; }
 .nw-livesw > button:first-child { text-align: left; font-weight: 500; border-radius: 8px; color: var(--nl-ink); } .nw-livesw > button:first-child:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -88,7 +83,6 @@ html[data-look='new'] .fx-rec:has(.lc-res .rb) button.lc-nudge { display: none; 
   .nw-row:has(> .nw-row-e > [data-finish-deal]) { flex-wrap: wrap; row-gap: 8px; padding-bottom: 12px; }
   .nw-row:has(> .nw-row-e > [data-finish-deal]) > .nw-row-t { flex: 1 1 calc(100% - 60px); }
   .nw-row:has(> .nw-row-e > [data-finish-deal]) > .nw-row-e { margin-left: 48px; }
-  html[data-look='new'] .nw .nw-callup.nw-callup { flex-wrap: wrap; gap: 12px 14px; } .nw-callup-t { flex: 1 1 200px; } .nw-callup > .nw-b.nw-b, .nw-callup > :last-child { flex: 1 0 100%; justify-content: center; }
   .nw-bar-r { width: 100%; margin: 0; flex-wrap: wrap; } html[data-look='new'] .tp .nw-bar-r .fx-find.nw-find { flex: 1 0 100%; } html[data-look='new'] .nw .nw-bar-r .nw-sel { flex: 1 1 40%; min-width: 0; width: auto; } .nw-livesw { flex: 1; justify-content: space-between; }
   .nw-hint { font-size: 15.5px; }
   html[data-look='new'] .fx-rec-f { flex-wrap: wrap; }

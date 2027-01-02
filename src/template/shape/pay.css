@@ -1,6 +1,5 @@
 /* P1296 — Pay: today's Pay page (Pay1243) laid out like the approved picture. The month and the numbers on filled cards, then every day, then the
    next pay days. Nothing about what it says or does changes here. */
-.nw-pay .nw-two { grid-template-columns: minmax(0, 1fr) 340px; }
 html[data-look='new'] .nw .p43 { --p43-paid: var(--nl-good); --p43-exp: var(--nl-acc); gap: 16px; padding: 0; }
 html[data-look='new'] .nw .p86 { gap: 16px; padding: 0; }
 html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
@@ -24,10 +23,11 @@ html[data-look='new'] .nw .p43-total .p43-more { order: 5; font-size: 15px; }
 html[data-look='new'] .nw .p43-from:has(.p43-real) { display: contents; }
 html[data-look='new'] .nw .p43-from > :is(p, .p43-sure) { grid-column: 1 / -1; margin: 0; }
 html[data-look='new'] .nw .p43-from > p + p { margin-top: -12px; }
-html[data-look='new'] .nw .p43-real { grid-column: 2 / -1; grid-row: 2; display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 0; margin: 0; padding: 8px 22px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: inset 0 1px 0 var(--nl-hl), var(--nl-lift); }
-html[data-look='new'] .nw .p43-real > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; } html[data-look='new'] .nw .p43-real > div + div { border-top: 1px solid var(--nl-hair); }
+html[data-look='new'] .nw .p43-real { display: contents; } html[data-look='new'] .nw .p43-real > div:nth-child(n + 3) { display: none; } /* what they owe is a row on top of what's next (Pay.jsx) */
+html[data-look='new'] .nw .p43-real > div { grid-row: 2; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; padding: 20px 22px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); } html[data-look='new'] .nw .p43-real > div:first-child { grid-column: 2; } html[data-look='new'] .nw .p43-real > div + div { grid-column: 3; }
+html[data-look='new'] .nw .p43-real dt { display: flex; flex-direction: column; } html[data-look='new'] .nw .p43-real dt::after { content: 'What Eterna has for you now'; font-size: 15px; font-weight: 400; line-height: 21px; color: var(--nl-ink-2); } html[data-look='new'] .nw .p43-real > div + div dt::after { content: 'Held back in case a policy falls through'; }
 html[data-look='new'] .nw .p43-real dt { font-size: 16px; font-weight: 500; color: var(--nl-ink); }
-html[data-look='new'] .nw .p43-real dd { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 30px; color: var(--nl-ink); font-variant-numeric: tabular-nums; } html[data-look='new'] .nw .p43-real dd.is-back { color: var(--nl-bad); }
+html[data-look='new'] .nw .p43-real dd { margin: 0; font-family: var(--font-display); font-size: 36px; font-weight: 600; line-height: 42px; color: var(--nl-ink); font-variant-numeric: tabular-nums; } html[data-look='new'] .nw .p43-real dd.is-back { color: var(--nl-bad); }
 html[data-look='new'] .nw .p43-cover { padding: 0; border: 0; border-radius: 0; font-size: 15px; } html[data-look='new'] .nw .p43-cover b { font-weight: 500; }
 html[data-look='new'] .nw .p43-foot { padding: 0; border: 0; margin-top: -8px; }
 html[data-look='new'] .nw .p43-lost, html[data-look='new'] .nw .p43-first { padding: 20px; border-radius: 16px; background: var(--nl-card); border: 1px solid var(--nl-line); }
@@ -57,11 +57,10 @@ html[data-look='new'] .nw .p86-month.p43-top.fx-tile.fx-tile { display: flex; }
 html[data-look='new'] .nw .p86-h { padding: 0 0 6px; font-family: var(--nl-mono); font-size: 14px; font-weight: 400; color: var(--nl-ink-3); } html[data-look='new'] .nw .p86-row { padding: 0; }
 html[data-look='new'] .nw .p86-name b { font-size: 16px; font-weight: 500; } html[data-look='new'] .nw .p86-n b, html[data-look='new'] .nw .p86-lvl b { font-size: 15px; font-weight: 400; }
 html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
-@media (max-width: 1279.98px) { .nw-pay .nw-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767.98px) {
   html[data-look='new'] .nw .p43 .p43-top.fx-tile.fx-tile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
-  html[data-look='new'] .nw .p43-total, html[data-look='new'] .nw .p43-real { grid-column: 1 / -1; grid-row: auto; min-height: 0; padding-inline: 18px; }
-  html[data-look='new'] .nw .p43-real > div { min-height: 54px; } html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 22px; line-height: 28px; }
+  html[data-look='new'] .nw .p43-total { grid-column: 1 / -1; grid-row: auto; min-height: 0; padding-inline: 18px; } html[data-look='new'] .nw .p43-real > div.p43-x, html[data-look='new'] .nw .p43-real > div:first-child, html[data-look='new'] .nw .p43-real > div + div { grid-column: auto; grid-row: auto; padding: 16px; }
+  html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 25px; line-height: 31px; }
   html[data-look='new'] .nw .p43-arrow { width: 44px; height: 44px; } html[data-look='new'] .tp .p43-change { min-height: 44px; }
   html[data-look='new'] .nw .p43 .p43-cal { padding: 14px 10px; } html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 4px; } html[data-look='new'] .nw .p43-dow span { text-align: center; padding: 0 0 4px; }
   html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 8px; } html[data-look='new'] .nw .p43-day > b { font-size: 14px; letter-spacing: -.05em; }
@@ -78,3 +77,10 @@ html[data-look='new'] .nw .p43:has(> .p43-cols) :is(.p43-cover, .p43-foot, .p43-
 /* Mine and Team are the page's own tabs; which agent stays */
 html[data-look='new'] .nw .p86-top > .tp-seg, html[data-look='new'] .nw .p86-top[data-pay-who='me'] { display: none; }
 html[data-look='new'] .nw .p43-real dd.is-back { color: var(--nl-bad); }
+/* P1302: beside the month, one box with what's next */
+html[data-look='new'] .nw .nw-pay.is-mine .p43-cols { display: grid; grid-template-columns: minmax(0, 1fr) 372px; align-items: start; gap: var(--nw-gap); }
+html[data-look='new'] .nw .nw-pay.is-mine .p43-side { gap: 0; padding: 20px 22px 12px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); }
+html[data-look='new'] .nw .nw-pay.is-mine .p43-side > .p43-box.fx-tile.fx-tile { padding: 12px 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--nl-hair); overflow: visible; }
+.nw-days { padding-bottom: 10px; } .nw-days > h2 { font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 25px; color: var(--nl-ink); }
+.nw-owe { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 18px; padding: 12px 14px; border-radius: 12px; font-size: 16px; color: var(--nl-si-red); background: var(--nl-s-red); } .nw-owe > span { flex: 1; min-width: 0; } .nw-owe svg { flex: none; margin-top: 3px; } .nw-owe b { font-weight: 600; } .nw-owe small { display: block; font-size: 15px; line-height: 21px; }
+@media (max-width: 1279.98px) { html[data-look='new'] .nw .nw-pay.is-mine .p43-cols { grid-template-columns: minmax(0, 1fr); } }

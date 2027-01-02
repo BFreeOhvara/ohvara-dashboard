@@ -120,3 +120,7 @@ html[data-look='new'] .fx-pal kbd { color: var(--nl-ink-2, var(--ov-mid)); }
 html[data-look='new'] .nw .nw-bill .b48-week.is-fill.is-fill { --cf: var(--nl-card); --cf-2: var(--nl-card); --ci: var(--nl-ink); --ov-hi: var(--nl-ink); --ov-mid: var(--nl-ink-2); --ov-mute: var(--nl-ink-2); --ov-lo: var(--nl-ink-2); color: var(--nl-ink); background: var(--nl-card); border: 1px solid var(--nl-line); }
 /* Discard and Save changes stay at the bottom while they write: on a solid bar, so nothing shows through. */
 @media (max-width: 767.98px) { html[data-look='new'] .nw .fx-form-f { bottom: 10px; z-index: 2; padding: 10px; border: 1px solid var(--nl-line); border-radius: 15px; background: var(--nl-pop); box-shadow: var(--nl-lift); } }
+/* Billing (P1302): this week, this month and your card on top, then what you have and could have, in one box */
+html[data-look='new'] .nw .nw-bill .b80-products { padding: 20px 22px 8px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); }
+html[data-look='new'] .nw .nw-bill .b80-products .b80-ban.b80-ban.b80-ban { padding: 18px 0; border: 0; border-top: 1px solid var(--nl-hair); border-radius: 0; background: none; box-shadow: none; }
+html[data-look='new'] .nw .nw-bill dd small, html[data-look='new'] .nw .nw-bill small.tp-sub, html[data-look='new'] .nw .nw-bill small > small { font-size: 14px; }

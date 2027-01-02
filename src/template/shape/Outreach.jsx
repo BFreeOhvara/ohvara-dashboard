@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { FileUp, Files, List, MessageSquareText, Phone, PhoneCall, TriangleAlert } from 'lucide-react'
+import { FileUp, Files, List, MessageSquareText, Phone, PhoneCall, TriangleAlert, Trophy } from 'lucide-react'
 import { useDataSource, useDialerSide, useReactivation, useSampleSettings } from '../data'
 import { Drawer, useNote } from '../kit'
 import { DialerBody, DialerUsageBanner, ModeSwitch, Offer, TAKEN_OVER } from '../Dialer'
@@ -15,10 +15,9 @@ import { isNativeApp } from '../../lib/native'
 import { shown } from '../../lib/deedstoneCall'
 import { DESKTOP_HINT, NO_PRESS, TEXTS_SOON, hours, startBlock, talkTime, usageOf } from '../../lib/dialer.js'
 import { DEFAULT_TIMEZONE } from '../../lib/timezones.js'
-import { todayRow } from '../outreachLogic1212'
 import { callTaken, useCallAsked } from './callNow'
 import { Tag } from './bits'
-import { Btn, Card, Count, Page, Quick } from './ui'
+import { Btn, Card, Count, Page, Quick, Stat } from './ui'
 import { useIntoView } from './useIntoView'
 import { useToday } from './useToday'
 import { CALLS_LOG, outreachPlace } from './where'
@@ -30,19 +29,27 @@ const num = n => Number(n || 0).toLocaleString('en-US'), people = n => (n === 1 
 export default function Outreach() {
   const go = useNavigate(), { search } = useLocation(), place = outreachPlace(search), phone = usePhone(), side = useDialerSide(), dial = side.useDialer({ fast: true }), { data: d } = dial, rx = useReactivation(), { lists: all = [] } = rx.useLists(), lists = liveCampaigns(all), today = useToday(), sheets = useCallSheets()
   const [adding, setAdding] = useState(place.add), [deep, setDeep] = useState(null), shut = () => { setDeep(null); if (place.list) go('/outreach', { replace: true }) }, on = !!d?.session, plan = !!d && !d.unavailable && !!d.subscription && d.subscription.status !== 'ended', one = place.list && lists.find(l => l.id === place.list)
-  const texted = lists.some(l => ['texts', 'both'].includes(l.mode || 'texts')), setup = plan && !d.cell, open = on || setup
+  const texted = lists.some(l => ['texts', 'both'].includes(l.mode || 'texts')), setup = plan && !d.cell, open = on || setup, t = d?.today || {}
   return (
     <Page title="Outreach" sub="Calls and texts to the lists you bring in" className="nw-out"
       tools={<>{sheets.on && <Btn icon={Phone} onClick={() => sheets.store.open({ came: 'new' })} data-new-call>New call</Btn>}<Btn icon={List} to={CALLS_LOG}>Call log</Btn></>} main={<Btn blue icon={FileUp} onClick={() => setAdding(true)} data-import-btn>Import a list</Btn>}>
       {d && !d.unavailable && <DialerUsageBanner data={d} phone={false} />}
-      <section className={`nw-card fx-tile nw-duo${open ? ' is-open' : ' nw-one'}`} aria-label="Calls and texts">
+      {d && !d.unavailable && lists.length > 0 && <div className="nw-stats" role="group" aria-label="Today" data-pieces="">
+        <Stat icon={PhoneCall} title="Calls today" small={`${num(t.connects)} picked up, ${talkTime(t.talk_secs)} talking`} fig={num(t.dials)} data-quick="dials" />
+        <Stat icon={MessageSquareText} title="Texts sent today" small={`${num(t.replies)} wrote back`} fig={num(t.texts_sent)} data-quick="texts" />
+        <Stat icon={Trophy} title="Sold today" small={t.sold ? 'From your own lists' : 'Nobody yet today'} fig={num(t.sold)} data-quick="sold" />
+      </div>}
+      <Card className="nw-outc" aria-label="Calls and texts">
+      <section className={`nw-duo${open ? ' is-open' : ' nw-one'}`} aria-label="Calls and texts">
         <Calls d={d} dial={dial} side={side} plan={plan} setup={setup} phone={phone} focus={place.call} any={lists.length > 0} onHours={() => setDeep('hours')} onOffer={() => setDeep('offer')} />
         <Texts d={d} n={today.call.filter(r => r.kind === 'hot').length} on={texted} any={lists.length > 0} blue={open} onWhat={() => setDeep('what')} />
       </section>
-      {d && !d.unavailable && lists.length > 0 && <Quick label="Today" className="nw-quick" rows={[...todayRow(d).map(x => [x.v, WORDS[x.k] || x.label.toLowerCase(), x.k])]} />}
-      {lists.length > 0 ? <div className="nw-listgrid" data-pieces="">{lists.map(l => <OneList key={l.id} l={l} rx={rx} />)}</div>
-        : <Card className="nw-none"><b>No lists yet</b><p>Bring in people you already have, from a file or one by one. We text them, you call them, and anybody who wants to talk shows on Leads.</p><Btn icon={FileUp} onClick={() => setAdding(true)}>Import a list</Btn></Card>}
+      <div className="nw-lists">
+      {lists.length > 0 ? <><h2>Your lists</h2><ul className="nw-rows">{lists.map(l => <OneList key={l.id} l={l} rx={rx} />)}</ul></>
+        : <div className="nw-none"><b>No lists yet</b><p>Bring in people you already have, from a file or one by one. We text them, you call them, and anybody who wants to talk shows on Leads.</p><Btn icon={FileUp} onClick={() => setAdding(true)}>Import a list</Btn></div>}
       {lists.length > 1 && <button type="button" className="nw-more nw-alll" onClick={() => setDeep('lists')} data-all-lists><Files size={15} aria-hidden="true" />See all your lists, or merge two</button>}
+      </div>
+      </Card>
 
       <Drawer open={!!one} onClose={shut} title={one?.name || 'Your list'} sub="Everybody on it, and how we reach them"><div className="nw-onelist"><ReactivationCards hot={false} only={l => l.id === place.list} dialerLink={false} /></div></Drawer>
       <Drawer open={deep === 'lists'} onClose={shut} title="Your lists" sub="Who we call and text for you"><div className="nw-alllists"><ReactivationCards hot={false} dialerLink={false} empty={<p className="nw-quiet">No lists yet.</p>} /></div></Drawer>
@@ -53,7 +60,6 @@ export default function Outreach() {
     </Page>
   )
 }
-const WORDS = { dials: 'calls today', connects: 'picked up', talk: 'talking', texts: 'texts sent', replies: 'replied', sold: 'sold' }
 const Track = ({ pct, label, level = '' }) => <i className={`nw-track is-${level}`} role="progressbar" aria-label={label} aria-valuenow={Math.round(Math.min(100, pct))} aria-valuemin={0} aria-valuemax={100}><b data-wide="" style={{ width: `${Math.min(100, pct)}%` }} /></i>
 const Label = ({ icon: Icon, children }) => <h2 className="nw-duo-h"><Icon size={19} aria-hidden="true" />{children}</h2>
 
@@ -115,12 +121,12 @@ function OneList({ l, rx }) {
   const p = l.progress || {}, total = p.total || l.callable || 0, mode = l.mode || 'texts', live = (rx.useLeadTypes ? rx.useLeadTypes() : []).find(t => t.key === (l.lead_type || 'mortgage_protection'))?.live ?? true, waits = !live && ['working', 'waiting_scrub'].includes(l.status) && mode !== 'dialer', chip = WORD[l.status]
   const way = (Icon, word, v, on) => <div className={`nw-way-l${on ? '' : ' is-off'}`}><Icon size={17} aria-hidden="true" /><span>{word}<b>{on ? `${num(v)} of ${num(total)}` : 'Off'}</b></span><Track pct={on && total ? (v / total) * 100 : 0} label={`${word}: ${num(v)} of ${num(total)}`} /></div>
   return (
-    <Card className="nw-alist" aria-label={l.name} data-list={l.id}>
-      <header><Link to={`/outreach?list=${l.id}`} className="nw-cover" aria-label={`Open ${l.name}`} /><h2>{l.name}</h2><p>{[leadTypeLabel(l.lead_type, true), `${num(total)} ${people(total)}`, p.booked > 0 && `${p.booked} booked`].filter(Boolean).join(', ')}</p>{chip && <Tag color={chip[0]}>{chip[1]}</Tag>}</header>
+    <li className="nw-row nw-alist" data-list={l.id}>
+      <Link to={`/outreach?list=${l.id}`} className="nw-cover" aria-label={`Open ${l.name}`} />
+      <div className="nw-row-t"><h3>{l.name}{chip && <Tag color={chip[0]}>{chip[1]}</Tag>}</h3><p>{[leadTypeLabel(l.lead_type, true), `${num(total)} ${people(total)}`, p.booked > 0 && `${p.booked} booked`].filter(Boolean).join(', ')}</p>{waits && <p role="status">{waitCardLine(l.lead_type)}</p>}</div>
       {way(Phone, 'Called', l.dialer?.dialed, mode !== 'texts')}{way(MessageSquareText, 'Texted', p.texted ?? p.worked, mode !== 'dialer')}
-      {waits && <p className="nw-hint" role="status">{waitCardLine(l.lead_type)}</p>}
-      <footer>{['working', 'draft', 'paused'].includes(l.status) && <ModeSwitch list={l} rx={rx} />}{l.status === 'draft' && <Btn to={`/outreach?list=${l.id}`}>Start it</Btn>}</footer>
-    </Card>
+      <div className="nw-row-e">{['working', 'draft', 'paused'].includes(l.status) && <ModeSwitch list={l} rx={rx} />}{l.status === 'draft' && <Btn to={`/outreach?list=${l.id}`}>Start it</Btn>}</div>
+    </li>
   )
 }
 

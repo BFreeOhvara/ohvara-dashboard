@@ -1,11 +1,18 @@
 /* P1299 — Activity: today's list and filters (Activity1231), one day at a time, a color per kind. It fills the sheet and only the list scrolls. */
 html[data-look='new'] .nw .nw-act .nw-body > .fx-page { padding: 0; }
 html[data-look='new'] .nw .nw-act .fx-actgrid { gap: var(--nw-gap); align-items: stretch; }
+/* P1302: how many of each kind are the row of numbers on top, each one tap to only those; under it the day, as tall as the screen */
 @media (min-width: 768px) {
-  html[data-look='new'] .nw .nw-act .fx-actgrid.fx-actgrid { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(250px, 30%, 360px); height: calc(100vh - var(--l85, 0px) - 201px); min-height: 300px; }
-  html[data-look='new'] .nw .nw-act .fx-actgrid > :is(.fx-act-day, .fx-kinds) { grid-column: auto; height: 100%; min-height: 0; } html[data-look='new'] .nw .nw-act .fx-kinds { overflow-y: auto; scrollbar-width: thin; }
+  html[data-look='new'] .nw .nw-act .fx-actgrid.fx-actgrid { display: flex; flex-direction: column; height: calc(100vh - var(--l85, 0px) - 225px); min-height: 520px; }
+  html[data-look='new'] .nw .nw-act .fx-actgrid > .fx-act-day { order: 2; flex: 1; min-height: 0; height: auto; }
+  html[data-look='new'] .nw .nw-act .fx-actgrid > .fx-kinds.fx-kinds { order: 1; flex: none; display: flex; flex-flow: row nowrap; align-items: stretch; gap: 10px; height: auto; padding: 0; overflow: visible; background: none; border: 0; box-shadow: none; }
+  html[data-look='new'] .nw .nw-act .fx-actgrid { position: relative; } html[data-look='new'] .nw .nw-act .fx-kinds .a31-who { position: absolute; z-index: 2; right: 0; top: -58px; width: 230px; margin: 0; }
+  html[data-look='new'] .nw .nw-act .fx-kinds .fx-kind-l { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; margin: 0; }
+  html[data-look='new'] .nw .nw-act .fx-kinds :is(.a31-all, .fx-kind) { min-width: 0; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); }
+  html[data-look='new'] .nw .nw-act .fx-kinds .a31-all { flex: none; width: 168px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: baseline; gap: 0 8px; } html[data-look='new'] .nw .nw-act .fx-kinds .a31-all em { grid-column: 1 / -1; margin: 0; }
+  html[data-look='new'] .nw .nw-act .fx-kinds .fx-kind { height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; } html[data-look='new'] .nw .nw-act .fx-kinds .fx-kind > .tp-num { grid-column: 2; grid-row: 1; justify-self: start; font-size: 22px; font-weight: 600; } html[data-look='new'] .nw .nw-act .fx-kinds .fx-kind > b { grid-column: 1 / -1; grid-row: 2; font-size: 15px; } html[data-look='new'] .nw .nw-act .fx-kinds .fx-kind > .fx-meter { grid-column: 1 / -1; }
+  html[data-look='new'] .nw .nw-act .fx-kinds :is(.a31-all, .fx-kind).is-on { background: var(--nl-one); border-color: transparent; color: var(--nl-on); } html[data-look='new'] .nw .nw-act .fx-kinds :is(.a31-all, .fx-kind).is-on :is(b, em, span) { color: var(--nl-on); }
 }
-@media (max-height: 760px) { html[data-look='new'] .nw .nw-act .fx-kind { padding-top: 4px; padding-bottom: 4px; } }
 html[data-look='new'] .nw .nw-act .a31-dayh { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 14px; padding: 16px 18px 14px; border-bottom: 1px solid var(--nl-hair); }
 .nw-act .a31-dayn { text-align: center; } .nw-act .a31-dayn h2 { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 30px; color: var(--nl-ink); } .nw-act .a31-dayn small { font-size: 15px; line-height: 21px; color: var(--nl-ink-2); }
 .nw-act .a31-dayn button { position: relative; font: inherit; font-weight: 600; color: var(--nl-accink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .nw-act .a31-dayn button::after { content: ''; position: absolute; inset: -13px -10px; }
@@ -30,10 +37,9 @@ html[data-look='new'] .nw .nw-act .fx-kind { font-size: 16px; } html[data-look='
 html[data-look='new'] .nw .nw-act .fx-meter { height: 6px; background: var(--nl-soft-2); } html[data-look='new'] .nw .nw-act .fx-meter i { background: var(--k); }
 
 /* The call log */
-.nw-log .nw-two { grid-template-columns: minmax(0, 1fr) 316px; }
 .nw-log .nw-cols, .nw-logged { display: grid; grid-template-columns: 32px minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 84px; align-items: center; gap: 0 14px; }
 .nw-log .nw-cols :last-child { text-align: right; } .nw-logged { min-height: 60px; } .nw-logged .nw-why small { display: block; color: var(--nl-ink-3); font-size: 14px; } .nw-logged .nw-why { color: var(--nl-ink); }
-.nw-works .nw-card-h { flex-wrap: wrap; gap: 10px; }
+.nw-works-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .nw-works table { width: 100%; border-collapse: collapse; font-size: 15px; }
 .nw-works :is(th, td) { padding: 10px 0; text-align: right; font-weight: 400; color: var(--nl-ink); } .nw-works td { font-family: var(--nl-mono); font-size: 15px; } .nw-works td small { font-size: 14px; color: var(--nl-ink-3); }
 .nw-works thead th { padding: 0 0 8px; font-family: var(--nl-mono); font-size: 14px; color: var(--nl-ink-3); } .nw-works tbody tr { border-top: 1px solid var(--nl-hair); }
@@ -42,7 +48,6 @@ html[data-look='new'] .nw .nw-act .fx-meter { height: 6px; background: var(--nl-
 .nw-pips { display: flex; gap: 4px; margin: 10px 0 8px; } .nw-pips i { flex: 1; height: 8px; border-radius: 4px; background: var(--nl-quiet-hover); } .nw-pips .is-on { background: var(--nl-acc); }
 .nw-took { min-height: 52px; } .nw-took + .nw-took { border-top: 1px solid var(--nl-hair); }
 [data-calls-today] > .nw-b { width: 100%; margin-top: 12px; }
-@media (max-width: 1279.98px) { .nw-log .nw-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767.98px) {
   .nw-act .nw-tools { width: 100%; } html[data-look='new'] .nw .nw-act .nw-tools .nw-sel { flex: 1; width: auto; }
   .nw-ev > .nw-row { padding: 10px 0; } .nw-ev .nw-row-t b { display: inline; } .nw-ev .nw-row-t b svg { vertical-align: -3px; margin-left: 4px; } .nw-ev-more { margin-left: 0; }

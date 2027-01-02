@@ -43,3 +43,10 @@ test('what’s where: nothing lost, and what left Overview has its new place', (
   assert.ok(!PLACES.some(l => JSON.stringify(waysOf(l).new || '').includes('/?open=')), 'nothing is one tap deeper on Overview anymore')
   assert.equal(leadsPlace('?open=go').go, true)
 })
+test('small.css is what its maker makes from today’s styles', async () => {
+  const { small } = await import('../scripts/p1302/small.mjs')
+  assert.equal(readFileSync(`${DIR}small.css`, 'utf8').replace(/\r/g, ''), small().replace(/\r/g, ''), 'run node scripts/p1302/small.mjs again')
+})
+test('Team’s title counts the same people as its tabs: who’s on the list and who came in from Eterna', () => {
+  assert.match(read('Team.jsx'), /n=\{`\$\{t\.people\.length \+ quiet\} people`\}/); assert.match(read('Agents.jsx'), /start: started\.length \+ quiet\.length, sell: sells\.length/)
+})

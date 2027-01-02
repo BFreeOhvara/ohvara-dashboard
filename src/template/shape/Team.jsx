@@ -17,7 +17,7 @@ import { usePhone } from '../m/phone'
 import { LogoWait } from '../../components/shared/Loader'
 import { PageError } from '../../components/shared/PageError'
 import { teamTotals } from '../../lib/team1120'
-import { hasSubs, readEterna } from '../../lib/eterna1289.js'
+import { hasSubs, quietLists, readEterna } from '../../lib/eterna1289.js'
 import { withRules } from '../../lib/tracker1223.js'
 import { useKept } from '../../hooks/useKept'
 import { apiKey } from '../../lib/keep.js'
@@ -62,6 +62,7 @@ function Lead({ page }) {
   ].filter(Boolean)
   if (at.page) return <Page title={at.page === 'pays' ? 'What the team pays for' : 'Who keeps their policies'} back={{ to: '/team', label: 'Team' }} className={`nw-team is-${at.page}`}>{at.page === 'pays' ? <section className="fx-tile nw-card" data-tab="pays"><TeamBilling /></section> : <Retention phone={phone} />}</Page>
 
+  const came = quietLists(t.tr.data ? readEterna(t.tr.data.eterna, withRules(t.tr.data.rules)) : null), quiet = came.near.length + came.more.length // who came in from Eterna counts too, so the title is Getting started and Selling together
   const everyone = boardOf(t.everyone, period), tot = teamTotals(t.everyone, period)
   // Off the team, or in charge of part of it: the same two questions today's page asks.
   const doAsk = async () => {
@@ -74,7 +75,7 @@ function Lead({ page }) {
   }
   const q = ask && { name: ask.a.name, first: ask.a.name.split(' ')[0] }
   return (
-    <Page title="Team" n={`${t.people.length} people`} view={`${at.tab}|${search.replace(/[?&]person=[^&]*/, '')}`} className={`nw-team is-${at.tab}`}
+    <Page title="Team" n={`${t.people.length + quiet} people`} view={`${at.tab}|${search.replace(/[?&]person=[^&]*/, '')}`} className={`nw-team is-${at.tab}`}
       tools={<Btn className="is-icon" aria-label="Team settings" aria-haspopup="menu" aria-expanded={menu?.key === 'gear'} onClick={e => setMenu({ key: 'gear', at: beside(e, 'below') })} data-team-gear><Settings size={18} aria-hidden="true" /></Btn>}
       main={<Btn blue icon={UserPlus} aria-haspopup="menu" aria-expanded={menu?.key === 'add'} onClick={e => setMenu({ key: 'add', at: beside(e, 'below') })} data-team-add>Add somebody</Btn>}>
       {listen.on && <div className="nw-listen" role="status"><span className="nw-live is-call"><i aria-hidden="true" /></span><span className="tp-grow">Listening to <b>{listen.on.name}</b>. Only you hear it.</span><Btn icon={Square} onClick={() => listen.stop()}>Stop listening</Btn></div>}

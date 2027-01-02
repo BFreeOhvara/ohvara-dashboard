@@ -27,8 +27,9 @@ const STEPS = { 1: 'you brought them in', 2: 'one step further down' }
 const okMonth = m => (/^\d{4}-(0[1-9]|1[0-2])$/.test(m || '') ? `${m}-01` : null)
 
 // src: 'real' | 'sample' where the page isn't inside the agent's own portal (the owner's, in Admin). look: one page in a drawer, { id, load } and either why
-// (an admin's look, written down) or lead (a leader's copy). onLost: they don't lead the team any more.
-export default function PayPage({ phone = false, look = null, src = null, onLost }) {
+// (an admin's look, written down) or lead (a leader's copy). onLost: they don't lead the team any more. next: what goes on top beside the month (only the
+// new look has it, P1302).
+export default function PayPage({ phone = false, look = null, src = null, onLost, next = null }) {
   const [params, setParams] = useSearchParams(), note = useNote(), root = useRef(null)
   const [at, setAt] = useState(() => ({ month: (!look && okMonth(params.get('month'))) || thisMonth(), view: VIEWS.some(v => v.key === params.get('view')) ? params.get('view') : 'pay' }))
   const mine = usePay(at.month, !look, src), says = mine.data ? !!mine.data.leads : null, [leads, setLeads] = useState(says)
@@ -53,7 +54,7 @@ export default function PayPage({ phone = false, look = null, src = null, onLost
   const pick = id => { was.current.now = (root.current?.closest('[data-ma-scroll]') || document.scrollingElement)?.scrollTop || 0; open(id) }
   if (look) return <Theirs look={look} phone={phone} at={at} onAt={setAt} onLost={onLost} />
   if (who && leads === null && mine.loading) return <LogoWait size="page" onRetry={mine.reload} />
-  const own = <Page s={mine} phone={phone} at={at} onAt={setAt} />
+  const own = <Page s={mine} phone={phone} at={at} onAt={setAt} next={next} />
   if (!leads) return own
   return (
     <div className={`tp-page fx-page p86${phone ? ' is-phone' : ''}`} ref={root}>
@@ -68,7 +69,7 @@ function Theirs({ look, onLost, ...rest }) {
   useEffect(() => { if (gone) tell.current?.() }, [gone])
   return <Page s={s} look={look} {...rest} />
 }
-function Page({ s, look = null, phone, at, onAt }) {
+function Page({ s, look = null, phone, at, onAt, next = null }) {
   const [params, setParams] = useSearchParams(), { month, view } = at, [day, setDay] = useState(null), [howOn, setHow] = useState(false), [held, setHeld] = useState(null), how = howOn || (!look && params.get('open') === 'how')
   const cur = s.data?.month === month ? s.data : null, lost = !cur && !!s.error, lead = !!look?.lead
   if (cur && held !== cur) setHeld(cur)              // the frame stays while another month loads
@@ -110,6 +111,7 @@ function Page({ s, look = null, phone, at, onAt }) {
           <Month d={cur} lost={lost} monthly={d.me.how === 'monthly'} today={d.today} month={month} view={view} day={day} onDay={setDay} narrow={phone || !!look} quiet={first} them={readOnly} />
         </section>
         <aside className="p43-side">
+          {next?.(d)}
           {asks.length > 0 && !readOnly && <Asks asks={asks} tools={tools} />}
           {asks.length > 0 && lead && <Fold title={`Still open (${asks.length})`} open name="open">{asks.map(({ i }) => <Deal key={i.key} i={i} {...tools} />)}</Fold>}
           {unsure.length > 0 && <Fold title={`No number on ${deals(unsure.length)}`} open={asks.length === 0} name="unsure">{unsure.map(i => <Deal key={i.key} i={i} {...tools} />)}</Fold>}

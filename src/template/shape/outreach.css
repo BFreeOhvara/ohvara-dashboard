@@ -1,5 +1,5 @@
 /* P1298 — Outreach: calls and texts in one card with two halves, then the lists. */
-html[data-look='new'] .nw .nw-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
+html[data-look='new'] .nw .nw-duo { display: grid; color: inherit; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .nw-half { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 22px 26px 24px; }
 .nw-half + .nw-half::before { content: ''; position: absolute; left: 0; top: 22px; bottom: 24px; width: 1px; background: currentColor; opacity: .22; }
 .nw-duo-h { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 22px; }
@@ -26,26 +26,24 @@ html[data-look='new'] .nw .nw-dialer .fx-tile.dl-hero { padding: 0; background: 
 html[data-look='new'] .nw .nw-dialer .fx-tile.dl-hero:is(::before, ::after) { display: none; }
 html[data-look='new'] .nw .nw-dialer .dl-ctl { flex-wrap: wrap; }
 
-.nw-listgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--nw-gap); }
-html[data-look='new'] .nw .nw-card.nw-alist.fx-tile { display: flex; flex-direction: column; gap: 14px; }
-.nw-alist header { position: relative; padding-right: 4px; } .nw-alist header > .nw-cover { position: absolute; inset: -8px; border-radius: 12px; } .nw-alist header > .nw-cover:focus-visible { outline: 2px solid var(--nl-ring); }
-.nw-alist h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; } .nw-alist header:hover h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.nw-alist header p { margin-top: 3px; font-size: 15px; line-height: 22px; color: var(--nl-ink-2); } .nw-alist header .tp-chip { margin-top: 4px; }
+html[data-look='new'] .nw .nw-card.nw-outc { padding: 10px; } .nw-outc > .nw-duo { border-radius: 12px; }
+.nw-lists { padding: 20px 12px 8px; } .nw-lists > h2 { font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 25px; color: var(--nl-ink); }
+.nw-row.nw-alist { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(120px, 1fr) minmax(120px, 1fr) minmax(212px, auto); align-items: center; gap: 8px 26px; min-height: 76px; }
+.nw-alist h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 16px; font-weight: 600; line-height: 22px; color: var(--nl-ink); overflow-wrap: anywhere; } .nw-alist .nw-row-t p { margin-top: 2px; font-size: 15px; line-height: 21px; color: var(--nl-ink-2); }
 .nw-way-l { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 6px 10px; font-size: 15px; color: var(--nl-ink); }
-.nw-way-l svg { color: var(--nl-ink-2); } .nw-way-l > span { display: flex; justify-content: space-between; gap: 10px; } .nw-way-l b { font-weight: 500; font-variant-numeric: tabular-nums; } .nw-way-l .nw-track { grid-column: 2; }
-.nw-way-l.is-off { color: var(--nl-ink-2); } .nw-way-l.is-off .nw-track { opacity: .5; }
-.nw-alist footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; } .nw-alist footer:empty { display: none; }
-.nw-alist .dl-mode { margin: 0; } html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg { display: inline-flex; width: auto; }
+.nw-way-l svg { color: var(--nl-ink-2); } .nw-way-l > span { display: flex; justify-content: space-between; gap: 10px; } .nw-way-l b { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; } .nw-way-l .nw-track { grid-column: 2; }
+.nw-way-l.is-off { color: var(--nl-ink-2); } .nw-way-l.is-off .nw-track { visibility: hidden; }
+.nw-alist .nw-row-e { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; } .nw-alist .dl-mode { margin: 0; } html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg { display: inline-flex; width: auto; }
 .nw-alll { gap: 8px; align-self: flex-start; }
 .nw-onelist .rx-card > header :is(b, .rx-ic) { display: none; }
 html[data-look='new'] .nw-offer .dl-offer { padding: 0; background: none; border: 0; box-shadow: none; }
-@media (max-width: 1199.98px) { .nw-listgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw-huge { font-size: 60px; line-height: 66px; } .nw-duo.is-open { grid-template-columns: minmax(0, 1fr) !important; } }
+@media (max-width: 1199.98px) { .nw-row.nw-alist { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); padding-block: 14px; } .nw-alist .nw-row-e { grid-column: 1 / -1; justify-content: flex-start; } .nw-huge { font-size: 60px; line-height: 66px; } .nw-duo.is-open { grid-template-columns: minmax(0, 1fr) !important; } }
 @media (max-width: 767.98px) {
   html[data-look='new'] .nw .nw-duo { grid-template-columns: minmax(0, 1fr); }
   .nw-half { padding: 18px 18px 20px; } .nw-half + .nw-half::before { left: 18px; right: 18px; top: 0; bottom: auto; width: auto; height: 1px; }
   .nw-duo-a .nw-b { flex: 1 1 auto; } .nw-ln { min-height: 44px; }
-  .nw-listgrid { grid-template-columns: minmax(0, 1fr); }
-  .nw-duo-u, .nw-way-l, .nw-alist header p { font-size: 15.5px; }
+  .nw-row.nw-alist { grid-template-columns: minmax(0, 1fr); gap: 10px; } .nw-lists { padding: 16px 8px 6px; }
+  .nw-duo-u, .nw-way-l, .nw-alist .nw-row-t p { font-size: 15.5px; }
   html[data-look='new'] .nw .nw-alist .dl-mode, html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg { width: 100%; } html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg > * { flex: 1; }
 }
 /* When they can call: each zone's hours as a blue bar, larger words, no box around it. */

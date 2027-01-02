@@ -1,5 +1,5 @@
 /* P1299 — Calendar: today's week (screens/Calendar) with filled boxes, a color per kind (kinds.js), and beside it what's next, what's left today and what this week holds. */
-.nw-cal .nw-two { grid-template-columns: minmax(0, 1fr) 316px; }
+.nw-cal .nw-two { grid-template-columns: minmax(0, 1fr) 316px; gap: 0; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); } html[data-look='new'] .nw .nw-cal .nw-two > .nw-card.nw-card { border: 0; background: none; box-shadow: none; } .nw-cal .nw-two > .nw-card + .nw-card { border-left: 1px solid var(--nl-hair); border-radius: 0; } /* P1302: the month and the day you tap are one box */
 .nw-card.nw-week { padding: 0; overflow: hidden; }
 .nw-week-h { display: grid; grid-template-columns: 64px repeat(var(--days), minmax(0, 1fr)); border-bottom: 1px solid var(--nl-hair); }
 .nw-week-h > .nw-mini { align-self: center; padding-right: 12px; text-align: right; }
@@ -24,14 +24,12 @@
 .nw-strip small { font-size: 14px; } .nw-strip b { font-size: 19px; font-weight: 500; line-height: 24px; color: var(--nl-ink); } .nw-strip .is-today small { color: var(--nl-ink); font-weight: 500; }
 .nw-strip span { display: flex; gap: 3px; height: 7px; } .nw-strip i { width: 7px; height: 7px; border-radius: 50%; background: var(--k); }
 .nw-strip [aria-pressed='true'] { background: var(--nl-btn); border-color: var(--nl-btn-line); } .nw-strip [aria-pressed='true'] :is(b, small) { color: var(--nl-blue-btn-ink); } .nw-strip [aria-pressed='true'] i { background: var(--nl-on); }
-.nw-week-l { margin: -4px 0 -6px; } .nw-week-l li { display: flex; align-items: center; gap: 12px; min-height: 34px; font-size: 15px; color: var(--nl-ink); } .nw-week-l .nw-mini { margin-left: auto; }
 /* Trainings, as a list */
 .nw-train .nw-row { min-height: 72px; } .nw-train .nw-row-t small + small { color: var(--nl-ink-3); }
 .nw-train .nw-row-t p { margin-top: 2px; max-width: 68ch; font-size: 15px; line-height: 22px; color: var(--nl-ink-2); }
 .nw-date { flex: none; width: 52px; padding: 8px 0; border-radius: 10px; text-align: center; background: var(--nl-quiet); font-size: 18px; font-weight: 500; line-height: 22px; color: var(--nl-ink); } .nw-date small { display: block; font-family: var(--nl-mono); font-size: 14px; font-weight: 400; line-height: 18px; color: var(--nl-ink-2); }
-@media (max-width: 1399.98px) { .nw-cal .nw-two { grid-template-columns: minmax(0, 1fr); } .nw-cal .nw-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1399.98px) { .nw-cal .nw-two { grid-template-columns: minmax(0, 1fr); } .nw-cal .nw-two > .nw-card + .nw-card { border-left: 0; border-top: 1px solid var(--nl-hair); } }
 @media (max-width: 767.98px) {
-  .nw-cal .nw-side { display: flex; }
   .nw-train .nw-row { flex-wrap: wrap; } .nw-train .nw-row-t { flex: 1 1 calc(100% - 70px); } .nw-train .nw-row-e { width: 100%; } .nw-train .nw-row-e .nw-b { flex: 1; }
 }
 /* The month */

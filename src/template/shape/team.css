@@ -5,7 +5,7 @@
 .nw-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; } .nw-card-h .nw-filter { margin: 0; }
 .nw-filter.is-more { flex-wrap: wrap; margin-top: -4px; }
 html[data-look='new'] .nw .nw-filter .fx-find.nw-find { flex: 0 1 260px; margin-right: auto; } html[data-look='new'] .nw .nw-card-h .nw-filter .fx-find.nw-find { width: 240px; margin: 0; }
-html[data-look='new'] .nw .nw-filter .nw-sel { width: 158px; }
+html[data-look='new'] .nw .nw-filter .nw-sel { width: 158px; }html[data-look='new'] .nw .is-apps .nw-filter .nw-sel { width: 174px; }
 html[data-look='new'] .nw .nw-filter .nw-b.is-on { background: var(--nl-quiet-hover); box-shadow: inset 0 0 0 1.5px var(--nl-blue); }
 
 .nw-person { display: grid; grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) 92px; align-items: center; gap: 0 18px; min-height: 70px; }
@@ -125,3 +125,11 @@ html[data-look='new'] .nw .is-retention .r70-h h2 { display: none; }
 html[data-look='new'] .nw .nw-wins .t83-feed small { overflow: visible; white-space: normal; }
 @media (max-width: 767.98px) { html[data-look='new'] .tp .nw-parts.nw-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; } html[data-look='new'] .tp .nw-parts.nw-tabs .nw-tabi { flex: none; scroll-snap-align: start; } }
 @media (max-width: 767.98px) { .nw-board-all .nw-card-h > :not(h2):not(:last-child), .nw-board-all .nw-card-h > :first-child { flex: 1 0 100%; } html[data-look='new'] .tp .nw-board-all .nw-seg { width: 100%; } html[data-look='new'] .tp .nw-board-all .nw-seg > * { flex: 1; } }
+/* P1302: who keeps their policies: the numbers are the row on top, then agents and carriers in one box */
+html[data-look='new'] .nw .is-retention .r70 > .fx-tile.r70-top.r70-top { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+html[data-look='new'] .nw .is-retention .r70-kpis { gap: var(--nw-gap); } html[data-look='new'] .nw .is-retention .r70-kpis > div { padding: 18px 20px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: var(--nl-lift); }
+html[data-look='new'] .nw .is-retention .r70-kpis dd { font-size: 30px; line-height: 38px; }
+html[data-look='new'] .nw .is-retention .r70-card:has(+ .r70-card) { border-bottom: 0; border-radius: 18px 18px 0 0; } html[data-look='new'] .nw .is-retention .r70-card + .r70-card { margin-top: calc(var(--r70-gap, 14px) * -1); border-top: 1px solid var(--nl-hair); border-radius: 0 0 18px 18px; }
+/* What the team pays for: one box, its lines are rows */
+html[data-look='new'] .nw .is-pays .ag-status { padding: 0; border: 0; background: none; } html[data-look='new'] .nw .is-pays .ag-sum > div { padding: 4px 0 4px 18px; border: 0; border-left: 1px solid var(--nl-hair); border-radius: 0; } html[data-look='new'] .nw .is-pays .ag-sum > div:first-child { padding-left: 0; border-left: 0; } html[data-look='new'] .nw .is-pays .ag-sum b { font-size: 30px; line-height: 38px; }
+html[data-look='new'] .nw .is-pays .ag-items { gap: 0; } html[data-look='new'] .nw .is-pays .ag-items li { padding: 14px 0; border: 0; border-top: 1px solid var(--nl-hair); border-radius: 0; background: none; }

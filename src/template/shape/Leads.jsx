@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChartLine, FileUp, PhoneIncoming, Plus, Search, Sprout, UserPlus } from 'lucide-react'
+import { CalendarCheck, ChartLine, ClipboardCheck, FileUp, Phone, PhoneIncoming, Plus, Search, UserPlus } from 'lucide-react'
 import { useNote } from '../kit'
 import { Select } from '../Select'
 import { NoShowUndo } from '../LeadOutcome'
@@ -8,7 +8,7 @@ import { LeadDrawer } from '../screens/Leads'
 import { BookCall } from '../TemplateFrame'
 import { useDeals } from '../useDeals1282'
 import { AddLeadsCard } from '../Products955'
-import { useSampleBilling } from '../data'
+import { useSampleBilling, useSampleLeads } from '../data'
 import { ReactivateDrawer } from '../Reactivate'
 import { useProducts } from '../useProducts'
 import { agentStatusOf, isLiveCall, liveAt, needsResult, notInterestedLine } from '../agentView'
@@ -19,10 +19,10 @@ import { usd } from '../motion'
 import { DRAG_REFUSED } from '../leadDrag'
 import { useResultDrag } from '../ResultDrag'
 import { targetOf } from '../../lib/deedstoneCall'
-import { agoText } from '../hotList1181'
+import { agoText, transfersToday } from '../hotList1181'
 import { beside } from './beside'
 import Columns from './Columns'
-import { LiveSwitch, PastLive, RingingCard } from './Live'
+import { LiveSwitch, PastLive } from './Live'
 import LeadsGo from './LeadsGo'
 import Spend from './Spend'
 import { leadGroups } from './leadCount'
@@ -31,13 +31,14 @@ import { useNarrow } from './useNarrow'
 import { callOf } from './callOf'
 import { Asking, CallBtn, Group, Ringing, Row } from './people'
 import { useWork } from './useWork'
-import { Btn, Card, Deep, Menu, Page, Tabs } from './ui'
+import { Btn, Card, Menu, Page, Stat, Tabs } from './ui'
 import { useToday } from './useToday'
 import { soonOf, whenOf } from './today'
 import { LEAD_TABS, STANDS, leadsPlace, outreachFrom } from './where'
 
-// P1298 — Leads: who's ringing or who to call next (the blue strip), then everybody: in columns by where they stand, who's hot, or as one list. Live
-// transfers is a switch on top. One tap deeper: the live transfers that came in, and fresh leads. Their own lists, calls and texts are on Outreach.
+// P1298 — Leads. P1302: four numbers on top (who to call now, which calls to mark, what's coming up, live transfers), each with its one way on, then everybody:
+// in columns by where they stand, who's hot, or as one list. Live transfers is a switch on top. How they go has the charts and the fresh leads. Their own
+// lists, calls and texts are on Outreach.
 const nameOf = l => `${l.first_name} ${l.last_name}`
 const home = l => [l.city, l.state].filter(Boolean).join(', ')
 const join = (...x) => x.filter(Boolean).join(', ')
@@ -58,7 +59,8 @@ const TITLE = { booked: 'Booked', follow: 'Follow up', no_show: 'No show', sold:
 const NOBODY = { hot: ['Nobody’s hot right now', 'When somebody texts back wanting to talk, or a call comes in live, they’re here first.'], booked: ['Nobody’s booked', 'Booked calls show here and on your calendar.'], follow: ['No follow-ups', 'Mark a call “Follow up” and it shows here on its day.'], no_show: ['No no-shows', 'Somebody who misses a booked call shows here.'], sold: ['No sales yet', 'Mark a call “Sold” and it shows here.'], not_interested: ['Nobody said no', 'People who said no show here.'], all: ['No leads yet', 'Add people you already have, and they show here.'] }
 
 export default function Leads() {
-  const { search } = useLocation(), { id } = useParams(), old = !id && outreachFrom(search)
+  const { search } = useLocation(), { id } = useParams(), { data: leads, loading } = useSampleLeads(), old = !id && outreachFrom(search)
+  if (id && !loading && !leads.some(l => l.id === id)) return <Navigate to={`/leads${search}`} replace /> // somebody who isn't theirs, or they have no leads
   return old ? <Navigate to={old} replace /> : <Everybody id={id} place={leadsPlace(search)} />
 }
 function Everybody({ id, place }) {
@@ -92,13 +94,20 @@ function Everybody({ id, place }) {
     : stand !== 'all' ? [group(TITLE[stand], some(by[stand] || []), plain)]
     : [group('Call now', today.call.filter(fitsRow), wait), group('How did it go?', today.result.filter(fitsRow), wait), group('Coming up', some(coming), plain), group('No show', some(by.no_show || []), plain), group('Sold', some(by.sold || []), plain), group('Not interested', some(by.not_interested || []), plain),
       ...(n ? [group('We’re still calling these', some(by.team || []), plain), group('Closed', some(by.closed || []), plain)] : [])]).filter(Boolean)
+  const over = today.result[0], came = transfersToday(leads)
   const empty = !total && !today.call.length && !today.result.length // nobody at all yet: what to do about it instead of five empty columns
   const none = NOBODY[tab === 'hot' ? 'hot' : stand], shut = () => { setAdding(null); if (place.add) go('/leads') }, down = () => { setDeep(null); if (place.spend || place.go) go('/leads') }
 
   return (
     <Page title="Leads" n={`${total} ${total === 1 ? 'person' : 'people'}`} view={`${tab}|${stand}|${type}`} className="nw-leads" tools={<>{has('leads') && <LiveSwitch named={place.live} />}{total > 0 && <Btn icon={ChartLine} aria-haspopup="dialog" onClick={() => setDeep('go')} data-leads-go>How they go</Btn>}</>}
       main={<Btn blue icon={Plus} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu({ at: beside(e, 'under') })} data-import-btn>Add leads</Btn>}>
-      {ringing ? <RingingCard r={ringing} /> : next && <NextUp r={next} rx={rx} />}
+      {!empty && <div className={`nw-stats nw-lead-n${has('leads') ? ' is-4' : ''}`} role="group" aria-label="Your leads in numbers" data-pieces="">
+        {ringing ? <Stat one icon={Phone} title="Call now" small={`${ringing.name} is ringing. Answer on your phone`} fig={today.call.length} go="See who it is" to={`/leads/${ringing.id}`} data-ringing={ringing.id} />
+          : <Stat one icon={Phone} title="Call now" small={next ? `${next.name} first. ${next.kind === 'hot' ? `“${next.line}”` : next.line}` : 'Nobody is waiting on you'} fig={today.call.length} foot={next && <CallBtn {...callOf(next, rx)} name={next.name} label={`Call ${next.name.split(' ')[0]}`} />} data-next={next?.id} />}
+        <Stat icon={ClipboardCheck} title="How did it go?" small={over ? `${over.name}, ${over.line.split(', ').slice(1).join(', ') || over.line}` : 'Every call is marked'} fig={today.result.length} go={over ? 'Mark the result' : null} onGo={over ? () => w.mark(over.lead) : null} act="result" />
+        <Stat icon={CalendarCheck} title="Coming up" small={coming[0] ? `${nameOf(coming[0])}, ${lineOf(coming[0]).when}` : 'Nothing is booked'} fig={coming.length} go="See your calendar" to="/calendar" />
+        {has('leads') && <Stat icon={PhoneIncoming} title="Live transfers" small={came.total ? `${came.answered} of ${came.total} answered today` : 'None today yet'} fig={came.total} go="See who called" onGo={() => setDeep('live')} act="live" />}
+      </div>}
       {empty ? <Card className="nw-none" data-no-leads=""><b>Nobody here yet</b><p>Add somebody who asked about coverage, or bring in a list you already have. Everybody stays here, from the first call until it’s sold.</p><span className="nw-none-a"><Btn icon={UserPlus} onClick={() => setAdding('one')}>One person</Btn><Btn icon={FileUp} onClick={() => setAdding('list')}>A list</Btn></span></Card> : <>
       <div className="nw-bar-t">
         <Tabs label="Leads" value={tab} items={tabs} />
@@ -111,10 +120,6 @@ function Everybody({ id, place }) {
       {board ? <Columns rows={today.call.filter(r => r.kind === 'hot' && fitsRow(r))} leads={leads.filter(fits)} today={today} w={w} deals={deals} drag={drag} grab={grab} lineOf={lineOf} nameOf={nameOf} />
         : <Card className="nw-list" data-tab={tab === 'list' ? stand : tab}>{shown.length > 0 ? shown : <div className="nw-none"><b>{n ? 'Nobody by that name' : none[0]}</b><p>{n ? 'Check the spelling, or look on Everyone.' : none[1]}</p></div>}</Card>}
       </>}
-      {has('leads') && <Deep label="More on leads" rows={[
-        { k: 'live', icon: PhoneIncoming, label: 'Live transfers that came in', line: past.length ? `${past.length} so far` : 'None yet', onClick: () => setDeep('live') },
-        { k: 'spend', icon: Sprout, label: 'Fresh leads', line: `${money(dailyTotal(billing.spend))} a day. What they brought in`, onClick: () => setDeep('spend') },
-      ]} />}
       <AddLeadsCard compact />
       {undoing.length > 0 && <div className="ldg-undo">{undoing.map(l => <NoShowUndo key={l.id} lead={l} />)}</div>}
       {id && <LeadDrawer id={id} onBook={() => setBook(id)} onClose={() => (window.history.state?.idx > 0 ? go(-1) : go(`/leads${search}`))} />}
@@ -122,19 +127,9 @@ function Everybody({ id, place }) {
       <ReactivateDrawer open={!!adding} one={adding === 'one'} onClose={shut} />
       {book && <BookCall open to={book} onClose={() => setBook(null)} />}
       {deep === 'live' && <PastLive leads={leads} past={past} draw={plain} onClose={down} />}
-      <LeadsGo open={deep === 'go'} onClose={down} />
+      <LeadsGo open={deep === 'go'} onClose={down} spend={has('leads') ? { words: `Fresh leads, ${money(dailyTotal(billing.spend))} a day`, open: () => setDeep('spend') } : null} />
       {deep === 'spend' && has('leads') && <Spend onClose={down} />}
       {w.ui}
     </Page>
-  )
-}
-
-// Nobody's ringing: who to call next, with the button right there.
-function NextUp({ r, rx }) {
-  return (
-    <section className="nw-card fx-tile nw-one nw-callup" aria-label="Who to call next" data-next={r.id}>
-      <div className="nw-callup-t"><h2>Next to call: {r.name}</h2><p>{r.kind === 'hot' ? `“${r.line}”` : [r.line, r.kind !== 'asked' && r.place].filter(Boolean).join(', ')}</p></div>
-      <CallBtn {...callOf(r, rx)} name={r.name} label={`Call ${r.name.split(' ')[0]}`} />
-    </section>
   )
 }

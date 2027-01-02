@@ -45,9 +45,9 @@ export function Count({ k, value, format = n => Math.round(n).toLocaleString('en
   return run ? <><span className="sr-only">{format(to)}</span><span aria-hidden="true">{format(to * n)}</span></> : <>{format(to)}</>
 }
 
-// A number: a small picture, its name, one short line, the number, and one way on at its foot (go). onGo = the foot is a button of its own, and only that is pressed (act: its data-act). one = the page's blue card. color = a dot, when the word says where somebody stands.
-export function Stat({ one = false, color = null, icon: Icon = null, title, fig, small, to = null, onClick = null, go = null, onGo = null, act = undefined, className = '', children = null, ...rest }) {
-  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-h">{Icon && <span className="nw-tile" aria-hidden="true"><Icon size={20} /></span>}<span><span className="nw-st-l">{color && <Dot color={color} />}{title}</span>{small && <span className="nw-st-s">{small}</span>}</span></span><span className="nw-fig">{fig}</span>{children}</span>{go && (onGo ? <button type="button" className="nw-st-go" onClick={onGo} data-act={act}>{go}<ChevronRight size={17} aria-hidden="true" /></button> : <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>)}</>
+// A number: a small picture, its name, one short line, the number, and one way on at its foot (go). onGo = the foot is a button of its own, and only that is pressed (act: its data-act). foot = a real button there instead. one = the page's blue card. color = a dot, when the word says where somebody stands.
+export function Stat({ one = false, color = null, icon: Icon = null, title, fig, small, to = null, onClick = null, go = null, onGo = null, act = undefined, foot = null, className = '', children = null, ...rest }) {
+  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-h">{Icon && <span className="nw-tile" aria-hidden="true"><Icon size={20} /></span>}<span><span className="nw-st-l">{color && <Dot color={color} />}{title}</span>{small && <span className="nw-st-s">{small}</span>}</span></span><span className="nw-fig">{fig}</span>{children}</span>{go && (onGo ? <button type="button" className="nw-st-go" onClick={onGo} data-act={act}>{go}<ChevronRight size={17} aria-hidden="true" /></button> : <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>)}{foot && <span className="nw-st-do">{foot}</span>}</>
   if (to) return <Link to={to} className={cls} {...rest}>{inner}</Link>
   return onClick ? <button type="button" className={cls} onClick={onClick} {...rest}>{inner}</button> : <section className={cls} aria-label={title} {...rest}>{inner}</section>
 }
@@ -59,15 +59,6 @@ export function Pick({ on = false, color = null, title, fig, small, to, away = f
 export const Quick = ({ rows, label, ...rest }) => (
   <ul className="nw-quick" aria-label={label} {...rest}>{rows.filter(Boolean).map(([v, l, k, to, on]) => { const inner = <><b>{v}</b> {l}</>; return <li key={k || l}>{to ? <Link to={to} className={on ? 'is-on' : ''} aria-current={on ? 'true' : undefined} data-quick={k}>{inner}</Link> : <span data-quick={k}>{inner}</span>}</li> })}</ul>
 )
-
-// What's one tap deeper: a quiet tile with what's behind it. rows: { k, icon, label, line, to | onClick, dot }
-export function Deep({ rows, label = 'More' }) {
-  const list = rows.filter(Boolean)
-  return list.length > 0 && <nav className="nw-deep" aria-label={label} data-pieces="">{list.map(({ k, icon: Icon, label: l, line, to, onClick, dot }) => {
-    const inner = <><Icon size={19} aria-hidden="true" /><span><b>{l}{dot && <i className="nw-dot" role="img" aria-label="New" />}</b><small>{line}</small></span><ChevronRight size={16} aria-hidden="true" /></>
-    return to ? <Link key={k} to={to} data-deep={k}>{inner}</Link> : <button key={k} type="button" aria-haspopup="dialog" onClick={onClick} data-deep={k}>{inner}</button>
-  })}</nav>
-}
 
 export const Card = ({ title, aside = null, sub = null, className = '', children, ...rest }) => (
   <section className={`fx-tile nw-card ${className}`} aria-label={typeof title === 'string' ? title : undefined} {...rest}>

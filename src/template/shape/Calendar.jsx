@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Video } from 'lucide-react'
+import { CalendarDays, Clock, Phone, Video } from 'lucide-react'
 import { useSampleAppointments, useWeek } from '../data'
 import { timeLabel } from '../leadLifecycle'
 import { useIsHouseLeader, useRecruitCalls } from '../recruitCalls1211'
@@ -12,19 +12,14 @@ import { CallBtn, Row } from './people'
 import { useBook } from './useBook'
 import { useToday } from './useToday'
 import Grid from './Grid'
-import { Btn, Card } from './ui'
+import { Btn, Card, Stat } from './ui'
 
-// P1299 — Calendar: who's next is the blue strip on top, then Week, Month or Trainings. The week (Grid.jsx) has who's left today and what this week
-// holds beside it. Their agency's trainings sit on it like a call does, and Trainings is the same ones as a list.
+// P1299 — Calendar. P1302: three numbers on top (who's next, who's left today, what this week holds), then Week, Month or Trainings (Grid.jsx). Their agency's trainings sit on it like a call does, and Trainings is the same ones as a list.
 export default function Calendar() {
   const q = new URLSearchParams(useLocation().search), view = q.get('show') === 'training' ? 'training' : q.get('view') === 'month' ? 'month' : 'week', { data: all } = useSampleAppointments(), [training, setTraining] = useState(null)
-  return <><Grid view={view} next={<Next />} side={<Beside all={all} />} trainings={<Trainings />} onTraining={setTraining} /><Training t={training} onClose={() => setTraining(null)} /></>
+  return <><Grid view={view} top={<Numbers all={all} />} trainings={<Trainings />} onTraining={setTraining} /><Training t={training} onClose={() => setTraining(null)} /></>
 }
 const nextOf = today => { const due = today.call.find(r => r.kind === 'due'); return { due, next: due || today.later.find(r => r.lead) } }
-function Next() {
-  const today = useToday(), { due, next } = nextOf(today)
-  return next ? <section className="nw-card fx-tile nw-one nw-callup" aria-label="Next" data-next-up><div className="nw-callup-t"><h2>{due ? 'Now' : 'Next'}, {timeLabel(next.at)}: {next.name}</h2><p>{[next.line, next.place].filter(Boolean).join(', ')}</p></div><CallBtn name={next.name} label={`Call ${next.name.split(' ')[0]}`} {...callOf(next, today.rx)} /></section> : null
-}
 function Training({ t, onClose }) {
   const note = useNote(), [kept, setKept] = useState(t), x = t || kept
   if (t && t !== kept) setKept(t)
@@ -38,18 +33,19 @@ function Training({ t, onClose }) {
   )
 }
 
-// Who's left today, and how much of each this week.
-function Beside({ all }) {
-  const today = useToday(), book = useBook(), week = useWeek(), rc = useRecruitCalls(useIsHouseLeader()).data?.calls || [], { next } = nextOf(today), left = today.later.filter(r => r !== next)
+// Who's next, who's left today (one tap), and how much of each this week.
+function Numbers({ all }) {
+  const today = useToday(), book = useBook(), week = useWeek(), rc = useRecruitCalls(useIsHouseLeader()).data?.calls || [], { due, next } = nextOf(today), left = today.later.filter(r => r !== next), [open, setOpen] = useState(false)
   const days = week.days.map(([, n]) => week.isoOf(n)), inWeek = iso => iso >= days[0] && iso <= days.at(-1), here = all.filter(a => inWeek(a.iso ? a.iso.slice(0, 10) : week.isoOf(a.date))), n = f => here.filter(f).length, follow = a => /follow/i.test(a.label || '')
-  const rows = [['blue', 'Appointments', n(a => a.kind !== 'training' && !follow(a) && !a.old)], ['yellow', 'Follow-ups', n(follow)], ['purple', 'Recruiting', rc.filter(c => inWeek(c.at.slice(0, 10))).length], ['orange', 'Old policies to cancel', book.rows.filter(r => ['now', 'tried'].includes(r.old.state) && !r.ended).length], ['green', 'Trainings', n(a => a.kind === 'training')]].filter(r => r[2] > 0)
+  const kinds = [['appointment', 'appointments', n(a => a.kind !== 'training' && !follow(a) && !a.old)], ['follow-up', 'follow-ups', n(follow)], ['recruiting call', 'recruiting calls', rc.filter(c => inWeek(c.at.slice(0, 10))).length], ['old policy to cancel', 'old policies to cancel', book.rows.filter(r => ['now', 'tried'].includes(r.old.state) && !r.ended).length], ['training', 'trainings', n(a => a.kind === 'training')]].filter(r => r[2] > 0)
   return (
-    <aside className="nw-side is-flat" aria-label="Today and this week">
-      <Card title="Left today" aside={<span className="nw-mini">{left.length}</span>}>
-        {left.length ? <ul className="nw-rows">{left.map(r => <Row key={r.key} to={r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={/follow/i.test(r.line) ? 'gray' : 'blue'} line={r.line} when={timeLabel(r.at)} />)}</ul> : <p className="nw-quiet">Nothing else on your calendar today.</p>}
-      </Card>
-      {rows.length > 0 && <Card title="This week"><ul className="nw-week-l">{rows.map(([c, w, k]) => <li key={w}><i className={`nw-d nk-${c}`} aria-hidden="true" />{w}<span className="nw-mini">{k}</span></li>)}</ul></Card>}
-    </aside>
+    <div className="nw-stats" role="group" aria-label="Today and this week" data-pieces="">
+      {next ? <Stat one icon={Phone} title={due ? 'Now' : 'Next'} small={[next.name, next.place].filter(Boolean).join(', ')} fig={timeLabel(next.at)} foot={<CallBtn name={next.name} label={`Call ${next.name.split(' ')[0]}`} {...callOf(next, today.rx)} />} data-next-up />
+        : <Stat one icon={Phone} title="Next" small="Nobody is booked right now" fig="Free" data-next-up />}
+      <Stat icon={Clock} title="Left today" small={left.length ? left.slice(0, 2).map(r => `${r.name.split(' ')[0]} ${timeLabel(r.at)}`).join(', ') : 'Nothing else on your calendar today'} fig={left.length} go={left.length ? 'See who' : null} onGo={left.length ? () => setOpen(true) : null} act="left" />
+      <Stat icon={CalendarDays} title="This week" small={kinds.map(([one, more, k]) => `${k} ${k === 1 ? one : more}`).join(', ') || 'Nothing booked yet'} fig={kinds.reduce((t, r) => t + r[2], 0)} />
+      <Drawer open={open} onClose={() => setOpen(false)} title="Left today"><ul className="nw-rows">{left.map(r => <Row key={r.key} to={r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={/follow/i.test(r.line) ? 'gray' : 'blue'} line={r.line} when={timeLabel(r.at)} />)}</ul></Drawer>
+    </div>
   )
 }
 

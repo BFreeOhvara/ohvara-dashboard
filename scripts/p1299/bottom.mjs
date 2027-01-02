@@ -20,5 +20,5 @@ const film = async to => {
   const shot = async () => pngjs.PNG.sync.read(await p.screenshot()), a = await shot(); for (let y = 90; y < 890; y += 80) await p.mouse.move(y % 160 ? 1420 : 30, y, { steps: 24 }); await p.mouse.move(2, 2); await p.waitForTimeout(900); const z = await shot(); let n = 0, m = 0; const w = new Set()
   for (let i = 0; i < a.data.length; i += 4) { const d = Math.max(...[0, 1, 2].map(k => Math.abs(a.data[i + k] - z.data[i + k]))); if (d > 1) { n++; m = Math.max(m, d); w.add(`${Math.floor((i / 4 % 1440) / 80) * 80},${Math.floor(i / 5760 / 60) * 60}`) } } say(n === 0, `mouse over ${to} in the dark leaves nothing`, { n, m, w: [...w].slice(0, 6) }); await p.close()
 }
-await Promise.all([long('/clients', 1440, 900), long('/leads?tab=list', 1440, 900), long('', 1024, 768), long('/leads', 390, 844, true), grows(), fits('/activity'), film(''), film('/calendar'), film('/activity')])
+await Promise.all([long('/team', 1440, 900), long('/leads?tab=list', 1440, 900), long('', 1024, 768), long('/leads', 390, 844, true), grows(), fits('/activity'), film(''), film('/calendar'), film('/activity')])
 await b.close(); console.log(out.join('\n')); process.exit(out.some(x => x[0] === '✗') ? 1 : 0)

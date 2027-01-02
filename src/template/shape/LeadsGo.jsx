@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Sprout } from 'lucide-react'
 import Chart from '../Chart'
 import { CampaignBody } from '../Campaign1166'
 import { Drawer, Seg } from '../kit'
@@ -11,13 +12,14 @@ import { useProducts } from '../useProducts'
 import { Dot } from './bits'
 import { leadGroups } from './leadCount'
 import { KINDS, monthsOf } from './months.js'
+import { Btn } from './ui'
 import { useToday } from './useToday'
 import Worked from './Worked'
 
 // P1302 — how their leads go, one tap deeper on Leads (it was on Overview). /leads?open=go
-export default function LeadsGo({ open, onClose }) {
+export default function LeadsGo({ open, onClose, spend = null }) {
   const today = useToday()
-  return <Drawer open={open} onClose={onClose} title="How your leads go"><Leads today={today} /></Drawer>
+  return <Drawer open={open} onClose={onClose} title="How your leads go"><Leads today={today} />{spend && <div className="nw-foot nw-foot-b"><Btn icon={Sprout} onClick={spend.open} data-fresh>{spend.words}</Btn></div>}</Drawer>
 }
 // How the leads are going: worked by month, what came in for what they spend, and calls and texts.
 const WEEKS = [4, 8, 12], words = n => `Last ${n} weeks`, LINE = [{ key: 'v', label: 'Came in', color: 'var(--nl-blue)' }]
