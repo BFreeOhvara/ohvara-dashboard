@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Select } from '../Select'
+import { useMemo, useState } from 'react'
+import { Drawer, Seg } from '../kit'
 import TeamWins from '../TeamWins1188'
 import { useTeamMemberPage } from '../useTeamPage'
 import { LogoWait } from '../../components/shared/Loader'
@@ -12,31 +12,34 @@ import { placeWords, totalsOf, usePeriod } from './place'
 import { onSampleDay } from './clock'
 import { Av, Tag } from './bits'
 import { Ringing } from './people'
-import { Card, Page, Stat } from './ui'
+import { Podium } from './Podium'
+import { split } from './split.js'
+import { Btn, Card, Page, Stat } from './ui'
 import Contests from './Contests'
 import { boardOf, useMySales, withMine } from './useTeamNow'
 
 // Their own newest win is the deal in their Clients, not a made-up one with another number.
 const asSold = (wins, mine) => { const r = mine.week.rows[0], at = '2026-11-02T17:58:00Z', i = wins.findIndex(w => w.agent_id === 's-own'); return !r || i < 0 ? wins : wins.map((w, k) => (k === i ? { ...w, carrier: r.carrier, product: r.product || null, ap: r.ap, at } : w)).sort((a, b) => String(b.at).localeCompare(String(a.at))) }
 
-// P1293 — the leaderboard and the team's wins, the same for a leader (a tab on Team) and an agent (See everybody on Overview). One list with
-// everybody in it, in place of three steps for the first three and a list for the rest. The time picker is on the card it changes.
-export function Ranks({ rows, period, onPeriod, totals, wins, agents, api, onChange, sales = true, first = null, children = null }) {
-  const mine = useMySales()
-  const [first3, ...rest] = totals, at = rows.findIndex(a => a.you)
+// P1302 — the leaderboard, the same for a leader (a tab on Team) and an agent: the numbers, then the first three on the podium and everybody else as a list
+// under it, for today, this week, this month or all of it. Contests and the team's wins (and for a leader what was submitted, for an agent who's on the team)
+// are one tap deeper, at the foot of it. deep: [{ key, label, title, sub, el }]
+const SPAN = { today: 'Today', week: 'Week', month: 'Month', all: 'All' }
+export function Ranks({ rows, period, onPeriod, totals, wins, agents, api, onChange, sales = true, deep = [], onOpen = null }) {
+  const mine = useMySales(), [open, setOpen] = useState(null), { stand, rest } = split(rows), at = rows.findIndex(a => a.you), [first3, ...more] = totals, when = periodWord(period)
+  const sheets = [{ key: 'wins', label: 'Team wins', title: 'Team wins', el: <div className="nw-wins nw-bare"><TeamWins wins={asSold(wins.map(w => ({ ...w, at: onSampleDay(w.at) })), mine)} agents={agents} api={api} onChange={onChange} /></div> }, { key: 'contests', label: 'Contests', title: 'Contests', el: <div className="nw-bare"><Contests /></div> }, ...deep]
   return <>
-    <div className={`nw-stats is-4${rest.length ? '' : ' is-2'}`} aria-label={`Whole team, ${periodWord(period)}`}>
-      <Stat one title={`${first3[0]} ${periodWord(period)}`} fig={first3[1]} small={`from ${rows.filter(a => a.ap > 0).length} of ${rows.length} people`} />
-      {rest.map(([k, v]) => <Stat key={k} title={k} fig={v} small={periodWord(period)} />)}
-      {at >= 0 && <Stat title="Your place" fig={`${at + 1} of ${rows.length}`} small={placeWords(rows, period)} />}
+    <div className={`nw-stats is-${1 + more.length + (at >= 0 ? 1 : 0)}`} role="group" aria-label={`Whole team, ${when}`} data-pieces="">
+      <Stat one title={first3[0]} fig={first3[1]} small={`${when[0].toUpperCase()}${when.slice(1)}, from ${rows.filter(a => a.ap > 0).length} of ${rows.length} people`} />
+      {at >= 0 && <Stat title="Your place" fig={`${rows[at].rank} of ${rows.length}`} small={placeWords(rows, period).replace(/\.$/, '')} />}
+      {more.map(([k, v]) => <Stat key={k} title={k} fig={v} small={`The whole team, ${when}`} />)}
     </div>
-    <div className="nw-two">
-      <Card title="Leaderboard" sub={`AP ${periodWord(period)}`} className="nw-board-all" data-board={period}
-        aside={<Select className="nw-sel" label="Time" value={period} search={false} onChange={onPeriod} options={PERIODS.map(([value, label]) => ({ value, label }))} />}>
-        <BoardRows rows={rows} sales={sales} />
-      </Card>
-      <div className="nw-side is-flat nw-wins">{first}<Contests /><TeamWins wins={asSold(wins.map(w => ({ ...w, at: onSampleDay(w.at) })), mine)} agents={agents} api={api} onChange={onChange} />{children}</div>
-    </div>
+    <Card title="Leaderboard" sub={`AP ${when}`} className="nw-board-all" data-board={period} aside={<Seg role="radiogroup" label="Time" className="nw-seg" value={period} onChange={onPeriod} options={PERIODS.map(([key]) => ({ key, label: SPAN[key] }))} />}>
+      {stand.length ? <Podium stand={stand} onOpen={onOpen} /> : <div className="nw-none"><b>Nobody has sold yet {when}</b><p>The first deal takes the top step.</p></div>}
+      <BoardRows rows={rest} most={stand.find(a => a.rank === 1)?.ap} sales={sales} />
+      <div className="nw-foot nw-foot-b">{sheets.map(x => <Btn key={x.key} aria-haspopup="dialog" onClick={() => setOpen(x.key)} data-rank-more={x.key}>{x.label}</Btn>)}</div>
+    </Card>
+    {sheets.map(x => <Drawer key={x.key} open={open === x.key} onClose={() => setOpen(null)} title={x.title} sub={x.sub}>{x.el}</Drawer>)}
   </>
 }
 
@@ -48,11 +51,10 @@ export function MyTeam() {
   const rows = boardOf(everyone, period), crew = memberRoster(agents.filter(a => !isGone(a))), on = crew.filter(a => a.on_call).length
   return (
     <Page title="Team" n={d.team.name} sub={`${crew.length} people, ${on ? `${on} on a call right now` : 'nobody on a call right now'}`} className="nw-team is-mine">
-      <Ranks rows={rows} period={period} onPeriod={setPeriod} totals={totalsOf(rows)} wins={(d.wins || []).map(w => ({ ...w, win_id: null }))} agents={[]} api={null} sales={false}>
-        <Card title="On your team" className="nw-crew"><ul className="nw-rows">{crew.map(a => (
-          <li key={a.agent_id} className="nw-row"><Av name={a.name} color="gray" /><span className="nw-row-t"><b>{a.you ? 'You' : a.name}{a.leader && <Tag>{leaderWord(a, d.team.kind === 'house')}</Tag>}</b></span>{a.on_call && <Ringing word="on a call" />}</li>
-        ))}</ul></Card>
-      </Ranks>
+      <Ranks rows={rows} period={period} onPeriod={setPeriod} totals={totalsOf(rows)} wins={(d.wins || []).map(w => ({ ...w, win_id: null }))} agents={[]} api={null} sales={false}
+        deep={[{ key: 'crew', label: 'Who’s on your team', title: 'On your team', sub: `${crew.length} people`, el: <ul className="nw-rows nw-crew">{crew.map(a => (
+          <li key={a.agent_id} className="nw-row"><Av name={a.name} color="gray" /><span className="nw-row-t"><b>{a.you ? 'You' : a.name}{a.leader && <Tag color="blue">{leaderWord(a, d.team.kind === 'house')}</Tag>}</b></span>{a.on_call && <Ringing word="on a call" />}</li>
+        ))}</ul> }]} />
     </Page>
   )
 }

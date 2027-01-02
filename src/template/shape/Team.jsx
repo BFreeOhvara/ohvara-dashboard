@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { BadgeCheck, CalendarClock, CircleDollarSign, GraduationCap, Headphones, ListChecks, MessageCircleQuestion, Settings, Square, UserPlus } from 'lucide-react'
 import { TeamBilling } from '../Agency1131'
 import { addItems } from '../addMenu1244'
@@ -17,6 +17,8 @@ import { usePhone } from '../m/phone'
 import { LogoWait } from '../../components/shared/Loader'
 import { PageError } from '../../components/shared/PageError'
 import { teamTotals } from '../../lib/team1120'
+import { hasSubs, readEterna } from '../../lib/eterna1289.js'
+import { withRules } from '../../lib/tracker1223.js'
 import { useKept } from '../../hooks/useKept'
 import { apiKey } from '../../lib/keep.js'
 import Agents from './Agents'
@@ -43,7 +45,7 @@ export default function Team() {
 }
 
 function Lead({ page }) {
-  const { search } = useLocation(), at = teamPlace(search), phone = usePhone(), note = useNote(), [period, setPeriod] = usePeriod(), t = useTeamNow(page, at.tab === 'board' ? period : 'month')
+  const { search } = useLocation(), at = teamPlace(search), go = useNavigate(), phone = usePhone(), note = useNote(), [period, setPeriod] = usePeriod(), t = useTeamNow(page, at.tab === 'board' ? period : 'month')
   const { d, api, tr, house, owner } = t, ll = useLeaderLink(tr.on ? tr.api : null), calls = useRecruitCalls(house), keeps = useRetentionOn(house), inv = useKept(apiKey(api, 'invites'), () => api.invites()), invites = inv.data || []
   const [open, setOpen] = useState(at.open), [seen, setSeen] = useState(search), [menu, setMenu] = useState(null), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), listen = useListen(api, t.reread), shut = () => setOpen(null)
   if (seen !== search) { setSeen(search); if (at.open) setOpen(at.open) }
@@ -72,7 +74,7 @@ function Lead({ page }) {
   }
   const q = ask && { name: ask.a.name, first: ask.a.name.split(' ')[0] }
   return (
-    <Page title="Team" n={`${t.people.length} people`} view={at.tab} className={`nw-team is-${at.tab}`}
+    <Page title="Team" n={`${t.people.length} people`} view={`${at.tab}|${search.replace(/[?&]person=[^&]*/, '')}`} className={`nw-team is-${at.tab}`}
       tools={<Btn className="is-icon" aria-label="Team settings" aria-haspopup="menu" aria-expanded={menu?.key === 'gear'} onClick={e => setMenu({ key: 'gear', at: beside(e, 'below') })} data-team-gear><Settings size={18} aria-hidden="true" /></Btn>}
       main={<Btn blue icon={UserPlus} aria-haspopup="menu" aria-expanded={menu?.key === 'add'} onClick={e => setMenu({ key: 'add', at: beside(e, 'below') })} data-team-add>Add somebody</Btn>}>
       {listen.on && <div className="nw-listen" role="status"><span className="nw-live is-call"><i aria-hidden="true" /></span><span className="tp-grow">Listening to <b>{listen.on.name}</b>. Only you hear it.</span><Btn icon={Square} onClick={() => listen.stop()}>Stop listening</Btn></div>}
@@ -80,7 +82,7 @@ function Lead({ page }) {
       <div className="nw-bar-t"><Tabs label="Team" value={at.tab} items={TEAM_TABS.map(x => ({ ...x, to: x.key === 'agents' ? '/team' : `/team?tab=${x.key === 'recruit' ? 'recruiting' : 'leaderboard'}`, n: x.key === 'recruit' && waits ? waits : null }))} /></div>
       {at.tab === 'agents' && <Agents t={t} page={page} ll={ll.link ? { ...ll, link: { ...ll.link, asks: [] } } : ll} listen={listen} act={{ remove: a => setAsk({ kind: 'remove', a }), lead: (a, on) => setAsk({ kind: 'lead', a, on }) }} />}
       {at.tab === 'recruit' && <Recruits t={t} apps={apps} ll={ll} calls={calls} portal={tr.data?.paths ? tr.api?.portal : null} app={at.app} />}
-      {at.tab === 'board' && <Ranks rows={everyone} period={period} onPeriod={setPeriod} totals={totalsOf(everyone, [['Sales', String(tot.sales)], ['Appointments', String(tot.appointments)]])} wins={d.wins || []} agents={t.here} api={api} onChange={page.refresh} first={<Submitted t={t} />} />}
+      {at.tab === 'board' && <Ranks rows={everyone} period={period} onPeriod={setPeriod} totals={totalsOf(everyone, [['Sales', String(tot.sales)], ['Appointments', String(tot.appointments)]])} wins={d.wins || []} agents={t.here} api={api} onChange={page.refresh} onOpen={a => go(`/team?person=${encodeURIComponent(a.agent_id || a.id)}`)} deep={hasSubs(t.tr.data ? readEterna(t.tr.data.eterna, withRules(t.tr.data.rules)) : null) ? [{ key: 'subs', label: 'What they submitted', title: 'What they submitted', el: <div className="nw-bare"><Submitted t={t} /></div> }] : []} />}
 
       <Menu open={menu?.key === 'gear'} at={menu?.at} onClose={() => setMenu(null)} label="Team settings" rows={gear} />
       <Menu open={menu?.key === 'add'} at={menu?.at} onClose={() => setMenu(null)} label="Add somebody" rows={add} />

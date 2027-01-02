@@ -5,24 +5,25 @@ import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { PillTabs } from '../kit'
 import { still, useExit } from '../motion'
 import { Dot } from './bits'
-import { fadeIn } from './move'
+import { turn } from './move'
 
-// P1293 — the few pieces every page of the new version is made of. P1298: a page opens with its name, one blue card at most (Stat one, or .nw-one),
-// and two or three blocks. What's looked at now and then is one tap deeper (Deep opens it as a sheet over the page). One blue button (main),
-// everything else quiet (Btn), one row of tabs (Tabs).
+// P1293 — the few pieces every page of the new version is made of. P1302: every page goes the same way down: its name, one row of numbers (Stat, or Pick when
+// a number is the tab of the list below), then one list or one picture. Only Overview and Pay have more than one box under the numbers. What's looked at
+// now and then is one tap deeper. One blue button (main), everything else quiet (Btn), one row of tabs (Tabs).
 
-const Words = ({ children }) => (typeof children !== 'string' ? children : <>{children.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="nw-w"><span data-word="">{w}</span></span></Fragment>)}</>)
+// The name of the page, letter by letter for the eye and in one piece for a screen reader.
+const Words = ({ children }) => (typeof children !== 'string' ? children : <span aria-hidden="true">{children.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="nw-w">{[...w].map((x, k) => <i key={k} data-letter="">{x}</i>)}</span></Fragment>)}</span>)
 
 // One page: its name with one more fact in gray (n), what it does on the right, then what's on it. main = the one blue button. view = which tab, day or
-// filter shows: when it changes, what's under the name gets one short fade.
-export function Page({ title, n = null, sub = null, tools = null, main = null, back = null, view = null, className = '', children }) {
+// filter shows: when it changes, the rows come in again and nothing else moves. under = what's under the name instead of one line.
+export function Page({ title, n = null, sub = null, under = null, tools = null, main = null, back = null, view = null, className = '', children }) {
   const body = useRef(null), was = useRef(view), to = typeof back === 'string' ? { to: back, label: 'Back' } : back
-  useLayoutEffect(() => { if (was.current !== view) { was.current = view; fadeIn(body.current) } }, [view])
+  useLayoutEffect(() => { if (was.current !== view) { was.current = view; turn(body.current) } }, [view])
   return (
     <div className={`nw-page ${className}`} data-lay="">
       <header className="nw-head">
         {to && <Link to={to.to} className="nw-back" aria-label={`Back to ${to.label}`}><ArrowLeft size={19} aria-hidden="true" /></Link>}
-        <div className="nw-title"><h1 className="nw-h1"><Words>{title}</Words>{n && <> <small>{n}</small></>}</h1>{sub && <p>{sub}</p>}</div>
+        <div className="nw-title"><h1 className="nw-h1">{typeof title === 'string' && <span className="sr-only">{title}</span>}<Words>{title}</Words>{n && <> <small>{n}</small></>}</h1>{sub && <p>{sub}</p>}{under}</div>
         {(tools || main) && <div className="nw-tools">{tools}{main}</div>}
       </header>
       <div className="nw-body" ref={body} data-pieces="">{children}</div>
@@ -44,11 +45,15 @@ export function Count({ k, value, format = n => Math.round(n).toLocaleString('en
   return run ? <><span className="sr-only">{format(to)}</span><span aria-hidden="true">{format(to * n)}</span></> : <>{format(to)}</>
 }
 
-// A number card with one way on at its foot (go). onGo = the foot is a button of its own, and only that is pressed (act: its data-act). one = the page's blue card. color = a dot, when the word says where somebody stands.
-export function Stat({ one = false, color = null, title, fig, small, to = null, onClick = null, go = null, onGo = null, act = undefined, className = '', children = null, ...rest }) {
-  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-l">{color && !one && <Dot color={color} />}{title}</span><span className="nw-fig">{fig}</span>{small && <span className="nw-st-s">{small}</span>}{children}</span>{go && (onGo ? <button type="button" className="nw-st-go" onClick={onGo} data-act={act}>{go}<ChevronRight size={17} aria-hidden="true" /></button> : <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>)}</>
+// A number: a small picture, its name, one short line, the number, and one way on at its foot (go). onGo = the foot is a button of its own, and only that is pressed (act: its data-act). one = the page's blue card. color = a dot, when the word says where somebody stands.
+export function Stat({ one = false, color = null, icon: Icon = null, title, fig, small, to = null, onClick = null, go = null, onGo = null, act = undefined, className = '', children = null, ...rest }) {
+  const cls = `nw-st${one ? ' nw-one' : ''}${go ? ' has-go' : ''} ${className}`, inner = <><span className="nw-st-b"><span className="nw-st-h">{Icon && <span className="nw-tile" aria-hidden="true"><Icon size={20} /></span>}<span><span className="nw-st-l">{color && <Dot color={color} />}{title}</span>{small && <span className="nw-st-s">{small}</span>}</span></span><span className="nw-fig">{fig}</span>{children}</span>{go && (onGo ? <button type="button" className="nw-st-go" onClick={onGo} data-act={act}>{go}<ChevronRight size={17} aria-hidden="true" /></button> : <span className="nw-st-go">{go}<ChevronRight size={17} aria-hidden="true" /></span>)}</>
   if (to) return <Link to={to} className={cls} {...rest}>{inner}</Link>
   return onClick ? <button type="button" className={cls} onClick={onClick} {...rest}>{inner}</button> : <section className={cls} aria-label={title} {...rest}>{inner}</section>
+}
+// A number that is a tab: the blue one (on) is the list below it. color = the dot that says what it means. away = it opens another page.
+export function Pick({ on = false, color = null, title, fig, small, to, away = false, ...rest }) {
+  return <Link to={to} className={`nw-st nw-pick${on ? ' nw-one' : ''}`} aria-current={on ? 'true' : undefined} {...rest}><span className="nw-st-b"><span className="nw-st-l">{color && <Dot color={color} />}{title}{away && <ChevronRight size={17} aria-hidden="true" />}</span><span className="nw-fig">{fig}</span>{small && <span className="nw-st-s">{small}</span>}</span></Link>
 }
 // Numbers in one line. rows: [value, word, key, to, on]
 export const Quick = ({ rows, label, ...rest }) => (

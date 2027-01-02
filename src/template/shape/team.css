@@ -1,31 +1,22 @@
 /* P1293 — Team: everybody in one list, who applied, and the leaderboard. */
-/* today's list, what they submitted in Eterna (on Leaderboard), who came in from there and whose name it is (the bell), and the question about
-   their agency (nowhere) */
-html[data-look='new'] .nw .nw-old-agents :is(.t30t-card, .e89-card, .e89-came, .e37-ask, .h29-ask) { display: none; }
-html[data-look='new'] .nw .nw-old-agents:not(:has(> .t44 > :not(.t30t-card, .e89-card, .e89-came, .e37-ask, .h29-ask))) { display: none; }
-.nw-old-agents .t44 { display: flex; flex-direction: column; gap: 10px; }
-
-
-.nw-ways { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--nw-gap); }
-.nw-ways > [aria-pressed='true'] { outline: 2px solid var(--nl-ink); outline-offset: 2px; }
-.nw-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+/* today's list and the cards on top of it: each of them is a row in Need you now, or in the bell. Its panels open over the page as always. */
+.nw-old-agents { display: none; }
+.nw-parts { align-self: flex-start; margin: 4px 0 10px; }
+.nw-filter { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; } .nw-card-h .nw-filter { margin: 0; }
 .nw-filter.is-more { flex-wrap: wrap; margin-top: -4px; }
-html[data-look='new'] .nw .nw-filter .fx-find.nw-find { flex: 0 1 260px; margin-right: auto; }
+html[data-look='new'] .nw .nw-filter .fx-find.nw-find { flex: 0 1 260px; margin-right: auto; } html[data-look='new'] .nw .nw-card-h .nw-filter .fx-find.nw-find { width: 240px; margin: 0; }
 html[data-look='new'] .nw .nw-filter .nw-sel { width: 158px; }
 html[data-look='new'] .nw .nw-filter .nw-b.is-on { background: var(--nl-quiet-hover); box-shadow: inset 0 0 0 1.5px var(--nl-blue); }
 
-.nw-people .nw-cols, .nw-person { display: grid; grid-template-columns: 32px minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(130px, .8fr) minmax(76px, .55fr); align-items: center; gap: 0 14px; }
-.nw-people .nw-cols :nth-child(5) { text-align: right; }
-.nw-people .nw-cols + .nw-group > .nw-kick { margin-top: 16px; padding-top: 0; border-top: 0; }
-.nw-person { min-height: 60px; }
-.nw-way { min-width: 0; } .nw-way > i { display: flex; gap: 4px; margin-bottom: 6px; } .nw-way > i > i { flex: 1; height: 6px; border-radius: 4px; background: var(--nl-soft-2); } .nw-way > i > .is-in { background: var(--nl-acc); }
-.nw-way small { display: block; font-size: 13.5px; line-height: 18px; color: var(--nl-ink-2); }
-.nw-why { min-width: 0; font-size: 13.5px; line-height: 18px; color: var(--nl-ink-2); }
-.nw-app .nw-why { color: var(--nl-ink); } .nw-person .nw-why > small { display: block; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--nl-ink-2); } .nw-person .nw-why > small:first-child { margin-top: 0; }
-.nw-rnow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; font-size: 13px; color: var(--nl-ink-2); }
-html[data-look='new'] .nw .nw-rnow .nw-b { height: 28px; min-height: 28px; padding: 0 10px; font-size: 13px; }
+.nw-person { display: grid; grid-template-columns: 40px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr) 92px; align-items: center; gap: 0 18px; min-height: 70px; }
+.nw-way { min-width: 0; } .nw-way > i { display: flex; gap: 4px; margin-bottom: 6px; } .nw-way > i > i { flex: 1; height: 7px; border-radius: 4px; background: var(--nl-track); } .nw-way > i > .is-in { background: var(--nl-acc); }
+.nw-way small { display: block; font-size: 15px; line-height: 21px; color: var(--nl-ink-2); }
+.nw-why { min-width: 0; font-size: 15px; line-height: 21px; color: var(--nl-ink-2); }
+.nw-app .nw-why { color: var(--nl-ink); } .nw-person .nw-why > small { display: block; margin-top: 4px; font-size: 14px; line-height: 21px; color: var(--nl-ink-2); } .nw-person .nw-why > small:first-child { margin-top: 0; }
+.nw-rnow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; font-size: 14px; color: var(--nl-ink-2); }
+html[data-look='new'] .nw .nw-rnow .nw-b { height: 36px; min-height: 36px; padding: 0 12px; font-size: 15px; }
 .nw-person > .nw-cover ~ .nw-rnow button { pointer-events: auto; }
-.nw-live { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: var(--nl-ink-2); }
+.nw-live { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14px; color: var(--nl-ink-2); }
 .nw-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--nl-green); } .nw-live.is-available i { opacity: .55; }
 .nw-ap { text-align: right; }
 .nw-to { justify-self: end; flex: none; color: var(--nl-ink-3); }
@@ -37,17 +28,25 @@ html[data-look='new'] .nw :is(.nw-asks, .nw-old-agents) .t25-asks li { backgroun
 html[data-look='new'] .nw .nw-asks .t25-asks li > svg { color: var(--nl-orange); }
 html[data-look='new'] .nw .nw-asks .t25-asks .tp-primary { color: var(--nl-ink); background: var(--nl-quiet); border: 1px solid var(--nl-quiet-line); box-shadow: none; }
 
-.nw-listen { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 14px; font-size: 14px; color: var(--nl-ink); background: var(--nl-quiet); border: 1px solid var(--nl-quiet-line); }
+.nw-listen { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-radius: 14px; font-size: 15px; color: var(--nl-ink); background: var(--nl-quiet); border: 1px solid var(--nl-quiet-line); }
 
 html[data-look='new']:not([data-servicing]) .nw .nw-team li[data-product='servicing'] { display: none; }
 
 /* The leaderboard */
+.nw-pod { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; width: 100%; max-width: 760px; margin: 26px auto 22px; padding: 0; list-style: none; text-align: center; }
+.nw-pod.is-2 { max-width: 510px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw-pod.is-1 { max-width: 250px; grid-template-columns: minmax(0, 1fr); }
+.nw-pod li { min-width: 0; } .nw-pod li > * { display: block; width: 100%; text-align: center; color: var(--nl-ink); } .nw-pod button { border-radius: 16px; cursor: pointer; } .nw-pod button:focus-visible { outline: 2px solid var(--nl-ring); outline-offset: 4px; }
+.nw-pod .is-1 { --pc: var(--nl-p1); --ph: 160px; } .nw-pod .is-2 { --pc: var(--nl-p2); --ph: 112px; } .nw-pod .is-3 { --pc: var(--nl-p3); --ph: 78px; }
+.nw-pod-av { position: relative; display: grid; place-items: center; width: 62px; height: 62px; margin: 0 auto 9px; border-radius: 50%; font-size: 20px; font-weight: 600; color: var(--nl-pi); background: var(--pc); } .nw-pod .is-1 .nw-pod-av { width: 82px; height: 82px; font-size: 26px; }
+.nw-crown { position: absolute; left: 50%; top: -25px; transform: translateX(-50%); color: var(--nl-warn); fill: var(--nl-p1); }
+.nw-pod b { display: block; font-size: 17px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; } .nw-pod small { display: block; font-size: 15px; line-height: 20px; color: var(--nl-ink-2); }
+.nw-pod-ap { display: block; font-size: 24px; font-weight: 600; line-height: 30px; font-variant-numeric: tabular-nums; } .nw-pod .is-1 .nw-pod-ap { font-size: 31px; line-height: 37px; }
+.nw-pod i { display: block; height: var(--ph); margin-top: 12px; padding-top: 14px; border-radius: 16px 16px 6px 6px; font-size: 34px; font-style: normal; font-weight: 600; line-height: 40px; color: var(--nl-pi); background: linear-gradient(180deg, var(--pc), color-mix(in srgb, var(--pc) 72%, var(--nl-card))); transform-origin: bottom; }
+.nw-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; padding: 8px 8px 8px 16px; border-radius: 12px; font-size: 15px; color: var(--nl-ink); background: var(--nl-soft); } .nw-say { margin-bottom: 8px; }
 .nw-tot { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--nl-hair); }
-.nw-tot dt { font-size: 13px; color: var(--nl-ink-2); }
+.nw-tot dt { font-size: 14px; color: var(--nl-ink-2); }
 .nw-tot dd { margin-top: 2px; font-size: 24px; font-weight: 500; line-height: 1.2; color: var(--nl-ink); }
 .nw-tot > :not(:first-child) dd { font-size: 20px; line-height: 1.44; }
-html[data-look='new'] .nw .nw-board-all .nw-sel { width: 138px; }
-.nw-team .nw-two { grid-template-columns: minmax(0, 1fr) 420px; }
 .nw-crew .nw-row { min-height: 50px; }
 
 /* Somebody who applied */
@@ -55,31 +54,25 @@ html[data-look='new'] .nw .nw-board-all .nw-sel { width: 138px; }
 .nw-reach { display: flex; gap: 8px; }
 .nw-reach .nw-b { flex: 1; }
 .nw-next { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--nl-quiet); }
-.nw-next b { font-size: 15px; font-weight: 500; color: var(--nl-ink); }
-.nw-next p { font-size: 13.5px; color: var(--nl-ink-2); }
+.nw-next b { font-size: 16px; font-weight: 500; color: var(--nl-ink); }
+.nw-next p { font-size: 15px; color: var(--nl-ink-2); }
 .nw-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .nw-apl .nw-inline { flex-wrap: nowrap; }
 .nw-apl .nw-inline .tp-input { flex: 1; min-width: 0; min-height: 40px; }
 .nw-apl .nw-story { list-style: none; padding: 0; }
-.nw-apl .nw-story li { display: flex; gap: 12px; padding: 8px 0; font-size: 13.5px; color: var(--nl-ink-2); border-top: 1px solid var(--nl-hair); }
+.nw-apl .nw-story li { display: flex; gap: 12px; padding: 8px 0; font-size: 15px; color: var(--nl-ink-2); border-top: 1px solid var(--nl-hair); }
 
-@media (max-width: 1099.98px) and (min-width: 768px) {
-  .nw-people .nw-cols, .nw-person { grid-template-columns: 32px minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.2fr) 84px; }
-  .nw-people .nw-cols > :nth-child(4), .nw-person .nw-rnow { display: none; } .nw-people .nw-cols :nth-child(5) { text-align: right; }
-  html[data-look='new'] .nw .nw-filter { flex-wrap: wrap; }
-  .nw-team .nw-two { grid-template-columns: minmax(0, 1fr); }
-  .nw-team .nw-side { order: 0; }
-}
+@media (max-width: 1099.98px) and (min-width: 768px) { .nw-person { grid-template-columns: 40px minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.3fr) 76px; gap: 0 12px; } html[data-look='new'] .nw .nw-filter { flex-wrap: wrap; } }
 @media (max-width: 767.98px) {
-  .nw-ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .nw-ways > .nw-st { min-height: 0; padding: 14px 16px; }
-  .nw-person { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; }
-  .nw-person .tp-av { grid-row: 1 / 5; } .nw-person .nw-row-t { grid-column: 2; }
-  .nw-person .nw-ap { grid-column: 3; grid-row: 1; } .nw-person :is(.nw-way, .nw-why, .nw-rnow) { grid-column: 2 / 4; font-size: 14.5px; }
-  .nw-way > i { max-width: 220px; margin: 4px 0; } .nw-way small { font-size: 14.5px; } .nw-person :is(.nw-why, .nw-rnow):empty { display: none; }
-  html[data-look='new'] .nw .nw-rnow .nw-b { height: 44px; min-height: 44px; padding: 0 16px; font-size: 14.5px; }
+  .nw-person { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 14px 0; }
+  .nw-person .tp-av { grid-row: 1; } .nw-person .nw-row-t { grid-column: 2; grid-row: 1; } .nw-person .nw-ap { grid-column: 3; grid-row: 1; } .nw-person :is(.nw-way, .nw-why, .nw-rnow) { grid-column: 1 / 4; }
+  .nw-person .nw-way { display: flex; align-items: center; gap: 12px; } .nw-person .nw-way > i { flex: 0 1 180px; margin: 0; } .nw-person :is(.nw-why, .nw-rnow):empty { display: none; }
+  .nw-card-h .nw-filter { width: 100%; } html[data-look='new'] .nw .nw-card-h .nw-filter .fx-find.nw-find { flex: 1 1 130px; width: auto; }
+  .nw-pod { gap: 8px; } .nw-pod b { font-size: 15.5px; line-height: 20px; } .nw-pod-ap { font-size: 18px; line-height: 24px; } .nw-pod .is-1 .nw-pod-ap { font-size: 22px; line-height: 28px; } .nw-pod .is-1 { --ph: 120px; } .nw-pod .is-2 { --ph: 86px; } .nw-pod .is-3 { --ph: 62px; }
+  html[data-look='new'] .nw .nw-rnow .nw-b { height: 44px; min-height: 44px; padding: 0 16px; font-size: 15.5px; }
   .nw-app { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 2px 12px; }
   .nw-app .tp-av { grid-row: 1 / 3; align-self: start; }
-  .nw-app .nw-why { grid-column: 2 / 4; grid-row: 2; font-size: 14px; }
+  .nw-app .nw-why { grid-column: 2 / 4; grid-row: 2; font-size: 15px; }
   .nw-app .nw-row-e { grid-column: 2 / 4; grid-row: 3; }
   .nw-app .nw-row-e .nw-to { display: none; }
   .nw-app .nw-row-e .nw-b { margin-top: 8px; }
@@ -87,10 +80,9 @@ html[data-look='new'] .nw .nw-board-all .nw-sel { width: 138px; }
   html[data-look='new'] .nw .nw-filter .fx-find.nw-find { flex: 1 1 0; }
   html[data-look='new'] .nw .is-apps .nw-filter .fx-find.nw-find { flex: 1 0 100%; }
   html[data-look='new'] .nw .nw-filter .nw-sel { flex: 1 1 calc(50% - 4px); width: auto; }
-  .nw-team .nw-two { grid-template-columns: minmax(0, 1fr); }
-  .nw-tot dt { font-size: 14px; }
+  .nw-tot dt { font-size: 15px; }
   .nw-pair { grid-template-columns: minmax(0, 1fr); }
-  .nw-live { font-size: 14px; }
+  .nw-live { font-size: 15px; }
 }
 
 /* Sign-up links: their own is the blue one, the team's below it is quiet */
@@ -101,11 +93,11 @@ html[data-look='new'] .tp-sheet .t25 :is(.t25-set, .t25-team) .tp-primary.fx-acc
   html[data-look='new'] .nw .ag-roster thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html[data-look='new'] .nw .ag-roster tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 14px 0; border-top: 1px solid var(--nl-hair); }
   html[data-look='new'] .nw .ag-roster tr > * { display: block; grid-column: 1 / -1; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; }
-  html[data-look='new'] .nw .ag-roster tr > th { grid-column: 1; font-size: 16px; }
+  html[data-look='new'] .nw .ag-roster tr > th { grid-column: 1; font-size: 16.5px; }
   html[data-look='new'] .nw .ag-roster tr > .tm-acts { grid-area: 1 / 2; }
   html[data-look='new'] .nw .ag-roster tr > .tm-acts:empty, html[data-look='new'] .nw .ag-roster tr > td:empty { display: none; }
   html[data-look='new'] .nw .ag-roster td .tp-chip { margin: 0 6px 6px 0; }
-  html[data-look='new'] .nw .ag-roster td:nth-child(3):has(.tp-chip)::before { content: 'You pay for '; font-size: 14px; color: var(--nl-ink-2); }
+  html[data-look='new'] .nw .ag-roster td:nth-child(3):has(.tp-chip)::before { content: 'You pay for '; font-size: 15px; color: var(--nl-ink-2); }
 }
 /* A person's panel: how they're doing and how to reach them. Then the sales of somebody who sells (P1289), or the portal of somebody getting
    licensed. Then who has them and the notes, then everything else, and leaving the team last. */
@@ -119,15 +111,17 @@ html[data-look='new'] .t23-rules > * { grid-column: 1 / -1; min-width: 0; }
 html[data-look='new'] .t23-rules > .t23-sec:has(> [aria-label='Tier 1 carriers']) { grid-column: 1; }
 html[data-look='new'] .t23-rules > .t23-sec:has(> [aria-label='Tier 2 carriers']) { grid-column: 2; }
 html[data-look='new'] .t23-rules > .t23-sec:has(> [aria-label^='Partial']) { grid-column: 3; }
-html[data-look='new'] .t23-rules > .t23-sec:has(> [aria-label^='Tier'], > [aria-label^='Partial']) > h3 { display: flex; align-items: flex-end; height: 56px; margin: 0; font-size: 12.5px; line-height: 1.3; }
+html[data-look='new'] .t23-rules > .t23-sec:has(> [aria-label^='Tier'], > [aria-label^='Partial']) > h3 { display: flex; align-items: flex-end; height: 56px; margin: 0; font-size: 14px; line-height: 1.3; }
 html[data-look='new'] .t23-rules > .t23-sec:not(:has(> [aria-label='Tier 1 carriers'])):has(> [aria-label^='Tier'], > [aria-label^='Partial']) > h3 { justify-content: center; text-align: center; }
 html[data-look='new'] .t23-rules .t23-picks:is([aria-label^='Tier'], [aria-label^='Partial']) { display: grid; gap: 0; }
 html[data-look='new'] .t23-rules .t23-picks:is([aria-label^='Tier'], [aria-label^='Partial']) > button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--nl-hair); border-radius: 0; background: none; box-shadow: none; color: var(--nl-ink); font-size: 0; font-weight: 500; }
-html[data-look='new'] .t23-rules .t23-picks[aria-label='Tier 1 carriers'] > button { justify-content: space-between; padding-right: 16px; font-size: 14px; text-align: left; }
-html[data-look='new'] .t23-rules .t23-picks:is([aria-label^='Tier'], [aria-label^='Partial']) > button::after { content: ''; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--nl-ink-3); font-size: 13px; font-weight: 700; line-height: 1; }
+html[data-look='new'] .t23-rules .t23-picks[aria-label='Tier 1 carriers'] > button { justify-content: space-between; padding-right: 16px; font-size: 15px; text-align: left; }
+html[data-look='new'] .t23-rules .t23-picks:is([aria-label^='Tier'], [aria-label^='Partial']) > button::after { content: ''; flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid var(--nl-ink-3); font-size: 14px; font-weight: 700; line-height: 1; }
 html[data-look='new'] .t23-rules .t23-picks:is([aria-label^='Tier'], [aria-label^='Partial']) > button[aria-pressed='true']::after { content: '✓'; border-color: transparent; background: var(--sh-f-sky); color: var(--sh-fi-sky); }
 
 /* The page says its name once */
 html[data-look='new'] .nw .is-retention .r70-h h2 { display: none; }
 /* Team wins: which carrier and which product, all of it */
 html[data-look='new'] .nw .nw-wins .t83-feed small { overflow: visible; white-space: normal; }
+@media (max-width: 767.98px) { html[data-look='new'] .tp .nw-parts.nw-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; } html[data-look='new'] .tp .nw-parts.nw-tabs .nw-tabi { flex: none; scroll-snap-align: start; } }
+@media (max-width: 767.98px) { .nw-board-all .nw-card-h > :not(h2):not(:last-child), .nw-board-all .nw-card-h > :first-child { flex: 1 0 100%; } html[data-look='new'] .tp .nw-board-all .nw-seg { width: 100%; } html[data-look='new'] .tp .nw-board-all .nw-seg > * { flex: 1; } }

@@ -7,8 +7,8 @@
 .nw-row-t small { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; }
 .nw-row[data-kind='hot'] .nw-row-t small, .nw-row[data-kind='asked'] .nw-row-t small { -webkit-line-clamp: 2; line-clamp: 2; }
 .nw-none { padding: 48px 16px; text-align: center; }
-.nw-none b { font-size: 15px; font-weight: 500; color: var(--nl-ink); }
-.nw-none p { margin: 4px auto 0; max-width: 44ch; font-size: 13.5px; color: var(--nl-ink-2); text-wrap: balance; }
+.nw-none b { font-size: 16px; font-weight: 500; color: var(--nl-ink); }
+.nw-none p { margin: 4px auto 0; max-width: 44ch; font-size: 15px; color: var(--nl-ink-2); text-wrap: balance; }
 .nw-bar-t { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 2px; }
 .nw-bar-r { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
 
@@ -16,20 +16,20 @@
 html[data-look='new'] .nw .nw-callup.nw-callup { display: flex; flex-direction: row; align-items: center; gap: 20px; min-height: 84px; }
 .nw-callup-t { flex: 1; min-width: 0; }
 .nw-callup h2 { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 26px; overflow-wrap: anywhere; }
-.nw-callup p { margin-top: 2px; font-size: 15px; line-height: 21px; text-wrap: pretty; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
-.nw-callup .nw-b.nw-b { height: 42px; padding: 0 18px; font-size: 15px; }
+.nw-callup p { margin-top: 2px; font-size: 16px; line-height: 23px; text-wrap: pretty; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.nw-callup .nw-b.nw-b { height: 42px; padding: 0 18px; font-size: 16px; }
 .nw-wave.is-big { flex: none; width: auto; height: 34px; gap: 3px; } .nw-wave.is-big i { width: 3px; background: currentColor; }
-.nw-livesw { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 4px; font-size: 15px; }
+.nw-livesw { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 4px; font-size: 16px; }
 .nw-livesw > button:first-child { text-align: left; font-weight: 500; border-radius: 8px; color: var(--nl-ink); } .nw-livesw > button:first-child:hover { text-decoration: underline; text-underline-offset: 4px; }
-.nw-livesw small { display: block; font-size: 13px; font-weight: 400; color: var(--nl-ink-2); }
+.nw-livesw small { display: block; font-size: 14px; font-weight: 400; color: var(--nl-ink-2); }
 
 /* The columns: a quiet tray for each, plain cards on it, one dot at the top saying where they stand */
 html[data-look='new'] .nw .nw-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; align-items: start; overflow: visible; }
 .nw-lane { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 200px; padding: 6px 8px 10px; border-radius: 18px; background: var(--nl-soft); }
 .nw-lane-in { display: flex; flex-direction: column; gap: 10px; border-radius: 14px; }
 .nw-board.is-dragging .nw-lane-in { min-height: 84px; }
-.nw-lane-h { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px; font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--nl-ink); }
-.nw-lane-h b { margin-left: auto; font-family: var(--font-ui); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--nl-ink-2); }
+.nw-lane-h { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px; font-family: var(--font-display); font-size: 16.5px; font-weight: 600; color: var(--nl-ink); }
+.nw-lane-h b { margin-left: auto; font-family: var(--font-ui); font-size: 15px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--nl-ink-2); }
 .nw-lane-h .nw-d { width: 9px; height: 9px; }
 .nw-lane-0 { padding: 8px; }
 .nw-board :is(.nw-lane, .nw-lane-in).is-target { outline: 2px dashed var(--nl-ink-3); outline-offset: -2px; }
@@ -41,34 +41,34 @@ html[data-look='new'] .nw .nw-board { display: grid; grid-template-columns: repe
 .nw-pc > .nw-cover:focus-visible { outline: 2px solid var(--nl-ring); outline-offset: 2px; }
 .nw-pc > .nw-cover ~ * { position: relative; pointer-events: none; }
 .nw-pc footer :is(a, button) { pointer-events: auto; }
-.nw-pc header b { min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
-.nw-pc p { margin: 3px 0 10px; font-size: 14px; line-height: 19px; color: var(--nl-ink-2); text-wrap: pretty; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
+.nw-pc header b { min-width: 0; font-size: 16px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; }
+.nw-pc p { margin: 3px 0 10px; font-size: 15px; line-height: 22px; color: var(--nl-ink-2); text-wrap: pretty; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
 .nw-pc footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; min-height: 30px; margin-top: auto; }
-.nw-pc footer .nw-mini { font-size: 13.5px; color: var(--nl-ink-2); white-space: normal; }
-.nw-pc .nw-b { height: 30px; padding: 0 12px; font-size: 13.5px; }
+.nw-pc footer .nw-mini { font-size: 15px; color: var(--nl-ink-2); white-space: normal; }
+.nw-pc .nw-b { height: 30px; padding: 0 12px; font-size: 15px; }
 .nw-pc .nw-b.is-icon { width: 30px; padding: 0; color: var(--nl-accink); background: var(--nl-tint); border-color: transparent; }
 html[data-look='new'] .ldg-ghost .nw-pc { margin: 0; }
 
 /* Small words, hints and the past live transfers */
-.nw-hint { font-size: 14px; line-height: 1.5; color: var(--nl-ink-2); text-wrap: pretty; }
+.nw-hint { font-size: 15px; line-height: 1.5; color: var(--nl-ink-2); text-wrap: pretty; }
 .nw-hint b { color: var(--nl-ink); font-weight: 500; }
 .nw-hint a { color: var(--nl-ink); text-decoration: underline; text-underline-offset: 3px; }
 .nw-named { border-radius: 12px; min-width: 0; }
 .nw-named.is-named, .nw .is-found { outline: 3px solid var(--nl-acc); outline-offset: 4px; border-radius: 14px; }
 .nw-reply { display: flex; flex-direction: column; gap: 16px; }
-.nw-said { padding: 14px 16px; border-radius: 16px 16px 16px 6px; font-size: 16px; line-height: 1.45; color: var(--nl-ink); background: var(--nl-quiet); }
+.nw-said { padding: 14px 16px; border-radius: 16px 16px 16px 6px; font-size: 16.5px; line-height: 1.45; color: var(--nl-ink); background: var(--nl-quiet); }
 
 /* The answers to a call that's over: under it on a phone, next to its button on a computer. Quiet: the words do the work. */
 .nw-row.is-asking { flex-wrap: wrap; row-gap: 10px; padding-bottom: 14px; }
 html[data-look='new'] .nw .nw-how { position: relative; flex: 0 0 100%; }
 html[data-look='new'] .nw .nw-how .rb-in { border-radius: 10px; border-color: var(--nl-quiet-line); background: var(--nl-quiet); }
-html[data-look='new'] .nw .nw-how .rb-seg.rb-seg { --rb-b: transparent; --rb-h: var(--nl-quiet-hover); --rb-i: var(--nl-ink); flex-direction: row; min-height: 44px; padding: 0 8px; font-size: 14.5px; font-weight: 500; }
+html[data-look='new'] .nw .nw-how .rb-seg.rb-seg { --rb-b: transparent; --rb-h: var(--nl-quiet-hover); --rb-i: var(--nl-ink); flex-direction: row; min-height: 44px; padding: 0 8px; font-size: 15.5px; font-weight: 500; }
 html[data-look='new'] .nw .nw-how .rb-ic { display: none; }
 html[data-look='new'] .nw .nw-how .rb-seg + .rb-seg { border-left-color: var(--nl-quiet-line); }
 @media (min-width: 768px) {
   html[data-look='new'] .nw .nw-how { flex: none; width: auto; container-type: normal; }
   html[data-look='new'] .nw .nw-how .rb-in { display: inline-flex; }
-  html[data-look='new'] .nw .nw-how .rb-seg.rb-seg { min-height: 32px; padding: 0 12px; font-size: 13.5px; white-space: nowrap; }
+  html[data-look='new'] .nw .nw-how .rb-seg.rb-seg { min-height: 32px; padding: 0 12px; font-size: 15px; white-space: nowrap; }
   .nw-row.is-picking .nw-row-t :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   /* beside the bars the row is narrow, so the answers go under the name there too */
   .nw-needs .nw-row.is-picking { flex-wrap: wrap; row-gap: 8px; }
@@ -90,7 +90,7 @@ html[data-look='new'] .fx-rec:has(.lc-res .rb) button.lc-nudge { display: none; 
   .nw-row:has(> .nw-row-e > [data-finish-deal]) > .nw-row-e { margin-left: 48px; }
   html[data-look='new'] .nw .nw-callup.nw-callup { flex-wrap: wrap; gap: 12px 14px; } .nw-callup-t { flex: 1 1 200px; } .nw-callup > .nw-b.nw-b, .nw-callup > :last-child { flex: 1 0 100%; justify-content: center; }
   .nw-bar-r { width: 100%; margin: 0; flex-wrap: wrap; } html[data-look='new'] .tp .nw-bar-r .fx-find.nw-find { flex: 1 0 100%; } html[data-look='new'] .nw .nw-bar-r .nw-sel { flex: 1 1 40%; min-width: 0; width: auto; } .nw-livesw { flex: 1; justify-content: space-between; }
-  .nw-hint { font-size: 14.5px; }
+  .nw-hint { font-size: 15.5px; }
   html[data-look='new'] .fx-rec-f { flex-wrap: wrap; }
   html[data-look='new'] .fx-rec-f > .lc-res { order: -1; flex: 1 0 100%; }
   html[data-look='new'] .fx-rec-f > .lc-res .rb { width: 100%; }

@@ -137,7 +137,7 @@ function NewsDrawer({ open, onClose, news, one, onNew, onEdit }) {
 }
 
 // The top of Overview (desktop and phone). A bell alert opens /agent?announcement=<id>.
-export function TeamNews({ phone = false }) {
+export function TeamNews({ phone = false, Top = null }) { // Top (P1302) = the new look's own line in place of the card; the sheet and the form stay here
   const news = useNews()
   const loc = useLocation(); const nav = useNavigate()
   const linked = new URLSearchParams(loc.search).get('announcement')
@@ -162,7 +162,8 @@ export function TeamNews({ phone = false }) {
     </section>
   )
   let top = null
-  if (news.leader) {
+  if (Top) top = <Top news={news} card={card} line={line} live={live} open={setOpen} write={() => setForm('new')} />
+  else if (news.leader) {
     const a = live[0]
     top = slim(a, a ? [readWord(a), endsWord(a, news.now), live.length > 1 ? `${live.length - 1} more up` : ''].filter(Boolean).join(' · ') : 'Nothing up right now', <button type="button" className="fx-pillbtn" data-news-new onClick={() => setForm('new')}><Plus size={14} aria-hidden="true" />New</button>)
   } else if (card) {

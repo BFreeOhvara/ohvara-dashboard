@@ -1,87 +1,83 @@
 import { useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { CalendarClock, ChevronRight, CircleHelp, FileSignature, PhoneCall, TrendingUp, Trophy, UserPlus, UsersRound } from 'lucide-react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { ArrowRight, CircleHelp, FilePenLine, FileSignature, Footprints, LifeBuoy, ListPlus, Phone, PhoneCall, PhoneIncoming, Trophy, UserPlus, WalletCards } from 'lucide-react'
 import { oldCallTo } from '../../lib/oldCall1281.js'
+import { fixWords } from '../../lib/packet1301.js'
+import { apOf, policies, splitMine } from '../../lib/saving1240.js'
 import { DEFAULT_TIMEZONE } from '../../lib/timezones.js'
 import { NextStep } from '../Own1245'
 import EternaFix from '../Packet1301'
 import { useWay } from '../useWay1300'
-import { SavingLine } from '../Saving1240'
-import { PastNews, TeamNews } from '../Announce1242'
-import { GoLiveNote } from '../GoLive1135'
+import { useMyStep } from '../useMyStep1245'
+import { useMySaving } from '../useSaving1240'
+import { TeamNews, useNews } from '../Announce1242'
+import { isContest, isOver } from '../../lib/announce1242.js'
 import { AddLeadsCard } from '../Products955'
 import { AllClear } from '../AllClear'
-import Chart from '../Chart'
-import { CampaignBody, StartCard } from '../Campaign1166'
+import { StartCard } from '../Campaign1166'
 import { clockParts, useTick } from '../clockTime'
 import { useCampaign } from '../useCampaign1166'
 import { useDeliveredPace } from '../useDeliveredPace'
 import { useLiveSwitch } from '../liveSwitch'
 import { usePayOn } from '../usePay1243'
 import { useProducts } from '../useProducts'
-import { rangeWords } from '../spendPlan'
-import { Select } from '../Select'
-import { Drawer, Seg, useAccount } from '../kit'
+import { useFreshOpen } from '../useFreshOpen'
+import { Drawer, useAccount } from '../kit'
 import { useSampleSettings } from '../data'
 import { useTeamPage, useTeamTab } from '../useTeamPage'
 import { useDeals, useTeamPlace } from '../useDeals1282'
 import { agoText, transfersToday } from '../hotList1181'
-import { ap } from '../../lib/team1120'
+import { ap, periodWord } from '../../lib/team1120'
 import { timeLabel } from '../leadLifecycle'
 import { usePhone } from '../m/phone'
-import { CALLS } from './agency.js'
-import { Dot } from './bits'
+import { CALLS, CONTEST } from './agency.js'
 import { BoardRows } from './Board'
 import Bars from './Bars'
-import { day, dollars, short } from './book.js'
+import { day, dollars } from './book.js'
+import { ClientDo } from './ClientDo'
 import { callOf } from './callOf'
 import { askToCall } from './callNow'
 import FirstSale from './FirstSale'
+import NewsLine from './NewsLine'
 import { useStarting } from './useStarting'
-import { leadGroups } from './leadCount'
-import { KINDS, monthsOf } from './months.js'
-import { Asking, CallBtn, Group, Ringing, Row } from './people'
+import { Asking, CallBtn, Group, Opens, Row, Thing } from './people'
 import { placeWords } from './place'
 import { soonOf } from './today'
-import { Btn, Card, Count, Deep, Page, Stat } from './ui'
+import { Btn, Card, Count, Page, Stat } from './ui'
 import { useCarriers, useInAgency } from './useAgency'
 import { useBook } from './useBook'
 import { boardOf, monday, useMySales, useTeamNow, withMine } from './useTeamNow'
 import { useToday } from './useToday'
 import { useWork } from './useWork'
 import { CALL, CALLS_LOG, CARRIERS } from './where'
-import Worked from './Worked'
 
-// P1298 — Overview: three numbers (the next pay day is the blue one), then what needs them beside what they sold. P1299: Submit a deal is on what they sold,
-// and that card says what's next. Everything else is one tap deeper: later today, who isn't in force yet, how the leads are going, the leaderboard or the team. Somebody who hasn't sold yet sees their way
-// to the first sale instead (FirstSale.jsx). P1301: when Eterna wants something fixed from somebody who sells already, that's on top (?way=sells).
+// P1302 — Overview, the same way down as every page: who and when (the date, the clock, the newest thing to know), three numbers, then what to do first next
+// to what they sold, then later today next to the team. Everything that asks for something is a row in Do these first, with one button that says what it
+// does. Who isn't in force yet is on Clients, and how the leads go is on Leads. Somebody who hasn't sold yet sees their way to the first sale instead
+// (FirstSale.jsx).
 const MOST = 5
-const chev = <ChevronRight size={18} aria-hidden="true" className="nw-chev" />
 const greet = h => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
+const GONE = { leads: '/leads?open=go', team: '/team?tab=board&period=week', board: '/team' }   // what was one tap deeper here
 
 export default function Overview() {
-  const phone = usePhone(), me = useAccount(), today = useToday(), book = useBook(), w = useWork(today), team = useTeamTab(), { fresh, mode } = useCampaign(), { data: s } = useSampleSettings(), tz = s?.timeZone || DEFAULT_TIMEZONE
-  const way = useWay(), starting = useStarting(book), start = !starting && mode === 'none' && today.leads.length === 0, first = me.name.split(' ')[0], date = new Date(`${book.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }))
+  const phone = usePhone(), me = useAccount(), today = useToday(), book = useBook(), w = useWork(today), team = useTeamTab(), { mode } = useCampaign(), { data: s } = useSampleSettings(), tz = s?.timeZone || DEFAULT_TIMEZONE, deep = new URLSearchParams(useLocation().search).get('open')
+  const starting = useStarting(book), start = !starting && mode === 'none' && today.leads.length === 0, first = me.name.split(' ')[0], date = new Date(`${book.today}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }), hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }))
+  if (GONE[deep]) return <Navigate to={GONE[deep]} replace />
   return (
-    <Page title={starting ? `Welcome, ${first}` : `${greet(hour)}, ${first}`} sub={date} className="nw-over" tools={<Clock tz={tz} />}>
-      {!starting && way.data?.fix && <div className="r46"><EternaFix w={way} phone={phone} /></div>}<NextStep phone={phone} /><SavingLine phone={phone} />
+    <Page title={starting ? `Welcome, ${first}` : `${greet(hour)}, ${first}`} className="nw-over"
+      under={<><div className="nw-now"><span>{date}</span><Clock tz={tz} /></div><TeamNews phone={phone} Top={NewsLine} /></>}>
       {starting ? <FirstSale /> : <>
-        {start && <StartCard phone={phone} />}
         <Numbers book={book} today={today} team={team} />
-        <div className="nw-grid is-over"><Needs today={today} book={book} w={w} leader={team.show} /><Sold book={book} /></div>
-        <More today={today} book={book} leader={team.show} />
+        <div className="nw-grid is-over" data-pieces=""><Needs today={today} book={book} w={w} leader={team.show} start={start} /><Sold book={book} /></div>
+        <div className="nw-grid is-half" data-pieces=""><Later today={today} /><Team leader={team.show} /></div>
       </>}
-      <TeamNews phone={phone} />
-      <GoLiveNote />{!fresh && !starting && <AddLeadsCard compact />}
-      <PastNews phone={phone} />
       {w.ui}
     </Page>
   )
 }
-
 function Clock({ tz }) {
   const c = clockParts(useTick(1000), tz)
-  return <time className="nw-clock" title={c.zone} aria-label={`${c.hm} ${c.ampm}`}><span aria-hidden="true">{c.hm}<i>:{c.s}</i> <small>{c.ampm}</small></span></time>
+  return <time className="nw-clock" title={c.zone} aria-label={`${c.hm} ${c.ampm}`}><span aria-hidden="true">{c.hm}<small>{c.ampm}</small></span></time>
 }
 
 // Three numbers, each with one way on. The pay day is what we expect, and says so. Without a team it starts with the next call.
@@ -94,13 +90,13 @@ function Numbers({ book, today, team }) {
   return (
     <div className="nw-three" role="group" aria-label="Your numbers" data-pieces="">
       {alone || !pay
-        ? <Stat one title="Next call" fig={soon ? soonOf(soon.at).replace(/^Today, /, '') : 'Nobody booked'} small={soon ? soon.name : 'Booked calls show here'} go={soon ? 'See who it is' : 'Call your leads'} to={soon ? soon.to : CALL} onClick={soon ? undefined : askToCall} data-week="next" />
-        : <Stat one title="Next pay day" fig={next ? <Count k="pay" value={next.n} format={dollars} /> : 'Nothing yet'} small={next ? `${day(next.on)}, for ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}. It’s what we expect` : 'A deal with a first payment date shows here'} go="See your pay" to="/pay?view=pay" data-week="pay" />}
-      <Stat title="Sold this week" fig={<Count k="sold" value={week.ap} format={ap} />} small={`${deals}${place || than}`} {...(deal.on ? { go: 'Submit a deal', onGo: () => deal.store.open(), act: 'deal' } : { go: alone ? 'See your clients' : 'Leaderboard', to: alone ? '/clients' : team.show ? '/team?tab=board&period=week' : `/team?period=${board?.period || 'week'}` })} data-week="sold" />
-      {inside ? <Stat title="Live calls today" fig={<><Count k="live" value={CALLS.taken} /> of {CALLS.cap}</>} small={`${CALLS.left} left. ${sw.on ? 'Live transfers are on' : 'Live transfers are off'}`} go="See who called" to={CALLS_LOG} data-week="calls" />
-        : has('leads') && alone ? <Stat title="New leads this week" fig={<Count k="new" value={dl.total} />} small={`${dl.booked} booked, ${dl.live} live`} go="See your leads" to="/leads" data-week="new" />
-        : has('leads') ? <Stat title="Live calls today" fig={<><Count k="live" value={live.answered} /> of {live.total}</>} small={sw.on ? 'answered. Live transfers are on' : 'answered. Live transfers are off'} go="See who called" to="/leads?live=1" data-week="calls" />
-        : <Stat title="Booked this week" fig={<Count k="booked" value={booked.length} />} small={booked.filter(l => at(l) === book.today).length ? `${booked.filter(l => at(l) === book.today).length} today` : 'None today'} go="See your calendar" to="/calendar" data-week="booked" />}
+        ? <Stat one icon={Phone} title="Next call" fig={soon ? soonOf(soon.at).replace(/^Today, /, '') : 'Nobody booked'} small={soon ? soon.name : 'Booked calls show here'} go={soon ? 'See who it is' : 'Call your leads'} to={soon ? soon.to : CALL} onClick={soon ? undefined : askToCall} data-week="next" />
+        : <Stat one icon={WalletCards} title="Next pay day" fig={next ? <Count k="pay" value={next.n} format={dollars} /> : 'Nothing yet'} small={next ? `Expected ${day(next.on)}, for ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}` : 'A deal with a first payment date shows here'} go="See your pay" to="/pay?view=pay" data-week="pay" />}
+      <Stat icon={Trophy} title="Sold this week" fig={<Count k="sold" value={week.ap} format={ap} />} small={`${deals}${place || than}`} {...(deal.on ? { go: 'Submit a deal', onGo: () => deal.store.open(), act: 'deal' } : { go: alone ? 'See your clients' : 'Leaderboard', to: alone ? '/clients' : team.show ? '/team?tab=board&period=week' : `/team?period=${board?.period || 'week'}` })} data-week="sold" />
+      {inside ? <Stat icon={PhoneIncoming} title="Live calls today" fig={<><Count k="live" value={CALLS.taken} /> of {CALLS.cap}</>} small={sw.on ? 'Live transfers are on' : 'Live transfers are off'} go="See who called" to={CALLS_LOG} data-week="calls" />
+        : has('leads') && alone ? <Stat icon={UserPlus} title="New leads this week" fig={<Count k="new" value={dl.total} />} small={`${dl.booked} booked, ${dl.live} live`} go="See your leads" to="/leads" data-week="new" />
+        : has('leads') ? <Stat icon={PhoneIncoming} title="Live calls today" fig={<><Count k="live" value={live.answered} /> of {live.total}</>} small={sw.on ? 'answered. Live transfers are on' : 'answered. Live transfers are off'} go="See who called" to="/leads?live=1" data-week="calls" />
+        : <Stat icon={PhoneCall} title="Booked this week" fig={<Count k="booked" value={booked.length} />} small={booked.filter(l => at(l) === book.today).length ? `${booked.filter(l => at(l) === book.today).length} today` : 'None today'} go="See your calendar" to="/calendar" data-week="booked" />}
     </div>
   )
 }
@@ -111,28 +107,46 @@ function useNextCall({ later, leads }) {
   return l ? { at: l.apptAt, name: `${l.first_name} ${l.last_name}`, to: `/leads/${l.id}` } : null
 }
 
-// One list, in the order they'd do it: who to call now, how the last ones went, then clients, contracts and the team. The whole list is a sheet.
-function Needs({ today, book, w, leader }) {
-  const { call, result, rx } = today, [all, setAll] = useState(false), page = useTeamPage(), inside = useInAgency(), carriers = useCarriers()
+// One list, in the order they'd do it: what's asked of them, who to call now, how the last ones went, then clients, contracts and the team. At most five
+// here; the whole list is a sheet. Only the first one's button is blue.
+function Needs({ today, book, w, leader, start }) {
+  const { call, result, rx } = today, [all, setAll] = useState(false), [begin, setBegin] = useState(false), page = useTeamPage(), inside = useInAgency(), carriers = useCarriers(), phone = usePhone(), way = useWay(), step = useMyStep(), save = useSaving(), { suggest, picked } = useProducts(), fresh = useFreshOpen(), asked = new URLSearchParams(useLocation().search).get('step') === '1'
+  const fix = way.data?.fix, f = fix && fixWords(fix.me, fix.rules)
   const groups = [
-    ['call', 'Call now', call.map(r => (r.kind === 'hot'
-      ? <Row key={r.key} name={r.name} tone="hot" line={r.line} when={agoText(r.at)} onOpen={() => w.read(r.hot)} open={`Read ${r.name}’s text`} data-kind="hot"><CallBtn {...callOf(r, rx)} name={r.name} icon /></Row>
-      : <Row key={r.key} to={`/leads/${r.id}`} name={r.name} tone={r.kind} when={r.kind === 'due' ? timeLabel(r.at) : null} line={[r.kind === 'due' ? (r.lead.followAt === r.at ? 'Follow-up call' : 'Booked') : r.line, r.kind !== 'asked' && r.place].filter(Boolean).join(', ')} data-kind={r.kind}>{r.kind === 'ringing' ? <Ringing /> : <CallBtn {...callOf(r, rx)} name={r.name} icon />}</Row>))],
-    ['result', 'How did it go?', result.map(r => <Asking key={r.key} r={r} w={w} line={`${r.line}. How did it go?`} />)],
-    ['clients', 'Clients', [
-      ...book.needs.map(r => <Row key={r.id} to={r.to} name={r.name} tone="needs" line={r.why} when={r.next.late && r.next.on ? short(r.next.on) : null} data-kind="client">{chev}</Row>),
-      ...(book.checks.length ? [<Thing key="checks" to="/clients?show=needs" icon={CircleHelp} title={`Did ${book.checks.length === 1 ? 'this payment' : 'these payments'} go through?`} line={`${book.checks.slice(0, 2).map(c => c.who).join(', ')}${book.checks.length > 2 ? ` and ${book.checks.length - 2} more` : ''}`} />] : []),
+    ['you', 'You', [
+      ...(f ? [b => <Opens key="fix" icon={FilePenLine} tone={f.said ? 'gray' : 'red'} title={f.title} line={f.said ? 'They’re checking it' : 'See what to change, then say you fixed it'} go={f.said ? 'See it' : 'Fix it'} blue={b} data-kind="fix"><EternaFix w={way} phone={phone} /></Opens>] : []),
+      ...(step.card || step.said ? [b => <Opens key="step" start={asked} icon={Footprints} tone="yellow" title={step.card?.text || step.card?.title || 'Your answer is in'} line={step.card?.kind === 'ask' ? 'A quick question, one tap' : 'Your next step'} go={step.card?.kind === 'ask' ? 'Answer' : 'See it'} blue={b} data-kind="step"><NextStep phone={phone} /></Opens>] : []),
+      ...(start ? [b => <Thing key="start" icon={ListPlus} title="Get your first leads talking" line="Three steps. It starts with a list of people" go="See how" blue={b} onClick={() => setBegin(true)} data-kind="start" />] : []),
     ]],
-    ['carriers', 'Contracts', inside ? carriers.you.map(c => <Thing key={c.name} to={CARRIERS} icon={FileSignature} title={c.name} line={c.line} />) : []],
-  ]
-  return leader && page.data ? <LeaderNeeds page={page} groups={groups} all={all} setAll={setAll} /> : <NeedsCard groups={groups} all={all} setAll={setAll} />
+    ['call', 'Call now', call.map(r => b => (r.kind === 'hot'
+      ? <Row key={r.key} name={r.name} tone="hot" line={`“${r.line}”`} when={agoText(r.at)} onOpen={() => w.read(r.hot)} open={`Read ${r.name}’s text`} data-kind="hot"><CallBtn {...callOf(r, rx)} name={r.name} blue={b} /></Row>
+      : <Row key={r.key} to={`/leads/${r.id}`} name={r.name} tone={r.kind} line={[r.kind === 'ringing' ? 'Is calling you right now. Answer on your phone' : r.kind === 'due' ? `${r.lead.followAt === r.at ? 'Follow-up call' : 'Booked'} at ${timeLabel(r.at)}` : r.line, !['asked', 'ringing'].includes(r.kind) && r.place].filter(Boolean).join(', ')} data-kind={r.kind}>{r.kind === 'ringing' ? <Btn blue={b} to={`/leads/${r.id}`}>See who it is</Btn> : <CallBtn {...callOf(r, rx)} name={r.name} blue={b} />}</Row>))],
+    ['result', 'How did it go?', result.map(r => b => <Asking key={r.key} r={r} w={w} blue={b} line={`${r.line}. How did it go?`} />)],
+    ['clients', 'Clients', [
+      ...(save ? [b => <Thing key="save" to="/clients?saving=1" icon={LifeBuoy} tone="red" {...save} blue={b} data-saving="line" />] : []),
+      ...book.needs.map(r => b => <Row key={r.id} to={r.to} name={r.name} tone={r.color} line={r.why} data-kind="client"><ClientDo r={r} blue={b} /></Row>),
+      ...(book.checks.length ? [b => <Thing key="checks" to="/clients?show=needs" icon={CircleHelp} tone="yellow" title={`Did ${book.checks.length === 1 ? 'this payment' : 'these payments'} go through?`} line={`${book.checks.slice(0, 2).map(c => c.who).join(', ')}${book.checks.length > 2 ? ` and ${book.checks.length - 2} more` : ''}`} go="Tell us" blue={b} />] : []),
+    ]],
+    ['carriers', 'Contracts', inside ? carriers.you.map(c => b => <Thing key={c.name} to={CARRIERS} icon={FileSignature} tone="yellow" title={c.name} line={c.line} go="Open it" blue={b} />) : []],
+  ], last = ['more', 'More', fresh && suggest === 'leads' && picked.length > 0 ? [() => <Opens key="add" icon={UserPlus} title="Want new people too?" line="We can find them for you" go="See how" data-kind="add"><AddLeadsCard /></Opens>] : []]
+  return <>
+    {leader && page.data ? <LeaderNeeds page={page} groups={groups} last={last} all={all} setAll={setAll} /> : <NeedsCard groups={[...groups, last]} all={all} setAll={setAll} />}
+    <Drawer open={begin} onClose={() => setBegin(false)} title="Your first leads"><div className="nw-bare"><StartCard phone={phone} /></div></Drawer>
+  </>
 }
-function LeaderNeeds({ page, groups, ...rest }) {
+// What's slipping, or a client their leader offers them: one row, and Clients has each of them.
+function useSaving() {
+  const { data: d } = useMySaving()
+  if (!d) return null
+  const { now } = splitMine(d), n = now.length
+  return n ? { title: `${policies(n)} ${n === 1 ? 'needs' : 'need'} saving`, line: `${dollars(apOf(now)).replace('.00', '')} AP`, go: n === 1 ? 'Save it' : 'Save them' } : d.offers?.length ? { title: 'Your leader is offering you a client', line: 'Take it or pass', go: 'See who' } : null
+}
+function LeaderNeeds({ page, groups, last, ...rest }) {
   const t = useTeamNow(page, 'week'), n = t.house ? t.rec.badge || 0 : 0
   return <NeedsCard {...rest} groups={[...groups, ['team', 'Your team', [
-    ...(n ? [<Thing key="rec" to="/team?tab=recruit" icon={UserPlus} title={`${n} new ${n === 1 ? 'person' : 'people'} applied`} line="Say yes or no on Recruiting" data-recruits="" />] : []),
-    ...t.off.map(p => <Row key={p.id} to={`/team?person=${encodeURIComponent(p.id)}`} name={p.name} tone="off" line={p.reason} data-off={p.id}>{chev}</Row>),
-  ]]]} />
+    ...(n ? [b => <Thing key="rec" to="/team?tab=recruit" icon={UserPlus} tone="yellow" title={`${n} new ${n === 1 ? 'person' : 'people'} applied`} line="Say yes or no" go="See who" blue={b} data-recruits="" />] : []),
+    ...t.off.map(p => b => <Row key={p.id} to={`/team?person=${encodeURIComponent(p.id)}`} name={p.name} tone="off" line={`On your team. ${p.reason}`} data-off={p.id}><Btn to={`/team?person=${encodeURIComponent(p.id)}`} blue={b}>Help them</Btn></Row>),
+  ]], last]} />
 }
 function NeedsCard({ groups, all, setAll }) {
   const full = groups.filter(g => g[2].length), rows = full.flatMap(g => g[2]), n = rows.length
@@ -140,80 +154,51 @@ function NeedsCard({ groups, all, setAll }) {
   const top = n <= MOST || full.length < 2 ? rows.slice(0, MOST) : [...full[0][2].slice(0, MOST - Math.min(full.length - 1, 2)), ...full.slice(1).map(g => g[2][0]), ...full[0][2].slice(MOST - Math.min(full.length - 1, 2)), ...full.slice(1).flatMap(g => g[2].slice(1))].slice(0, MOST)
   const shown = rows.filter(r => top.includes(r))
   return (
-    <Card title="Needs you" aside={n > 0 && <span className="nw-mini">{n}</span>} className="nw-needs" data-group="needs">
-      {!n ? <div className="nw-clear"><AllClear title="Nobody’s waiting on you" line="People to call and calls to mark show here." /><Btn icon={PhoneCall} to={CALL} onClick={askToCall}>Call your leads</Btn></div> : <ul className="nw-rows">{shown}</ul>}
-      {n > shown.length && <button type="button" className="nw-more nw-foot" aria-haspopup="dialog" onClick={() => setAll(true)} data-needs-all>See all {n}</button>}
-      <Drawer open={all} onClose={() => setAll(false)} title="Needs you" sub={`${n} ${n === 1 ? 'thing' : 'things'}, in the order to do them`}><div className="nw-stack">{full.map(([k, t, list]) => <Group key={k} title={t} n={list.length} data-group={k}>{list}</Group>)}</div></Drawer>
+    <Card title="Do these first" aside={n > shown.length ? <button type="button" className="nw-more" aria-haspopup="dialog" onClick={() => setAll(true)} data-needs-all>See all {n}</button> : n > 0 && <span className="nw-mini">{n} {n === 1 ? 'thing' : 'things'}</span>} className="nw-needs" data-group="needs">
+      {!n ? <div className="nw-clear"><AllClear title="Nobody’s waiting on you" line="People to call and calls to mark show here." /><Btn icon={PhoneCall} to={CALL} onClick={askToCall}>Call your leads</Btn></div> : <ul className="nw-rows">{shown.map((r, i) => r(i === 0))}</ul>}
+      <Drawer open={all} onClose={() => setAll(false)} title="Do these first" sub={`${n} ${n === 1 ? 'thing' : 'things'}, in the order to do them`}><div className="nw-stack nw-needs">{full.map(([k, t, list]) => <Group key={k} title={t} n={list.length} data-group={k}>{list.map(r => r(false))}</Group>)}</div></Drawer>
     </Card>
   )
 }
-const Thing = ({ to, icon: Icon, title, line, ...rest }) => <li className="nw-row is-ask" {...rest}><Link to={to} className="nw-cover" aria-label={title} /><span className="tp-av" aria-hidden="true"><Icon size={18} /></span><span className="nw-row-t"><b>{title}</b><small>{line}</small></span><span className="nw-row-e">{chev}</span></li>
 
-// What they sold, by month: the last seven, this one in blue.
+// What they sold, by month: the last seven, this one in blue with its number on it.
 function Sold({ book }) {
   const months = useMemo(() => {
     const [y, m] = book.today.split('-').map(Number)
     return Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.UTC(y, m - 7 + i, 1)), key = d.toISOString().slice(0, 7), l = book.rows.filter(r => !r.mine && r.sold?.startsWith(key)); return { key, name: d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' }), n: l.length, v: l.reduce((t, r) => t + (Number(r.ap) || 0), 0) } })
   }, [book.rows, book.today]), sum = months.reduce((t, x) => t + x.v, 0)
   return (
-    <Card title="What you sold" aside={<span className="nw-mini">Last 7 months</span>} className="nw-sold">
+    <Card title="What you sold" sub="In the last 7 months" className="nw-sold">
       <span className="nw-fig"><Count k="year" value={sum} format={ap} /></span>
-      <Bars rows={months} say={x => `${ap(x.v)}, ${x.n} ${x.n === 1 ? 'deal' : 'deals'}`} label="What you sold by month" />
+      <Bars rows={months} tip={x => ap(x.v)} say={x => `${ap(x.v)}, ${x.n} ${x.n === 1 ? 'deal' : 'deals'}`} label="What you sold by month" />
     </Card>
   )
 }
 
-// One tap deeper, each a sheet over the page or the page that has it all.
-function More({ today, book, leader }) {
-  const [open, setOpen] = useState(new URLSearchParams(useLocation().search).get('open')), deals = useDeals(), place = useTeamPlace(), mine = useMySales(), { has } = useProducts(), { mode } = useCampaign(), page = useTeamPage(), shut = () => setOpen(null)
-  const rows = useMemo(() => (place.board ? boardOf(withMine(place.board.rows, mine), place.board.period) : []), [place.board, mine]), { later } = today, wait = book.waiting.length, appr = deals.waiting.length, me = rows.find(r => r.you), leads = today.leads.length > 0 || has('leads') || mode === 'dialer' || mode === 'both'
-  return <>
-    <Deep label="More on today" rows={[
-      { k: 'later', icon: CalendarClock, label: 'Later today', line: later.length ? `${timeLabel(later[0].at)}, ${later[0].name}` : 'Nothing else today', onClick: () => setOpen('later') },
-      { k: 'waiting', icon: FileSignature, label: 'Not in force yet', line: `${wait} ${wait === 1 ? 'client' : 'clients'}${appr ? `, ${appr} to be approved` : ''}`, to: '/clients?show=waiting' },
-      leads && { k: 'leads', icon: TrendingUp, label: 'How your leads go', line: 'Worked, came in, calls and texts', onClick: () => setOpen('leads') },
-      leader ? page.data && { k: 'team', icon: UsersRound, label: 'Your team', line: 'Who’s ahead, off track, on a call', onClick: () => setOpen('team') } : place.board && { k: 'board', icon: Trophy, label: 'Leaderboard', line: me ? `You’re number ${me.rank}` : 'Who’s ahead', onClick: () => setOpen('board') },
-    ]} />
-    <Drawer open={open === 'later'} onClose={shut} title="Later today" footer={<Btn to="/calendar">Open your calendar</Btn>}>
-      {later.length ? <ul className="nw-rows" data-group="later">{later.map(r => <Row key={r.key} to={r.old ? oldCallTo(r.old) : r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={r.client ? 'blue' : r.lead?.followAt === r.at ? 'follow' : 'booked'} line={[r.line, r.place].filter(Boolean).join(', ')} when={timeLabel(r.at)} />)}</ul> : <p className="nw-quiet">Nothing else today.</p>}
-    </Drawer>
-    <Drawer open={open === 'leads'} onClose={shut} title="How your leads go"><Leads today={today} /></Drawer>
-    <Drawer open={open === 'board'} onClose={shut} title="Leaderboard" sub={placeWords(rows, place.board?.period)} footer={<Btn to={`/team?period=${place.board?.period || 'week'}`}>See everybody</Btn>}><BoardRows rows={rows} few /></Drawer>
-    {leader && page.data && <TeamSheet page={page} open={open === 'team'} onClose={shut} />}
-  </>
-}
-// A Team Leader: who's ahead, who's off track, who's on a call. Every line opens that person.
-function TeamSheet({ page, open, onClose }) {
-  const t = useTeamNow(page, 'week'), on = t.onCall, rows = boardOf(t.everyone, 'week')
+// What's still coming today, in order.
+function Later({ today: { later } }) {
+  const few = later.slice(0, 4)
   return (
-    <Drawer open={open} onClose={onClose} title="Your team" sub="This week" footer={<Btn to="/team">Open Team</Btn>}>
-      <div className="nw-stack">
-        {on.length > 0 && <Group title="On a call now" n={on.length}>{on.map(a => <Row key={a.agent_id} to={`/team?person=${encodeURIComponent(a.agent_id)}`} name={a.name} tone="live" line="On a call">{chev}</Row>)}</Group>}
-        <Group title="Off track" n={t.off.length} data-team-card>{t.off.length ? t.off.map(p => <Row key={p.id} to={`/team?person=${encodeURIComponent(p.id)}`} name={p.name} tone="off" line={p.reason} data-off={p.id}>{chev}</Row>) : <li className="nw-quiet">Nobody’s off track.</li>}</Group>
-        <section><h3 className="nw-kick">Leaderboard</h3><BoardRows rows={rows} few /><Link to="/team?tab=board&period=week" className="nw-more">See everybody</Link></section>
-      </div>
-    </Drawer>
+    <Card title="Later today" aside={<Link to="/calendar" className="nw-more">{later.length > few.length ? `See all ${later.length}` : 'Calendar'}</Link>} data-group="later">
+      {few.length ? <ul className="nw-rows">{few.map(r => <Row key={r.key} to={r.old ? oldCallTo(r.old) : r.client ? `/clients/${r.id}` : `/leads/${r.id}`} name={r.name} tone={r.client ? 'blue' : r.lead?.followAt === r.at ? 'follow' : 'booked'} line={[r.line, r.place].filter(Boolean).join(', ')} when={timeLabel(r.at)} />)}</ul> : <p className="nw-quiet nw-nothing">Nothing else today</p>}
+    </Card>
   )
 }
-
-// How the leads are going: worked by month, what came in for what they spend, and calls and texts.
-const WEEKS = [4, 8, 12], words = n => `Last ${n} weeks`, LINE = [{ key: 'v', label: 'Came in', color: 'var(--nl-blue)' }]
-function Leads({ today }) {
-  const { mode, weeks, days, now } = useCampaign(), { wk, dl, chart, last } = useDeliveredPace(), { has } = useProducts(), [pick, setPick] = useState('worked'), [span, setSpan] = useState(8), by = leadGroups(today), m = monthsOf(by)
-  const past = (chart.past || []).slice(-span), byDay = (chart.past || []).length < 2, data = byDay ? (chart.days || []).map(([d, v, ahead]) => ({ name: d, full: d, v: ahead ? 0 : v })) : past.map(([d, v]) => ({ name: d, full: `Week of ${d}`, v }))
-  const ways = [today.leads.length > 0 && { key: 'worked', label: 'Worked' }, has('leads') && { key: 'fresh', label: 'Came in' }, (mode === 'dialer' || mode === 'both') && { key: 'dialer', label: 'Calls and texts' }].filter(Boolean), view = ways.some(x => x.key === pick) ? pick : ways[0]?.key
-  if (!view) return null
+// Who's ahead this week, with the contest as one line. A Team Leader's has everybody on the team.
+function Team({ leader }) {
+  const page = useTeamPage(), place = useTeamPlace(), mine = useMySales()
+  const rows = useMemo(() => (place.board ? boardOf(withMine(place.board.rows, mine), place.board.period) : []), [place.board, mine])
+  if (leader) return page.data ? <LeaderTeam page={page} /> : null
+  return place.board ? <TeamCard rows={rows} period={place.board.period || 'week'} to={`/team?period=${place.board.period || 'week'}`} /> : null
+}
+const LeaderTeam = ({ page }) => <TeamCard rows={boardOf(useTeamNow(page, 'week').everyone, 'week')} period="week" to="/team?tab=board&period=week" />
+function TeamCard({ rows, period, to }) {
+  const inside = useInAgency(), news = useNews(false), ours = news.on ? news.rows.find(a => isContest(a) && !isOver(a, news.now)) : null
+  const contest = ours ? [`${ours.title}${ours.prize ? `: ${ours.prize}` : ''}`, `/?announcement=${ours.id}`] : inside ? [`${CONTEST.title}: you’re ${CONTEST.place} of ${CONTEST.of}. ${CONTEST.prize}`, to] : null
   return (
-    <div className="nw-leadcard">
-      {ways.length > 1 && <Seg role="radiogroup" label="Show" className="nw-seg" value={view} onChange={setPick} options={ways} />}
-      {view === 'worked' && <><span className="nw-fig">{m.total}</span><p className="nw-quiet"><span className={m.more >= 0 ? 'nw-up' : 'nw-down'}>{Math.abs(m.more)} {m.more >= 0 ? 'more' : 'fewer'}</span> than the 8 months before</p>
-        <Worked m={m} /><ul className="nw-leg" aria-label="Where your leads stand">{KINDS.map(([k, l, c]) => <li key={k}><Link to={`/leads?tab=${k}`} data-mix={k}><Dot color={c} />{l} <b className="tp-num">{by[k]}</b></Link></li>)}<li><Link to="/leads?tab=not_interested" data-mix="not_interested"><Dot color="gray" />Not interested <b className="tp-num">{by.not_interested}</b></Link></li></ul></>}
-      {view === 'fresh' && <><span className="nw-fig" aria-label={`${dl.total} came in this week`}>{dl.total}</span><p className="nw-quiet">this week: {dl.booked} booked, {dl.live} live</p><div className="nw-chart">
-        {!byDay && <Select label="Weeks shown" className="nw-sel" search={false} value={words(span)} onChange={v => setSpan(Number(v.match(/\d+/)[0]))} options={WEEKS.map(words)} />}
-        <Chart kind="area" data={data} series={LINE} legend={false} height={230} className="nw-area" band={byDay ? null : { lo: wk.low, hi: wk.high }} label={`Leads that came in, by ${byDay ? 'day' : 'week'}: ${data.map(r => `${r.name} ${r.v}`).join(', ')}.`} />
-        <p className="nw-hint">About {rangeWords(wk)} a week at your spend.{last ? ` Last week: ${last.replace(' · ', ', ')}.` : ''} <Link to="/leads?spend=1">Change your spend</Link></p>
-      </div></>}
-      {view === 'dialer' && <CampaignBody weeks={weeks} days={days} now={now} />}
-    </div>
+    <Card title={`Your team ${periodWord(period).toLowerCase()}`} sub={placeWords(rows, period) || null} aside={<Link to={to} className="nw-more">Everybody</Link>} data-team-card>
+      <BoardRows rows={rows} few />
+      {contest && <Link to={contest[1]} className="nw-contest" data-contests><Trophy size={17} aria-hidden="true" /><span>{contest[0]}</span><ArrowRight size={16} aria-hidden="true" /></Link>}
+    </Card>
   )
 }

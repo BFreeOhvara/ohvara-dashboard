@@ -42,7 +42,7 @@ import { PAY_ADMIN } from '../hooks/payReal1243'
 import { isStale, whenWord } from '../lib/door1237.js'
 import { TeamSaving } from './Saving1240'
 import { FormsDrawer, FormsNeed } from './Forms1239'
-import { needsLeader } from '../lib/forms1239.js'
+import { notTheBots } from './notTheBots1302.js'
 import { useRun } from './addMenu1244'
 import './team1210.css'
 import './team1230.css'
@@ -226,8 +226,6 @@ export default function Agents({ people, roster = null, tr, pw = 'this month', h
 }
 
 // The forms bot sends the leader's own form itself. While it has a question about one, that's under Forms already, so it isn't here too.
-const notTheBots = (lines, d, rules) => { const bot = new Set(d.forms?.on ? needsLeader(d.people, rules).filter(x => x.form?.tk === 'upline').map(x => x.id) : [])
-  return bot.size ? lines.map(l => { const all = bot.has(l.person_id) ? l.all.filter(a => a.key !== 'upline') : l.all; return all.length === l.all.length ? l : all.length ? { ...l, all, top: all[0], more: all.length - 1 } : null }).filter(Boolean) : lines }
 
 const Now = ({ a }) => (a ? <span className={`t30-now is-${a.status}`} data-live={a.status}><i aria-hidden="true" />{liveOf(a.status).word}</span> : <span className="t30-now is-none" title="No portal account">—</span>)
 

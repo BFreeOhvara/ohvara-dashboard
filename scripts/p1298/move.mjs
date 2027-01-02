@@ -23,7 +23,7 @@ await Promise.all([
 ])
 await Promise.all([
   run('a new agent, fast', { who: 'teammember=house&products=none' }, fast(['Leads', 'Outreach', 'Clients', 'Overview']), 'Welcome'),
-  run('back keeps where you were', {}, async (p, tap) => { await tap('Clients'); await p.waitForTimeout(1100); await p.evaluate(() => { document.querySelector('.nw-scroll').scrollTop = 320 }); await p.waitForTimeout(200); await tap('Pay'); await p.waitForTimeout(1000); await p.goBack(); await p.waitForTimeout(1100); const y = await p.evaluate(() => document.querySelector('.nw-scroll').scrollTop); return Math.abs(y - 320) < 30 || (console.log('  scroll', y), false) }, 'Clients'),
+  run('back keeps where you were', {}, async (p, tap) => { await tap('Team'); await p.waitForTimeout(1100); await p.evaluate(() => { document.querySelector('.nw-scroll').scrollTop = 320 }); await p.waitForTimeout(200); await tap('Pay'); await p.waitForTimeout(1000); await p.goBack(); await p.waitForTimeout(1100); const y = await p.evaluate(() => document.querySelector('.nw-scroll').scrollTop); return Math.abs(y - 320) < 30 || (console.log('  scroll', y), false) }, 'Team'),
   run('a panel, then away, a slow phone', { phone: true, slow: 4 }, async (p, tap) => { await tap('Leads'); await p.waitForTimeout(900); await p.click('[data-import-btn]'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(500); await tap('Clients') }, 'Clients'),
   run('tabs fast', {}, async (p, tap) => { await tap('Team'); await p.waitForTimeout(700); for (const n of ['Recruiting', 'Leaderboard', 'Agents', 'Leaderboard']) { await p.locator('.nw-tabs').first().getByText(n).first().click(); await p.waitForTimeout(40) } }, 'Team'),
 ])

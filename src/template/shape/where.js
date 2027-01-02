@@ -33,7 +33,7 @@ export const LEAD_TABS = [{ key: 'all', label: 'Everyone' }, { key: 'hot', label
 export const STANDS = [['all', 'Everybody'], ['booked', 'Booked'], ['follow', 'Follow up'], ['no_show', 'No show'], ['sold', 'Sold'], ['not_interested', 'Not interested']]
 export function leadsPlace(search) {
   const q = new URLSearchParams(search), t = q.get('tab'), stand = STANDS.some(([k]) => k === t) && t !== 'all' ? t : 'all'
-  return { tab: t === 'hot' ? 'hot' : t === 'list' || stand !== 'all' || q.get('view') === 'list' ? 'list' : 'all', stand, add: q.get('add') === '1' || q.get('react') === '1', type: q.get('type'), live: q.get('live') === '1', spend: q.get('spend') === '1', find: q.get('q') || '' }
+  return { tab: t === 'hot' ? 'hot' : t === 'list' || stand !== 'all' || q.get('view') === 'list' ? 'list' : 'all', stand, add: q.get('add') === '1' || q.get('react') === '1', type: q.get('type'), live: q.get('live') === '1', spend: q.get('spend') === '1', go: q.get('open') === 'go', find: q.get('q') || '' }
 }
 // Outreach: calls and texts beside each other. call = they came for the calls. list = one of their lists, opened.
 export const CALL = '/outreach?show=calls', LISTS = '/outreach'

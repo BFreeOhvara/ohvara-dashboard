@@ -94,19 +94,19 @@ export function SavingLine({ phone = false }) {
 }
 
 // ── Their leaders ────────────────────────────────────────────────────────────────────────────────────────────────────
-export function TeamSaving() {
+export function TeamSaving({ Line = null }) { // Line (P1302) = the new look's own row in place of the bar; the sheet stays this one
   const s = useTeamSaving(), loc = useLocation(), d = s.data
   const [open, setOpen] = useState(() => wants(loc)), [came, setCame] = useState(loc.key)
   if (came !== loc.key) { setCame(loc.key); if (wants(loc)) setOpen(true) }
   if (!d || (!d.n && !d.saved?.n)) return null
   const { pick, waited } = splitTeam(d.items)
   return <>
-    <button type="button" className={`fx-tile s40-bar${pick.length ? ' is-pick' : ''}`} onClick={() => setOpen(true)} data-saving="team" data-n={d.n}>
+    {Line ? <Line n={d.n} title={d.n ? `${policies(d.n)} ${d.n === 1 ? 'needs' : 'need'} saving` : 'No policies need saving'} line={d.n ? `${dollars(d.ap)} AP at risk` : savedWord(d.saved)} open={() => setOpen(true)} /> : <button type="button" className={`fx-tile s40-bar${pick.length ? ' is-pick' : ''}`} onClick={() => setOpen(true)} data-saving="team" data-n={d.n}>
       <LifeBuoy size={18} aria-hidden="true" />
       <span className="tp-grow"><b>{d.n ? `${policies(d.n)} ${d.n === 1 ? 'needs' : 'need'} saving` : 'No policies need saving'}</b>
         <small>{[d.n > 0 && `${dollars(d.ap)} AP at risk`, pick.length > 0 && `${pick.length} for you to pick`, waited.length > 0 && `${waited.length} waited ${many(d.days.leader, 'day')}`, savedWord(d.saved)].filter(Boolean).join(' · ')}</small></span>
       <span className="s40-go">Open</span>
-    </button>
+    </button>}
     <TeamDrawer s={s} open={open} onClose={() => setOpen(false)} />
   </>
 }

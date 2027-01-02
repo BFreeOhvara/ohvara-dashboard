@@ -142,8 +142,7 @@ test('people from Eterna: one line in a leader’s bell that opens only them, an
   const l = ringsFor({ agency: true, team: true, came: 47 }).find(r => r.id === 'r-came')
   assert.deepEqual([l.title, l.to, l.unread], ['47 people came in from Eterna', '/team?show=eterna', true])
   assert.ok(!ringsFor({ agency: true, team: true }).some(r => r.id === 'r-came'))
-  const css = readFileSync('src/template/shape/team.css', 'utf8').match(/\.nw-old-agents :is\(([^)]+)\) \{ display: none; \}/)[1]
-  for (const c of ['.t30t-card', '.e89-card', '.e89-came', '.e37-ask', '.h29-ask']) assert.ok(css.includes(c), `${c}: today’s own copy is hidden, it has a new home`)
+  assert.match(readFileSync('src/template/shape/team.css', 'utf8'), /\.nw-old-agents \{ display: none; \}/, 'today’s own list and cards are hidden, each has a new home')
 })
 test('today’s list: who to call, then how it went, then later, and nobody twice', () => {
   const lead = (id, x) => ({ id, first_name: id, last_name: 'X', phone: '1', city: 'Mesa', state: 'AZ', stage: 'booked', dbStage: 'booked', events: [], ...x })

@@ -87,10 +87,10 @@ function stand(f, a) {
   if (a.ended) return { tab: 'closed', tone: 'mute', label: 'Closed', color: 'gray', why: `${a.ended}` }
   if (a.missed) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'red', why: `${short(a.missed.due)} payment didn’t go through` }
   if (!a.need?.none && a.need) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'yellow', why: `${f.carrier} needs a ${a.need.short}` }
-  if (['now', 'tried'].includes(a.old.state)) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'orange', why: `Cancel the old ${a.old.carrier} policy` }
-  if (a.pays.late) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'blue', why: `It hasn’t paid you yet. It was due ${short(a.pays.on)}` }
-  if (a.waiting) return { tab: 'waiting', tone: 'blue', label: 'Waiting', color: 'yellow', why: `${f.carrier} hasn’t approved it yet` }
-  if (a.coming) return { tab: 'waiting', tone: 'blue', label: 'Approved', color: 'yellow', why: f.first ? `Starts with the first payment, ${day(f.first)}` : 'Starts with the first payment' }
+  if (['now', 'tried'].includes(a.old.state)) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'yellow', why: `Cancel the old ${a.old.carrier} policy` }
+  if (a.pays.late) return { tab: 'needs', tone: 'warn', label: 'Needs you', color: 'yellow', why: `Hasn’t paid you yet, due ${short(a.pays.on)}` }
+  if (a.waiting) return { tab: 'waiting', tone: 'blue', label: 'Waiting', color: 'gray', why: `${f.carrier} hasn’t approved it yet` }
+  if (a.coming) return { tab: 'waiting', tone: 'blue', label: 'Approved', color: 'blue', why: f.first ? `Starts with the first payment, ${day(f.first)}` : 'Starts with the first payment' }
   return { tab: 'force', tone: 'green', label: 'In force', color: 'green', why: null }
 }
 

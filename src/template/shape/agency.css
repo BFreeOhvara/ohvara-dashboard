@@ -3,30 +3,30 @@
 .nw-carriers .nw-cols, .nw-carr:not(.is-open) { display: grid; grid-template-columns: 32px minmax(0, 1.1fr) 150px 150px minmax(0, 1.5fr); align-items: center; gap: 0 14px; }
 .nw-carriers .nw-cols { margin-top: 4px; }
 .nw-carriers .nw-cols :nth-child(n + 3) { text-align: left; }
-.nw-carr-n { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--nl-ink); white-space: nowrap; }
+.nw-carr-n { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; color: var(--nl-ink); white-space: nowrap; }
 .nw-carr-n .nw-copy { margin: 0; }
-.nw-carr-s { font-size: 13.5px; color: var(--nl-ink-2); }
-.nw-carr-p { display: flex; flex-wrap: wrap; gap: 2px 20px; font-size: 13.5px; color: var(--nl-ink-2); }
+.nw-carr-s { font-size: 15px; color: var(--nl-ink-2); }
+.nw-carr-p { display: flex; flex-wrap: wrap; gap: 2px 20px; font-size: 15px; color: var(--nl-ink-2); }
 .nw-carr-p li { white-space: nowrap; }
 .nw-carr-p b { margin-left: 6px; font-weight: 500; color: var(--nl-ink); }
 
 /* Calls today, policies that stay, news, trainings, contests, leads they ordered */
 .nw-card[data-contests] .nw-row .nw-row-t small { display: block; }
 .nw-callbox { display: flex; flex-direction: column; gap: 20px; }
-.nw-callbox .nw-row { min-height: 46px; padding: 8px 0; font-size: 14px; }
-.nw-callbox .nw-row small { flex: none; font-size: 13px; color: var(--nl-ink-2); }
+.nw-callbox .nw-row { min-height: 46px; padding: 8px 0; font-size: 15px; }
+.nw-callbox .nw-row small { flex: none; font-size: 14px; color: var(--nl-ink-2); }
 .nw-call-t { flex: none; width: 72px; color: var(--nl-ink-2); }
 .nw-callbox .nw-row-t { color: var(--nl-ink); font-weight: 500; }
-.nw-kept { margin-top: 8px; border-top: 1px solid var(--nl-hair); font-size: 14px; }
+.nw-kept { margin-top: 8px; border-top: 1px solid var(--nl-hair); font-size: 15px; }
 .nw-kept .nw-row-t { color: var(--nl-ink-2); }
 .nw-kept > b { font-weight: 500; color: var(--nl-ink); }
 .nw-keptbox .r70-h { display: none; }
 html[data-look='new'] .nw-keptbox .r70-mine.r70-mine { padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; }
-.nw-news { font-size: 15px; line-height: 1.55; color: var(--nl-ink); text-wrap: pretty; }
+.nw-news { font-size: 16px; line-height: 1.55; color: var(--nl-ink); text-wrap: pretty; }
 .nw-news + .nw-quiet { margin-top: 10px; }
 .nw-place { flex: none; text-align: right; }
-.nw-place b { display: block; font-size: 14.5px; font-weight: 500; color: var(--nl-ink); }
-.nw-place small { font-size: 13px; color: var(--nl-ink-2); }
+.nw-place b { display: block; font-size: 15.5px; font-weight: 500; color: var(--nl-ink); }
+.nw-place small { font-size: 14px; color: var(--nl-ink-2); }
 .nw-orders .nw-row > b { flex: none; }
 .nw-days .nw-all { margin: 12px 0 0; }
 
@@ -36,14 +36,14 @@ html[data-look='new'] .nw-keptbox .r70-mine.r70-mine { padding: 0; border: 0; ba
 }
 @media (max-width: 767.98px) {
   .nw-carr:not(.is-open) { grid-template-columns: 36px minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; } .nw-carr:not(.is-open) .nw-carr-p { grid-column: 2 / -1; }
-  .nw-carr-p { font-size: 14px; }
-  .nw-carr-n { font-size: 15px; gap: 0; }
+  .nw-carr-p { font-size: 15px; }
+  .nw-carr-n { font-size: 16px; gap: 0; }
   .nw-carr-n .nw-copy { margin: -10px -12px -10px 0; }
   .nw-carr.is-open { flex-wrap: wrap; }
   .nw-carr.is-open .nw-row-t { flex: 1 1 calc(100% - 60px); }
   .nw-carr.is-open .nw-b { width: 100%; }
-  .nw-callbox .nw-row, .nw-kept { font-size: 16px; min-height: 52px; }
-  .nw-callbox .nw-row small, .nw-call-t, .nw-place small { font-size: 14px; }
+  .nw-callbox .nw-row, .nw-kept { font-size: 16.5px; min-height: 52px; }
+  .nw-callbox .nw-row small, .nw-call-t, .nw-place small { font-size: 15px; }
   .nw-call-t { width: 78px; }
   .nw-news { font-size: 17px; }
 }

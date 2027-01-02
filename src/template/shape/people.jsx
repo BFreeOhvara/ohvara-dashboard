@@ -7,6 +7,7 @@ import { resultsFor } from '../agentView'
 import { clockNow } from '../leadLifecycle'
 import { usePhone } from '../m/phone'
 import { Av, Tag } from './bits'
+import { colorOf } from './tones.js'
 import { Btn } from './ui'
 
 // P1293 — one person, one line, the same on Overview, Leads and Clients: who, what about them, when, and one quiet action. The whole line
@@ -28,6 +29,29 @@ export const Ringing = ({ word = 'ringing' }) => <span className="nw-ring"><Wave
 export const Group = ({ title, n = null, children, aside = null, ...rest }) => (
   <section className="nw-group" aria-label={title} {...rest}><h3 className="nw-kick">{title}{n != null && <b>{n}</b>}{aside}</h3><ul className="nw-rows">{children}</ul></section>
 )
+
+// Something to do that isn't a person: a picture, what it is, one line, and one button that says what it does.
+export function Thing({ to, onClick, icon: Icon, tone = 'gray', title, line, go, blue = false, ...rest }) {
+  return (
+    <li className="nw-row is-ask" {...rest}>
+      {to ? <Link to={to} className="nw-cover" aria-label={title} /> : <button type="button" className="nw-cover tp-bare" aria-label={title} onClick={onClick} />}
+      <span className={`tp-av nl-${colorOf(tone)}`} aria-hidden="true"><Icon size={19} /></span><span className="nw-row-t"><b>{title}</b>{line && <small>{line}</small>}</span>
+      <span className="nw-row-e"><Btn to={to} onClick={onClick} blue={blue}>{go}</Btn></span>
+    </li>
+  )
+}
+// The same, but its answers open under the row. start = it's open when the page comes up.
+export function Opens({ icon: Icon, name = null, tone = 'gray', title, line, go, blue = false, start = false, children, ...rest }) {
+  const [on, setOn] = useState(start), flip = () => setOn(x => !x)
+  return (
+    <li className={`nw-row nw-opens${on ? ' is-on' : ''}`} {...rest}>
+      <button type="button" className="nw-cover tp-bare" aria-label={title} aria-expanded={on} onClick={flip} />
+      {name ? <Av name={name} color={tone} /> : <span className={`tp-av nl-${colorOf(tone)}`} aria-hidden="true"><Icon size={19} /></span>}<span className="nw-row-t"><b>{title}</b>{line && <small>{line}</small>}</span>
+      <span className="nw-row-e"><Btn blue={blue && !on} aria-expanded={on} onClick={flip}>{on ? 'Close' : go}</Btn></span>
+      {on && <div className="nw-under-row">{children}</div>}
+    </li>
+  )
+}
 
 // A call that's over. On a phone the answers are right there, so it's one tap. On a computer it's one button: pointing at it (or a click) puts the
 // answers next to it on the same line, so it's one click too, and nothing covers the next person.

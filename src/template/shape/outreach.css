@@ -2,14 +2,14 @@
 html[data-look='new'] .nw .nw-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .nw-half { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 22px 26px 24px; }
 .nw-half + .nw-half::before { content: ''; position: absolute; left: 0; top: 22px; bottom: 24px; width: 1px; background: currentColor; opacity: .22; }
-.nw-duo-h { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 16.5px; font-weight: 600; line-height: 22px; }
+.nw-duo-h { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 22px; }
 .nw-huge { margin-top: 10px; font-family: var(--font-display); font-size: 76px; font-weight: 600; line-height: 82px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.nw-duo-p { font-size: 16px; line-height: 22px; text-wrap: pretty; } .nw-duo-h + .nw-duo-p { margin-top: 14px; max-width: 40ch; }
+.nw-duo-p { font-size: 16.5px; line-height: 22px; text-wrap: pretty; } .nw-duo-h + .nw-duo-p { margin-top: 14px; max-width: 40ch; }
 .nw-duo-a { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; margin: 18px 0 22px; }
-.nw-ln { min-height: 32px; font-size: 15px; font-weight: 500; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; border-radius: 6px; }
+.nw-ln { min-height: 32px; font-size: 16px; font-weight: 500; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; border-radius: 6px; }
 .nw-ln:hover { text-decoration-thickness: 2px; } .nw-ln:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.nw-duo-u { margin-top: auto; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
-.nw-duo-bad { display: flex; gap: 8px; margin-top: 8px; font-size: 14.5px; line-height: 20px; } .nw-duo-bad svg { flex: none; margin-top: 2px; }
+.nw-duo-u { margin-top: auto; font-size: 15px; line-height: 22px; font-variant-numeric: tabular-nums; }
+.nw-duo-bad { display: flex; gap: 8px; margin-top: 8px; font-size: 15.5px; line-height: 22px; } .nw-duo-bad svg { flex: none; margin-top: 2px; }
 .nw-track { display: block; height: 8px; border-radius: 5px; overflow: hidden; background: var(--nl-soft-2); }
 .nw-track b { display: block; height: 100%; min-width: 0; border-radius: 5px; background: var(--nl-acc); transform-origin: left; }
 .nw-duo .nw-track { margin-top: 8px; background: color-mix(in srgb, currentColor 24%, transparent); } .nw-duo .nw-one .nw-track b, .nw-duo.nw-one .nw-track b { background: currentColor; }
@@ -29,9 +29,9 @@ html[data-look='new'] .nw .nw-dialer .dl-ctl { flex-wrap: wrap; }
 .nw-listgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--nw-gap); }
 html[data-look='new'] .nw .nw-card.nw-alist.fx-tile { display: flex; flex-direction: column; gap: 14px; }
 .nw-alist header { position: relative; padding-right: 4px; } .nw-alist header > .nw-cover { position: absolute; inset: -8px; border-radius: 12px; } .nw-alist header > .nw-cover:focus-visible { outline: 2px solid var(--nl-ring); }
-.nw-alist h2 { font-family: var(--font-display); font-size: 16.5px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; } .nw-alist header:hover h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-.nw-alist header p { margin-top: 3px; font-size: 14px; line-height: 19px; color: var(--nl-ink-2); } .nw-alist header .tp-chip { margin-top: 4px; }
-.nw-way-l { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 6px 10px; font-size: 14px; color: var(--nl-ink); }
+.nw-alist h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 22px; overflow-wrap: anywhere; } .nw-alist header:hover h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.nw-alist header p { margin-top: 3px; font-size: 15px; line-height: 22px; color: var(--nl-ink-2); } .nw-alist header .tp-chip { margin-top: 4px; }
+.nw-way-l { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 6px 10px; font-size: 15px; color: var(--nl-ink); }
 .nw-way-l svg { color: var(--nl-ink-2); } .nw-way-l > span { display: flex; justify-content: space-between; gap: 10px; } .nw-way-l b { font-weight: 500; font-variant-numeric: tabular-nums; } .nw-way-l .nw-track { grid-column: 2; }
 .nw-way-l.is-off { color: var(--nl-ink-2); } .nw-way-l.is-off .nw-track { opacity: .5; }
 .nw-alist footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 4px; } .nw-alist footer:empty { display: none; }
@@ -45,19 +45,19 @@ html[data-look='new'] .nw-offer .dl-offer { padding: 0; background: none; border
   .nw-half { padding: 18px 18px 20px; } .nw-half + .nw-half::before { left: 18px; right: 18px; top: 0; bottom: auto; width: auto; height: 1px; }
   .nw-duo-a .nw-b { flex: 1 1 auto; } .nw-ln { min-height: 44px; }
   .nw-listgrid { grid-template-columns: minmax(0, 1fr); }
-  .nw-duo-u, .nw-way-l, .nw-alist header p { font-size: 14.5px; }
+  .nw-duo-u, .nw-way-l, .nw-alist header p { font-size: 15.5px; }
   html[data-look='new'] .nw .nw-alist .dl-mode, html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg { width: 100%; } html[data-look='new'] .nw .nw-alist .dl-mode .tp-seg > * { flex: 1; }
 }
 /* When they can call: each zone's hours as a blue bar, larger words, no box around it. */
 html[data-look='new'] .tp .fx-tile.dl-zones.is-compact { padding: 0; background: none; border: 0; box-shadow: none; gap: 14px; }
 html[data-look='new'] .tp .dl-zones header { display: none; }
-html[data-look='new'] .tp .dl-zones li { font-size: 15px; } html[data-look='new'] .tp .dl-zones ul { gap: 14px; }
-html[data-look='new'] .tp .dl-zones :is(.dl-zone-w, .dl-zone-h small, .dl-zone-scale) { font-size: 13px; color: var(--nl-ink-2); }
+html[data-look='new'] .tp .dl-zones li { font-size: 16px; } html[data-look='new'] .tp .dl-zones ul { gap: 14px; }
+html[data-look='new'] .tp .dl-zones :is(.dl-zone-w, .dl-zone-h small, .dl-zone-scale) { font-size: 14px; color: var(--nl-ink-2); }
 html[data-look='new'] .tp .dl-zones .dl-zone-h { color: var(--nl-ink); }
 html[data-look='new'] .tp .dl-zones li.is-open .dl-zone-track b { background: var(--nl-acc); }
-html[data-look='new'] .tp .dl-zones li:is(.is-soon, .is-closed) .dl-zone-track b { background: var(--nl-line-2, var(--nl-ink-3)); }
+html[data-look='new'] .tp .dl-zones li:is(.is-soon, .is-closed) .dl-zone-track b { background: var(--nl-ink-3); }
 html[data-look='new'] .tp .dl-zones li .dl-zone-n i { background: var(--nl-ink-3); box-shadow: none; } html[data-look='new'] .tp .dl-zones li.is-open .dl-zone-n i { background: var(--nl-good); }
 html[data-look='new'] .tp .dl-zones .dl-zone-best { display: none; }
-html[data-look='new'] .tp .dl-zones footer { font-size: 14.5px; background: var(--nl-soft); border: 0; } html[data-look='new'] .tp .dl-zones footer i { display: none; } html[data-look='new'] .tp .dl-zones footer b { font-size: 14.5px; font-weight: 600; }
+html[data-look='new'] .tp .dl-zones footer { font-size: 15.5px; background: var(--nl-soft); border: 0; } html[data-look='new'] .tp .dl-zones footer i { display: none; } html[data-look='new'] .tp .dl-zones footer b { font-size: 15.5px; font-weight: 600; }
 /* A call going on: the hours used are on the other side of today's Dialer, which stands on its own here. */
 html[data-look='new'] .nw .nw-dialer .dl-meter { display: none; }

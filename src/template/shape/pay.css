@@ -11,33 +11,33 @@ html[data-look='new'] .nw .p43-total { grid-column: 1; grid-row: 2; align-conten
 html[data-look='new'] .nw .p43-top:not(:has(.p43-real)) .p43-total { grid-column: 1 / -1; min-height: 0; }
 html[data-look='new'] .nw .p43-total :is(small, dt, dd, em, b, .p43-more) { color: var(--nl-on); }
 html[data-look='new'] .nw .p43-total .p43-sum { flex-direction: column-reverse; gap: 8px; grid-column: 1 / -1; }
-html[data-look='new'] .nw .p43-total .p43-sum small { font-size: 15px; font-weight: 500; }
+html[data-look='new'] .nw .p43-total .p43-sum small { font-size: 16px; font-weight: 500; }
 html[data-look='new'] .nw .p43-big { font-family: var(--font-display); font-size: 44px; font-weight: 500; line-height: 48px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
 html[data-look='new'] .nw .p43-total .p43-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, currentColor 24%, transparent); }
 html[data-look='new'] .nw .p43-total .p43-bar .is-paid, html[data-look='new'] .nw .p43-total .p43-dot { background: var(--nl-on); }
 html[data-look='new'] .nw .p43-total .p43-bar .is-exp, html[data-look='new'] .nw .p43-total .p43-dot.is-exp { background: repeating-linear-gradient(135deg, var(--nl-on) 0 2px, transparent 2px 5px); }
 html[data-look='new'] .nw .p43-total dl { grid-column: 1 / -1; order: 4; }
-html[data-look='new'] .nw .p43-total dd { font-family: var(--nl-mono); font-size: 15px; font-weight: 500; }
+html[data-look='new'] .nw .p43-total dd { font-family: var(--nl-mono); font-size: 16px; font-weight: 500; }
 html[data-look='new'] .nw .p43-total dt em { border-color: currentColor; }
-html[data-look='new'] .nw .p43-total .p43-more { order: 5; font-size: 13.5px; }
+html[data-look='new'] .nw .p43-total .p43-more { order: 5; font-size: 15px; }
 /* balance, reserve, what they owe: a line each on one card beside it; what they mean goes under the cards */
 html[data-look='new'] .nw .p43-from:has(.p43-real) { display: contents; }
 html[data-look='new'] .nw .p43-from > :is(p, .p43-sure) { grid-column: 1 / -1; margin: 0; }
 html[data-look='new'] .nw .p43-from > p + p { margin-top: -12px; }
 html[data-look='new'] .nw .p43-real { grid-column: 2 / -1; grid-row: 2; display: flex; flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 0; margin: 0; padding: 8px 22px; border-radius: 18px; background: var(--nl-card); border: 1px solid var(--nl-edge); box-shadow: inset 0 1px 0 var(--nl-hl), var(--nl-lift); }
 html[data-look='new'] .nw .p43-real > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; } html[data-look='new'] .nw .p43-real > div + div { border-top: 1px solid var(--nl-hair); }
-html[data-look='new'] .nw .p43-real dt { font-size: 15px; font-weight: 500; color: var(--nl-ink); }
+html[data-look='new'] .nw .p43-real dt { font-size: 16px; font-weight: 500; color: var(--nl-ink); }
 html[data-look='new'] .nw .p43-real dd { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 30px; color: var(--nl-ink); font-variant-numeric: tabular-nums; } html[data-look='new'] .nw .p43-real dd.is-back { color: var(--nl-bad); }
-html[data-look='new'] .nw .p43-cover { padding: 0; border: 0; border-radius: 0; font-size: 13.5px; } html[data-look='new'] .nw .p43-cover b { font-weight: 500; }
+html[data-look='new'] .nw .p43-cover { padding: 0; border: 0; border-radius: 0; font-size: 15px; } html[data-look='new'] .nw .p43-cover b { font-weight: 500; }
 html[data-look='new'] .nw .p43-foot { padding: 0; border: 0; margin-top: -8px; }
 html[data-look='new'] .nw .p43-lost, html[data-look='new'] .nw .p43-first { padding: 20px; border-radius: 16px; background: var(--nl-card); border: 1px solid var(--nl-line); }
 /* every day */
 html[data-look='new'] .nw .p43 .p43-cal { padding: 20px; }
-html[data-look='new'] .nw .p43-dow span { text-align: left; padding: 0 4px 6px; font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
+html[data-look='new'] .nw .p43-dow span { text-align: left; padding: 0 4px 6px; font-family: var(--nl-mono); font-size: 14px; font-weight: 400; color: var(--nl-ink-3); }
 html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 8px; }
 html[data-look='new'] .nw .p43-day { height: 76px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--nl-hair); }
-html[data-look='new'] .nw .p43-day > span { font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); }
-html[data-look='new'] .nw .p43-day > b { font-size: 14px; font-weight: 500; letter-spacing: -.02em; }
+html[data-look='new'] .nw .p43-day > span { font-family: var(--nl-mono); font-size: 14px; font-weight: 400; color: var(--nl-ink-3); }
+html[data-look='new'] .nw .p43-day > b { font-size: 15px; font-weight: 500; letter-spacing: -.02em; }
 html[data-look='new'] .nw .p43-day.is-today > span { border-radius: 6px; background: var(--nl-ink); color: var(--nl-solid); }
 html[data-look='new'] .tp .p43-day.p43-day.is-away { opacity: 1; border-color: transparent; } html[data-look='new'] .tp .p43-day.is-away > span { color: var(--nl-ink-3); }
 html[data-look='new'] .nw button.p43-day { border: 1px solid var(--nl-line); color: var(--nl-ink); background: var(--nl-card); box-shadow: var(--nl-lift); }
@@ -46,16 +46,16 @@ html[data-look='new'] .nw .p43-grid button.p43-day:is(.is-late, .is-back) > b { 
 html[data-look='new'] .nw .p43-grid button.p43-day.is-soft { background: var(--nl-quiet); border: 1px dashed var(--nl-line); }
 html[data-look='new'] .nw .p43-grid button.p43-day:hover { border-color: var(--nl-ring); } html[data-look='new'] .nw .p43-grid button.p43-day.is-on { outline: 2px solid var(--nl-ring); outline-offset: 1px; }
 /* the lists beside it, and one deal */
-html[data-look='new'] .tp :is(.p43-box > h3, .p43-howto h3, .p43-fold, .p43-row p > b) { font-weight: 500; font-size: 15px; }
-html[data-look='new'] .tp .p43-n { font-size: 15px; font-weight: 500; }
+html[data-look='new'] .tp :is(.p43-box > h3, .p43-howto h3, .p43-fold, .p43-row p > b) { font-weight: 500; font-size: 16px; }
+html[data-look='new'] .tp .p43-n { font-size: 16px; font-weight: 500; }
 html[data-look='new'] .tp .p43-change { font-weight: 500; }
 html[data-look='new'] .nw .p43-side .p43-deal[data-how='late'] .p43-n { color: var(--nl-bad); }
 html[data-look='new'] .tp .p43-change { min-height: 32px; }
 /* Mine and Team */
 html[data-look='new'] .nw .fx-tile.fx-tile.p86-list { padding: 16px 20px 8px; }
 html[data-look='new'] .nw .p86-month.p43-top.fx-tile.fx-tile { display: flex; }
-html[data-look='new'] .nw .p86-h { padding: 0 0 6px; font-family: var(--nl-mono); font-size: 12px; font-weight: 400; color: var(--nl-ink-3); } html[data-look='new'] .nw .p86-row { padding: 0; }
-html[data-look='new'] .nw .p86-name b { font-size: 15px; font-weight: 500; } html[data-look='new'] .nw .p86-n b, html[data-look='new'] .nw .p86-lvl b { font-size: 13.5px; font-weight: 400; }
+html[data-look='new'] .nw .p86-h { padding: 0 0 6px; font-family: var(--nl-mono); font-size: 14px; font-weight: 400; color: var(--nl-ink-3); } html[data-look='new'] .nw .p86-row { padding: 0; }
+html[data-look='new'] .nw .p86-name b { font-size: 16px; font-weight: 500; } html[data-look='new'] .nw .p86-n b, html[data-look='new'] .nw .p86-lvl b { font-size: 15px; font-weight: 400; }
 html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
 @media (max-width: 1279.98px) { .nw-pay .nw-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767.98px) {
@@ -64,7 +64,7 @@ html[data-look='new'] .nw .p86-lines p:first-child { font-weight: 500; }
   html[data-look='new'] .nw .p43-real > div { min-height: 54px; } html[data-look='new'] .nw .p43-big { font-size: 38px; line-height: 44px; } html[data-look='new'] .nw .p43-real dd { font-size: 22px; line-height: 28px; }
   html[data-look='new'] .nw .p43-arrow { width: 44px; height: 44px; } html[data-look='new'] .tp .p43-change { min-height: 44px; }
   html[data-look='new'] .nw .p43 .p43-cal { padding: 14px 10px; } html[data-look='new'] .nw :is(.p43-dow, .p43-grid) { gap: 4px; } html[data-look='new'] .nw .p43-dow span { text-align: center; padding: 0 0 4px; }
-  html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 8px; } html[data-look='new'] .nw .p43-day > b { font-size: 12px; letter-spacing: -.05em; }
+  html[data-look='new'] .nw .p43-day { height: 58px; padding: 6px 1px 8px; } html[data-look='new'] .nw .p43-day > b { font-size: 14px; letter-spacing: -.05em; }
   html[data-look='new'] .nw .fx-tile.fx-tile.p86-list { padding: 4px 16px 8px; } html[data-look='new'] .nw .p86-row { padding: 12px 0; }
 }
 /* the month first, then every day; what the numbers come from is under it */

@@ -34,7 +34,7 @@ import { Menu } from './ui'
 import Bells from './Bell'
 import Find from './Find'
 import OnCall from './OnCall'
-import Side, { Bird, You } from './Side'
+import Side, { Bird, Me, You } from './Side'
 import { useLines } from './useLines'
 import { usePage } from './move'
 import { useNames } from './useNames'
@@ -43,9 +43,10 @@ import { useToday } from './useToday'
 import { lineOf, nameOf, pageOf } from './where'
 import { SERVICING } from './switches'
 
-// P1299 — the new version's frame: one soft gradient, the menu and the bar on top right on it, and the page on a sheet of glass (.nw-sheet) that scrolls
-// inside itself. On top: where you are, and on the right Athena, Messages and the bell, nothing else. Who you are is at the bottom left. A phone has the
-// logo and the same three on top, and Overview, Leads, Outreach, Clients and Menu at the bottom; Menu ends with who you are and Search. Submit a deal is
+// P1299 — the new version's frame: one soft blue gradient, the menu and the bar on top right on it, and the page on a flat gray sheet (.nw-sheet) that scrolls
+// inside itself. On top: where you are, and on the right Athena, Messages, the bell, light or dark, and their own picture (P1302), which opens the same menu
+// as who they are at the bottom left. A phone has the logo, Athena, Messages, the bell and their picture on top (light or dark is under it), and Overview,
+// Leads, Outreach, Clients and Menu at the bottom; Menu ends with Search. Submit a deal is
 // where you see what you sold (Overview, Clients, a sold lead, First sale), in Search, and in Menu on a phone. Everything a button opens is today's own.
 const panelIn = s => { const q = new URLSearchParams(s); return q.get('bell') ? 'bell' : q.get('app') ? 'app' : q.get('s') === 'help' ? 'help' : null }
 const DOCK = ['overview', 'leads', 'outreach', 'clients']
@@ -86,7 +87,7 @@ export default function Frame() {
   const dark = theme === 'dark', two = initials(account.name).toUpperCase(), role = roleLabel(teamTab)
   const mine = [
     { key: 'billing', icon: CreditCard, label: 'Billing', to: '/billing' }, { key: 'app', icon: Smartphone, label: 'Get the app', onClick: acts.app },
-    { key: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: flip }, { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug },
+    phone && { key: 'theme', icon: dark ? Sun : Moon, label: dark ? 'Light mode' : 'Dark mode', onClick: flip }, { key: 'bug', icon: Bug, label: 'Report a problem', onClick: acts.bug },
     { key: 'l1', line: true },
     { key: 'signout', icon: LogOut, label: 'Sign out', danger: true, onClick: signOut },
   ]
@@ -105,9 +106,11 @@ export default function Frame() {
           {phone ? <Link to="/" className="nw-brand" aria-label="Ohvara, to Overview"><Bird size={24} /><b>ohvara</b></Link>
             : <nav className="nw-crumb" aria-label="Where you are"><Link to="/">Ohvara</Link><ChevronRight size={15} aria-hidden="true" /><b>{nameOf(page.loc.pathname)}</b></nav>}
           <div className="nw-mine">
-            <button type="button" className="nw-ib tp-wig is-athena" aria-label="Ask Athena" data-tip="Ask Athena" aria-haspopup="dialog" {...wig} onClick={e => { wig.onClick(e); openAthena35() }} data-act="athena" data-owl=""><AthenaMark size={24} /></button>
+            <button type="button" className="nw-ib tp-wig is-athena" aria-label="Ask Athena" data-tip="Ask Athena" aria-haspopup="dialog" {...wig} onClick={e => { wig.onClick(e); openAthena35() }} data-act="athena" data-owl=""><AthenaMark size={28} /></button>
             <NavLink to="/messages" className="nw-ib tp-wig" aria-label="Messages" data-tip="Messages" {...wig}><MessageSquare size={19} aria-hidden="true" />{unread > 0 && <span className="fx-badge">{unread}</span>}</NavLink>
             <button type="button" className="nw-ib tp-wig is-bell" aria-label="Notifications" data-tip="Notifications" aria-haspopup="dialog" aria-expanded={panel === 'bell'} {...wig} onClick={open('bell')} data-act="bell"><Bell size={19} aria-hidden="true" />{rings > 0 && <span className="fx-badge">{rings}</span>}</button>
+            {!phone && <button type="button" className="nw-ib tp-wig" aria-label={dark ? 'Light mode' : 'Dark mode'} data-tip={dark ? 'Light mode' : 'Dark mode'} {...wig} onClick={e => { wig.onClick(e); flip() }} data-act="theme">{dark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}</button>}
+            <Me {...you} aria-expanded={panel === 'menu' || panel === 'mine'} {...(phone ? {} : point.over('mine', 'below'))} onClick={open('mine', phone ? null : 'below')} />
           </div>
         </header>
         <div className="nw-deck">
@@ -128,9 +131,9 @@ export default function Frame() {
 
       {panel === 'search' && <Find onClose={close} theme={theme} acts={acts} />}
       <Bells open={panel === 'bell'} onClose={close} rings={bell} names={names} />
-      <Menu open={panel === 'menu'} onClose={close} at={at} label="Your account" className="is-mine" rows={mine} hover={point.on} />
+      <Menu open={panel === 'menu' || panel === 'mine'} onClose={close} at={phone ? null : at} label="Your account" className="is-mine" rows={mine} hover={point.on} head={phone ? <p className="nw-mwho"><i aria-hidden="true">{two}</i><span><b>{account.name}</b><small data-role>{role}</small></span></p> : null} />
       <Menu open={panel === 'all'} onClose={close} label="Menu" className="is-all" rows={more}
-        foot={<div className="nw-mfoot"><You {...you} onClick={() => { setAt(null); setPanel('menu') }} /><button type="button" className="nw-ib" aria-label="Search" onClick={() => setPanel('search')} data-act="search"><Search size={20} aria-hidden="true" /></button></div>} />
+        foot={<div className="nw-mfoot"><button type="button" className="fx-mrow" onClick={() => setPanel('search')} data-act="search"><Search size={18} aria-hidden="true" /><span className="tp-grow"><b>Search</b></span></button></div>} />
       <BookCall open={panel === 'book'} onClose={close} />
       <LiveSwitchMenu open={panel === 'live'} onClose={close} at={at} />
       <ReactivateDrawer open={panel === 'import' || panel === 'addlead'} one={panel === 'addlead'} onClose={close} />

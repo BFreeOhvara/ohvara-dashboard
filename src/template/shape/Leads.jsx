@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { FileUp, PhoneIncoming, Plus, Search, Sprout, UserPlus } from 'lucide-react'
+import { ChartLine, FileUp, PhoneIncoming, Plus, Search, Sprout, UserPlus } from 'lucide-react'
 import { useNote } from '../kit'
 import { Select } from '../Select'
 import { NoShowUndo } from '../LeadOutcome'
@@ -23,6 +23,7 @@ import { agoText } from '../hotList1181'
 import { beside } from './beside'
 import Columns from './Columns'
 import { LiveSwitch, PastLive, RingingCard } from './Live'
+import LeadsGo from './LeadsGo'
 import Spend from './Spend'
 import { leadGroups } from './leadCount'
 import { colorOf } from './tones.js'
@@ -62,7 +63,7 @@ export default function Leads() {
 }
 function Everybody({ id, place }) {
   const go = useNavigate(), { search } = useLocation(), [params, setParams] = useSearchParams(), note = useNote(), deals = useDeals(), { has } = useProducts(), narrow = useNarrow(), { data: billing } = useSampleBilling(), money = usd()
-  const [adding, setAdding] = useState(place.add ? 'list' : null), [menu, setMenu] = useState(null), [deep, setDeep] = useState(place.spend ? 'spend' : null), [book, setBook] = useState(null)
+  const [adding, setAdding] = useState(place.add ? 'list' : null), [menu, setMenu] = useState(null), [deep, setDeep] = useState(place.spend ? 'spend' : place.go ? 'go' : null), [book, setBook] = useState(null)
   const today = useToday(), { rx, leads } = today, w = useWork(today), [q, setQ] = useState(place.find), [asked, setAsked] = useState(null)
   const { ui: drag, grab } = useResultDrag({ onDrop: (l, r) => setAsked({ lead: l, start: r }), onRefuse: () => note(DRAG_REFUSED) })
   if (asked) { const a = asked; setAsked(null); w.mark(a.lead, a.start) }
@@ -92,10 +93,10 @@ function Everybody({ id, place }) {
     : [group('Call now', today.call.filter(fitsRow), wait), group('How did it go?', today.result.filter(fitsRow), wait), group('Coming up', some(coming), plain), group('No show', some(by.no_show || []), plain), group('Sold', some(by.sold || []), plain), group('Not interested', some(by.not_interested || []), plain),
       ...(n ? [group('We’re still calling these', some(by.team || []), plain), group('Closed', some(by.closed || []), plain)] : [])]).filter(Boolean)
   const empty = !total && !today.call.length && !today.result.length // nobody at all yet: what to do about it instead of five empty columns
-  const none = NOBODY[tab === 'hot' ? 'hot' : stand], shut = () => { setAdding(null); if (place.add) go('/leads') }, down = () => { setDeep(null); if (place.spend) go('/leads') }
+  const none = NOBODY[tab === 'hot' ? 'hot' : stand], shut = () => { setAdding(null); if (place.add) go('/leads') }, down = () => { setDeep(null); if (place.spend || place.go) go('/leads') }
 
   return (
-    <Page title="Leads" n={`${total} ${total === 1 ? 'person' : 'people'}`} view={`${tab}|${stand}|${type}`} className="nw-leads" tools={has('leads') && <LiveSwitch named={place.live} />}
+    <Page title="Leads" n={`${total} ${total === 1 ? 'person' : 'people'}`} view={`${tab}|${stand}|${type}`} className="nw-leads" tools={<>{has('leads') && <LiveSwitch named={place.live} />}{total > 0 && <Btn icon={ChartLine} aria-haspopup="dialog" onClick={() => setDeep('go')} data-leads-go>How they go</Btn>}</>}
       main={<Btn blue icon={Plus} aria-haspopup="menu" aria-expanded={!!menu} onClick={e => setMenu({ at: beside(e, 'under') })} data-import-btn>Add leads</Btn>}>
       {ringing ? <RingingCard r={ringing} /> : next && <NextUp r={next} rx={rx} />}
       {empty ? <Card className="nw-none" data-no-leads=""><b>Nobody here yet</b><p>Add somebody who asked about coverage, or bring in a list you already have. Everybody stays here, from the first call until it’s sold.</p><span className="nw-none-a"><Btn icon={UserPlus} onClick={() => setAdding('one')}>One person</Btn><Btn icon={FileUp} onClick={() => setAdding('list')}>A list</Btn></span></Card> : <>
@@ -121,6 +122,7 @@ function Everybody({ id, place }) {
       <ReactivateDrawer open={!!adding} one={adding === 'one'} onClose={shut} />
       {book && <BookCall open to={book} onClose={() => setBook(null)} />}
       {deep === 'live' && <PastLive leads={leads} past={past} draw={plain} onClose={down} />}
+      <LeadsGo open={deep === 'go'} onClose={down} />
       {deep === 'spend' && has('leads') && <Spend onClose={down} />}
       {w.ui}
     </Page>
