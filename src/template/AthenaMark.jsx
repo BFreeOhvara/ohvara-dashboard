@@ -1,20 +1,10 @@
-// P1224 — Athena's mark: an owl's face in two strokes and a beak. Original drawing, one colour (currentColor).
-// P1298: the sample's new look (html[data-look='new']) has the whole bird, one solid shape with two eyes (P1299), 24 px or more. Everybody's portal keeps this face until that look goes live.
-const Whole = ({ size }) => (
-  <svg className="is-owl" width={Math.max(24, size)} height={Math.max(24, size)} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path fillRule="evenodd" d="M4.2 1.8c2.3.2 4.2 1 5.6 2.3a10 10 0 0 1 4.4 0c1.4-1.3 3.3-2.1 5.6-2.3-.5 1.5-.5 2.8-.2 4.2.3 1.2.4 2.3.4 3.5v4.7a8 8 0 0 1-16 0V9.5c0-1.2.1-2.3.4-3.5.3-1.4.3-2.7-.2-4.2zM8.5 6.9a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2zm7 0a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2z" />
-    <circle cx="8.8" cy="10" r="1.25" /><circle cx="15.2" cy="10" r="1.25" />
-  </svg>
-)
+// Athena's logo (P1303, locked in by Brayden on Jan 1, 2027): an owl's face, one shape in one colour (currentColor), the same in every
+// look. The shape is media/athena-logo/athena-logo.svg in the vault, copied as it is: never redraw or round it. Up to 24 px it gets
+// the thin line of athena-logo-small.svg around it, so it stays readable. The size is a style too, so a
+// button's own rule for its icons (.fx-ib svg, 17 px) can't shrink her. Everywhere she shows takes her from here.
+const FACE = 'M2.09 2C4.02 9.19 9.18 13.53 14.07 16.37C19.07 19.28 25.02 21.04 32 21.04C38.98 21.04 44.93 19.28 49.93 16.37C54.82 13.53 59.98 9.19 61.91 2C62.51 7.21 62.09 11.42 60.77 15.21C59.47 18.93 56.88 22.32 53.30 25.50C57.51 30.96 58.52 36.67 56.49 41.42C54.40 46.33 48.56 47.94 43.95 50.31C39.87 52.42 34.34 55.87 32 62C29.66 55.87 24.13 52.42 20.05 50.31C15.44 47.94 9.60 46.33 7.51 41.42C5.48 36.67 6.49 30.96 10.70 25.50C7.12 22.32 4.53 18.93 3.23 15.21C1.91 11.42 1.49 7.21 2.09 2ZM32 60.09C30.48 55.52 27.75 51.63 24.55 48.81C21.32 45.96 16.46 43.93 13.63 41.28C10.50 38.35 10.26 32.96 13.23 27.91C13.15 27.56 16.57 30.20 16.42 30.27C15.75 33.23 16.99 35.78 18.70 37.17C20.46 38.61 23.12 39.10 25.82 37.82C27.70 39.80 28.73 42.04 29.47 44.18C30.21 46.34 30.99 48.52 32 51.18C33.01 48.52 33.79 46.34 34.53 44.18C35.27 42.04 36.30 39.80 38.18 37.82C40.88 39.10 43.54 38.61 45.30 37.17C47.01 35.78 48.25 33.23 47.58 30.27C47.43 30.20 50.85 27.56 50.77 27.91C53.74 32.96 53.50 38.35 50.37 41.28C47.54 43.93 42.68 45.96 39.45 48.81C36.25 51.63 33.52 55.52 32 60.09ZM4.59 10C8.05 15.37 12.31 18.56 16.73 20.70C21.04 22.79 26.15 24.15 32 24.15C37.85 24.15 42.96 22.79 47.27 20.70C51.69 18.56 55.95 15.37 59.41 10C57.20 15.62 54.30 19.68 51.21 22.77C48.18 25.80 44.15 28.91 40.90 31.86C37.74 34.73 34.47 38.44 32 43.82C29.53 38.44 26.26 34.73 23.10 31.86C19.85 28.91 15.82 25.80 12.79 22.77C9.70 19.68 6.80 15.62 4.59 10Z'
+
 export default function AthenaMark({ size = 20 }) {
-  if (globalThis.document?.documentElement.dataset.look === 'new') return <Whole size={size} />
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 3.8c1.9.3 3.5 1 4.8 2.1a10.6 10.6 0 0 1 6.4 0c1.3-1.1 2.9-1.8 4.8-2.1v8.7a8 8 0 0 1-16 0z" />
-      <path d="M4.3 9.2c3.2-1.5 5.9-.6 7.7 2.5 1.8-3.1 4.5-4 7.7-2.5" />
-      <circle cx="8.3" cy="12.6" r="1.35" fill="currentColor" stroke="none" />
-      <circle cx="15.7" cy="12.6" r="1.35" fill="currentColor" stroke="none" />
-      <path d="M12 14.2v2" strokeWidth="2.1" />
-    </svg>
-  )
+  const line = size <= 24 ? { stroke: 'currentColor', strokeWidth: 1.2, strokeLinejoin: 'round' } : {}
+  return <svg width={size} height={size} style={{ width: size, height: size }} viewBox="0 0 64 64" fill="currentColor" {...line} aria-hidden="true"><path fillRule="evenodd" d={FACE} /></svg>
 }

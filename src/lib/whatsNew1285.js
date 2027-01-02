@@ -11,6 +11,7 @@
 //   name  what it's called on the page; text = one plain sentence
 // No React, no imports: it runs under node --test (src/p1285.test.js checks every row).
 export const WHATS_NEW = [
+  { id: 'owl', at: '2027-01-01T21:00-06:00', has: 'athena', to: '/?a1235=closed', name: 'Athena has a new face', text: 'Her new owl is on every button, in her chat, while you talk to her, and in Activity.' },
   { id: 'packet', at: '2027-01-01T18:00-06:00', has: 'eterna', to: '/?way=fix', name: 'Eterna ticks the steps itself', text: 'The start checks itself off from Eterna, and says it when Eterna wants something fixed.' },
   { id: 'way', at: '2026-12-31T23:40-06:00', has: 'path', to: '/?way=sign', name: 'The way to the first sale', text: 'A new licensed agent sees what’s next on Overview, with every carrier contract, until they sell.' },
   { id: 'turns', at: '2026-12-31T23:39-06:00', has: 'path', to: '/team?agency=house&tab=agents', name: 'Team Leaders know it’s their turn', text: 'Who waits for them, in the bell and on Agents, with the button that does it.' },
